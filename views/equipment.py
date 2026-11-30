@@ -83,9 +83,11 @@ def count_summary(eq: pd.DataFrame) -> tuple[list[tuple[str, pd.DataFrame]], lis
     root = dict(zip(live["id"].astype(int), live["root_id"].astype(int))) if "root_id" in live else {}
     n_code = live.assign(_r=live["id"].astype(int).map(root))[live["code"] != ""].groupby("_r").size()
     u["_coded"] = [int(n_code.get(int(i), 0)) for i in u["id"]]
+    u["_jong"] = [not equip_count.no_species(g, s) for g, s in zip(u["_group"], u["_species"])]
 
     def row(name, d):
-        per = d.groupby("_species")["대수"].sum()  # 같은 주장비(종) = 1종, 대수 0인 종은 빼고
+        # 같은 주장비(종) = 1종, 대수 0인 종과 SMT(종에서 빠짐, 대수엔 셈)는 빼고
+        per = d[d["_jong"]].groupby("_species")["대수"].sum()
         return {"구분": name, "종": int((per > 0).sum()), "대수": int(d["대수"].sum()), "i-Tube 등록": int(d["_coded"].sum())}
 
     def block(col, order):
@@ -97,6 +99,7 @@ def count_summary(eq: pd.DataFrame) -> tuple[list[tuple[str, pd.DataFrame]], lis
     by_group.columns = ["대분류"] + list(by_group.columns[1:])
     by_center.columns = ["센터"] + list(by_center.columns[1:])
     notes = ["· 종 = '주장비(종)' 수. 같은 주장비(종)에 묶인 장비는 1종 (예: 유연 방폭챔버 9대 = 1종 9대), 대수가 0이면 세지 않음",
+             "· SMT(표면실장 기술지원 장비)는 종에서 빼고 대수에만 셈 (제조검증지원센터 기준)",
              "· 대수 = 실제 장비 대수. 세부장비가 있으면 세부장비 '대수' 합, (양극)·(음극) 짝은 1대",
              "· 세부장비 대수가 모두 0이면 장비 자신의 '대수'로 셈",
              "· i-Tube 등록 = ITUBE번호가 있는 장비 수 (세부장비 포함, 방폭챔버 4대는 4)"]

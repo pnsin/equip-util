@@ -4,6 +4,7 @@
 - 대수 = 종마다 실제 장비 수. 세부장비가 있으면 세부장비의 '대수' 합,
   '(양극)/(음극)' 처럼 짝인 장비는 한 대 (예: 5L 믹서(양극)+(음극) = 1대).
   세부장비 대수가 모두 0 이면 (예: 클린룸·드라이룸처럼 단가용으로만 나눈 줄) 장비 자신의 '대수'.
+- SMT 는 종에서 뺌, 대수에는 셈 (2026-11-30 사용자: 배터리 제조검증지원센터 기준).
 """
 from __future__ import annotations
 
@@ -12,6 +13,14 @@ import re
 import pandas as pd
 
 PAIR = re.compile(r"\s*[(（]\s*(양극|음극)\s*[)）]\s*$")
+
+
+NO_SPECIES = re.compile(r"\bSMT\b", re.I)
+
+
+def no_species(group, species) -> bool:
+    """종 수에서 빼는 장비 (대분류나 주장비(종) 이름이 SMT)."""
+    return bool(NO_SPECIES.search(str(group or "")) or NO_SPECIES.search(str(species or "")))
 
 
 def _qty(v) -> float:
