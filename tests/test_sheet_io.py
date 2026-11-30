@@ -114,3 +114,12 @@ def test_old_parent_header_still_uploads():
     wb.save(buf)
     merged, n_add, n_upd, _ = sheet_io.merge(df, buf.getvalue(), heads)
     assert (n_add, n_upd) == (0, 1) and merged.loc[1, "parent_id"] in ("", None)
+
+
+def test_smt_not_counted_as_species():
+    """2026-11-30 사용자: SMT 는 종에서 빠지고 대수에는 셈."""
+    from core import equip_count
+    assert equip_count.no_species("SMT", "표면실장 기술지원 장비(SMT)")
+    assert equip_count.no_species("", "표면실장 기술지원 장비(SMT)")
+    assert not equip_count.no_species("50Ah 생산", "50Ah급 셀 극판 제조 시스템")
+    assert not equip_count.no_species("분석평가장비", "SMTP 분석기")  # 이름 안에 SMT 글자만 있으면 아님
