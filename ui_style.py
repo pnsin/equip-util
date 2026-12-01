@@ -386,9 +386,16 @@ _CSS = """
   .q-tile span { font-size: .85rem; color: var(--muted); }
   .q-inline { display: inline-block; min-width: 9rem; margin-right: .6rem; }
   .q-sub { font-weight: 700; font-size: 1.05rem; margin: .1rem 0 .4rem 0; }
-  .q-grp { font-size: .78rem; font-weight: 700; color: var(--accent, #D97757); letter-spacing: .02em;
-           border-top: 1px dashed var(--line); padding-top: .7rem; margin: .6rem 0 .25rem 0; }
-  .q-grp-first { border-top: none; padding-top: 0; margin-top: 0; }
+  .q-grp { font-size: .78rem; font-weight: 700; line-height: 1.25; color: var(--accent, #D97757); text-align: center;
+           background: color-mix(in srgb, var(--accent, #D97757) 9%, transparent); border-radius: 8px; padding: .45rem .2rem;
+           margin-top: 1.2rem; }
+  /* 견적서 위 칸: 높이 줄임 (2026-12-01) */
+  .st-key-q_head [data-testid="stVerticalBlock"] { gap: .55rem; }
+  /* 오른쪽 합계 상자 + 발급 버튼과 높이를 맞춤 (넓은 화면) */
+  @media (min-width: 900px) { .st-key-q_head { min-height: 294px; justify-content: space-evenly; } }
+  .st-key-q_head [data-testid="stWidgetLabel"] { margin-bottom: .1rem; min-height: 1.1rem; }
+  .st-key-q_head [data-testid="stWidgetLabel"] p { font-size: .82rem; }
+  @media (max-width: 640px) { .q-grp { margin-top: .4rem; text-align: left; padding: .25rem .5rem; } .q-grp br { display: none; } }
   .q-total { background: var(--panel); border-radius: 14px; box-shadow: var(--card-shadow); padding: 1.3rem 1.5rem; margin-bottom: .9rem; }
   .q-tr { display: flex; justify-content: space-between; font-size: 1rem; color: var(--muted); padding: .38rem 0; }
   .q-tr b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
