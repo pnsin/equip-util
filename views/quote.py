@@ -380,13 +380,17 @@ def render_new() -> None:
             # 2026-12-01 노신: 견적 정보 → TP 담당자 → 업체 순서
             # 줄마다 작은 이름표 + 연한 구분선으로 무엇을 넣는 칸인지 보이게 (2026-12-01 노신)
             # 네 칸 바둑판에 맞춤: 위 두 줄은 1:1:2 (제목·메일은 넓게), 업체 줄은 네 칸 똑같이 (2026-12-01)
+            # 묶음 이름은 줄 왼쪽에 작게 (따로 한 줄을 쓰지 않아 상자가 낮아짐, 2026-12-01)
             def _grp(label: str, spec, first: bool = False):
-                st.markdown(f'<div class="q-grp{" q-grp-first" if first else ""}">{label}</div>', unsafe_allow_html=True)
-                return st.columns(spec)
+                spec = [spec] * 1 if isinstance(spec, int) else list(spec)
+                spec = [1] * spec[0] if len(spec) == 1 else spec
+                cols = st.columns([sum(spec) * 0.11] + spec, vertical_alignment="center")  # 이름표 칸 너비는 줄마다 같게
+                cols[0].markdown(f'<div class="q-grp">{label}</div>', unsafe_allow_html=True)
+                return cols[1:]
             # 순서: 견적 정보 → 업체 정보 → TP 담당자 정보 (2026-12-01 노신)
-            r1 = _grp("견적 정보", [1, 1.2, 1, 1.8], first=True)  # 번호·일자·진행여부·제목
-            r3 = _grp("업체 정보", [1.5, 0.9, 1.1, 0.8, 1.2])  # 업체명·지역·담당자·직급·전화번호
-            r2 = _grp("TP 담당자 정보", [1, 1, 2])
+            r1 = _grp("견적 <br>정보", [1, 1.2, 1, 1.8], first=True)  # 번호·일자·진행여부·제목
+            r3 = _grp("업체 <br>정보", [1.4, 1, 1.1, 0.8, 1.2])  # 업체명·지역·담당자·직급·전화번호
+            r2 = _grp("TP <br>담당자", [1, 1, 2])
             d["no"] = r1[0].text_input("견적번호", value=d["no"], key=f"q_no_{ver}")
             day = r1[1].date_input("견적일자", value=dt.date.fromisoformat(d["date"][:10]), key=f"q_date_{ver}",
                                 format="YYYY-MM-DD")
