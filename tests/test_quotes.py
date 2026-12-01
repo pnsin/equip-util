@@ -173,3 +173,11 @@ def test_recent_contacts_keeps_latest_four_per_company():
     assert [g["contact"] for g in got] == ["이이 과장님", "정오 책임님", "최사 님", "박삼 팀장님"]
     assert got[0]["phone"] == "010-2"  # 최근 견적에 전화번호가 비면 예전 번호를 씀
     assert quotes.recent_contacts("C", df, {"contact": "한칠", "phone": "010-7"}) == [{"contact": "한칠님", "phone": "010-7"}]
+
+
+def test_split_and_join_contact():
+    assert quotes.split_contact("이대용 팀장님") == ("이대용", "팀장")
+    assert quotes.split_contact("김철수 책임연구원님") == ("김철수", "책임연구원")
+    assert quotes.split_contact("홍길동님") == ("홍길동", "")
+    assert quotes.join_contact("이대용", "팀장") == "이대용 팀장님" and quotes.join_contact("이재원", "") == "이재원님"
+    assert quotes.join_contact("", "대리") == ""

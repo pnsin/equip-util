@@ -369,3 +369,24 @@ def recent_contacts(company: str, quotes_df: pd.DataFrame, info: dict | None = N
     elif base and not out[_person(base)]["phone"]:
         out[_person(base)]["phone"] = _s(info.get("phone"))
     return list(out.values())[:limit]
+
+
+_TITLES = r"(대표이사|대표|부사장|사장|전무|상무|이사|실장|본부장|센터장|소장|부장|차장|과장|대리|주임|사원|팀장|파트장|그룹장|" \
+          r"수석연구원|책임연구원|선임연구원|전임연구원|주임연구원|연구원|수석|책임|선임|전임|매니저|프로|교수|박사|위원)"
+
+
+def split_contact(contact) -> tuple[str, str]:
+    """'이대용 팀장님' → ('이대용', '팀장'), '홍길동님' → ('홍길동', ''). 견적서엔 합쳐서 '이대용 팀장님'으로 찍음."""
+    s = _s(contact).strip()
+    s = re.sub(r"\s*님$", "", s)
+    m = re.match(rf"^(.*?)\s*{_TITLES}$", s)
+    if m and m.group(1).strip():
+        return m.group(1).strip(), m.group(2)
+    return s, ""
+
+
+def join_contact(name, title) -> str:
+    name, title = _s(name), _s(title)
+    if not name:
+        return ""
+    return f"{name} {title}님" if title else f"{name}님"

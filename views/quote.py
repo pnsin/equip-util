@@ -378,7 +378,7 @@ def render_new() -> None:
     with left:
         with st.container(border=True, key="q_head"):
             # 2026-12-01 노신: 견적 정보 → TP 담당자 → 업체 순서
-            r1, r2, r3 = (st.columns([1.2, 1, 1]) for _ in range(3))
+            r1, r2, r3 = (st.columns(3) for _ in range(3))  # 칸 너비 똑같이
             d["no"] = r1[0].text_input("견적번호", value=d["no"], key=f"q_no_{ver}")
             day = r1[1].date_input("견적일자", value=dt.date.fromisoformat(d["date"][:10]), key=f"q_date_{ver}",
                                 format="YYYY-MM-DD")
@@ -387,7 +387,7 @@ def render_new() -> None:
             cur = d["company"] if d["company"] in names else None
             comp_pick = r3[0].selectbox("업체명", names + ([d["company"]] if d["company"] and not cur else []),
                                      index=(names + [d["company"]]).index(d["company"]) if d["company"] else None,
-                                     placeholder="업체 고르기 (새로 써도 돼요)", accept_new_options=True,
+                                     placeholder="업체 고르기", accept_new_options=True,
                                      key=f"q_comp_{ver}")
             if (comp_pick or "") != d["company"]:
                 d["company"] = comp_pick or ""
@@ -399,21 +399,27 @@ def render_new() -> None:
                 _bump(d)
                 st.rerun()
             d["title"] = r1[2].text_input("견적서 제목", value=d["title"], key=f"q_title_{ver}", placeholder="예: 전극 장비 사용")
-            # 업체마다 최근 담당자 4명을 고를 수 있게 (새 이름은 그냥 쓰면 됨). 고르면 전화번호도 채움 (2026-12-01)
+            # 업체마다 최근 담당자 4명을 고를 수 있게 (새 이름은 그냥 쓰면 됨). 고르면 직급·전화번호도 채움 (2026-12-01)
+            # 이름과 직급은 따로 쓰고, 견적서에는 '이대용 팀장님'처럼 합쳐서 찍음
             saved = quotes.recent_contacts(d["company"], db.load_quotes(), companies.get(d["company"]))
-            phone_of = {x["contact"]: x["phone"] for x in saved}
-            copts = list(phone_of) + ([d["contact"]] if d["contact"] and d["contact"] not in phone_of else [])
-            who = r3[1].selectbox("업체 담당자", copts, index=copts.index(d["contact"]) if d["contact"] else None,
-                               placeholder="예: 홍길동 대리님", accept_new_options=True,
-                               key=f"q_contact_{ver}")
-            if (who or "") != d["contact"]:
-                d["contact"] = who or ""
-                hit = phone_of.get(d["contact"]) or next(
-                    (x["phone"] for x in saved if quotes._person(x["contact"]) == quotes._person(d["contact"])), "")
-                if hit:
-                    d["phone"] = hit
+            by_name = {}
+            for x in saved:
+                nm, tt = quotes.split_contact(x["contact"])
+                by_name.setdefault(nm, {"title": tt, "phone": x["phone"]})
+            cur_name, cur_title = quotes.split_contact(d["contact"])
+            copts = list(by_name) + ([cur_name] if cur_name and cur_name not in by_name else [])
+            cn, ct = r3[1].columns([1.6, 1], gap="small")
+            who = cn.selectbox("업체 담당자", copts, index=copts.index(cur_name) if cur_name else None,
+                               placeholder="예: 홍길동", accept_new_options=True, key=f"q_contact_{ver}")
+            if (who or "") != cur_name:
+                hit = by_name.get(who or "") or {}
+                d["contact"] = quotes.join_contact(who, hit.get("title") or (cur_title if not hit else ""))
+                if hit.get("phone"):
+                    d["phone"] = hit["phone"]
                 _bump(d)
                 st.rerun()
+            title = ct.text_input("직급", value=cur_title, key=f"q_ctitle_{ver}", placeholder="예: 대리")
+            d["contact"] = quotes.join_contact(cur_name, title)
             d["phone"] = r3[2].text_input("업체 전화번호", value=d["phone"], key=f"q_phone_{ver}")
             wnames = list(staff)
             w = r2[0].selectbox("TP담당자", wnames, index=wnames.index(d["writer"]) if d["writer"] in wnames else None,
