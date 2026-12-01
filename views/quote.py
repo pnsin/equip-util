@@ -215,9 +215,12 @@ DISC_RULES = {
     "제조": {"max": 20, "help": DISC_HELP,
              "opts": {"지역기업 10%": 10, "회원사 5%": 5, "장기사용 5%": 5}},
     "시험": {"max": 30, "help": DISC_HELP,
-             "opts": {"장기 100~300h 10%": 10, "장기 301~500h 15%": 15, "장기 501h↑ 20%": 20,
-                      "지역기업 10%": 10, "회원사 5%": 5}},
+             "opts": {"장기시험(100~300시간), 10%": 10, "장기시험(301~500시간), 15%": 15,
+                      "장기시험(501시간 이상), 20%": 20, "지역기업 10%": 10, "회원사 5%": 5}},
 }
+# 2026-12-01 이름 바꿈: 예전에 저장한 견적서의 고른 할인도 새 이름으로 읽음
+DISC_ALIAS = {"장기 100~300h 10%": "장기시험(100~300시간), 10%", "장기 301~500h 15%": "장기시험(301~500시간), 15%",
+              "장기 501h↑ 20%": "장기시험(501시간 이상), 20%"}
 
 
 def _blank(form: str = "제조", writer: str = "") -> dict:
@@ -499,6 +502,7 @@ def render_new() -> None:
         d["lines"] = new_lines
         l1 = DISC_LABELS[form][0]
         rules = DISC_RULES[form]
+        d["disc_pick"] = [DISC_ALIAS.get(p, p) for p in (d.get("disc_pick") or []) if DISC_ALIAS.get(p, p) in rules["opts"]]
         picked = st.pills("할인 기준", list(rules["opts"]), selection_mode="multi", key=f"q_dpick_{ver}",
                           default=d.get("disc_pick") or [], help=rules["help"])
         if picked != (d.get("disc_pick") or []):
