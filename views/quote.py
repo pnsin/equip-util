@@ -563,7 +563,7 @@ def render_new() -> None:
             st.markdown(f'<div style="color:#9C6B20;font-size:14px;font-weight:600;margin:.1rem 0 .3rem">⚠ {p}</div>',
                         unsafe_allow_html=True)
         again = bool(d.get("id"))
-        if st.button("고친 내용으로 다시 발급하기" if again else "견적서 발급하기", type="primary",
+        if st.button("견적서 발급하기", type="primary",
                      icon=":material/picture_as_pdf:", width="stretch", disabled=bool(problems), key=f"q_issue_{ver}"):
             _issue(d, t)
         files = st.session_state.get("q_files")
