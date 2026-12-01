@@ -563,20 +563,27 @@ def render_new() -> None:
             st.markdown(f'<div style="color:#9C6B20;font-size:14px;font-weight:600;margin:.1rem 0 .3rem">⚠ {p}</div>',
                         unsafe_allow_html=True)
         again = bool(d.get("id"))
-        if st.button("고친 내용 저장하고 PDF 만들기" if again else "발급하고 PDF 만들기", type="primary",
+        if st.button("고친 내용으로 다시 발급하기" if again else "견적서 발급하기", type="primary",
                      icon=":material/picture_as_pdf:", width="stretch", disabled=bool(problems), key=f"q_issue_{ver}"):
             _issue(d, t)
         files = st.session_state.get("q_files")
+        # 2026-12-01 노신: PDF 다운로드·엑셀 다운로드를 한 줄에 같은 모양으로
+        dl = []
         if files and files.get("no") == d["no"]:
-            for label, data, name in files["pdfs"]:
-                st.download_button(label, data=data, file_name=name, mime="application/pdf", width="stretch",
-                                   icon=":material/download:", key=f"q_dl_{name}_{ver}")
-        # 2026-12-01 노신: 버튼은 하나(저장+PDF). 엑셀은 저장한 뒤 작은 글자 버튼으로만
+            dl += [("pdf", x) for x in files["pdfs"]]
         if files and files.get("xlsx") and files.get("xlsx_no") == d["no"]:
-            st.download_button("엑셀로도 받기", data=files["xlsx"], file_name=quote_doc.file_name(d, "xlsx"),
-                               mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                               type="tertiary", width="stretch", key=f"q_xlsx_{ver}")
-        elif files and files.get("error"):
+            dl.append(("xlsx", None))
+        if dl:
+            for col, (kind, x) in zip(st.columns(len(dl), gap="small"), dl):
+                if kind == "pdf":
+                    label, data, name = x
+                    col.download_button(label, data=data, file_name=name, mime="application/pdf", width="stretch",
+                                        icon=":material/download:", key=f"q_dl_{name}_{ver}")
+                else:
+                    col.download_button("엑셀 다운로드", data=files["xlsx"], file_name=quote_doc.file_name(d, "xlsx"),
+                                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                        icon=":material/download:", width="stretch", key=f"q_xlsx_{ver}")
+        if files and files.get("error"):
             st.caption(f":red[{files['error']}]")
     files = st.session_state.get("q_files")
     if files and files.get("no") == d["no"] and files.get("preview"):
@@ -697,8 +704,8 @@ def _quote_files(data: str) -> dict:
     """저장한 견적서 내용으로 발급 때와 같은 엑셀·PDF·미리보기를 만듦 (같은 내용이면 다시 안 만듦)."""
     d = json.loads(data)
     out = {"xlsx": quote_doc.fill_xlsx(copy.deepcopy(d)), "pdfs": [], "pages": [], "error": ""}
-    parts = [("customer", "PDF 받기")] \
-        if d.get("form") == "시험" else [("all", "PDF 받기")]
+    parts = [("customer", "PDF 다운로드")] \
+        if d.get("form") == "시험" else [("all", "PDF 다운로드")]
     try:
         for part, label in parts:
             pdf = quote_doc.to_pdf(quote_doc.fill_xlsx(copy.deepcopy(d), part))
@@ -869,8 +876,8 @@ def _issue(d: dict, t: dict) -> None:
         xlsx = quote_doc.fill_xlsx(d)
         files = {"no": d["no"], "pdfs": []}
         try:
-            parts = [("customer", "PDF 받기")] \
-                if d["form"] == "시험" else [("all", "PDF 받기")]
+            parts = [("customer", "PDF 다운로드")] \
+                if d["form"] == "시험" else [("all", "PDF 다운로드")]
             for part, label in parts:
                 pdf = quote_doc.to_pdf(quote_doc.fill_xlsx(d, part))
                 files["pdfs"].append((label, pdf, quote_doc.file_name(d, "pdf", part)))
