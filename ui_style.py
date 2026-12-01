@@ -391,7 +391,7 @@ _CSS = """
   .q-grp { writing-mode: vertical-rl; text-orientation: upright; white-space: nowrap; font-size: .64rem; font-weight: 700;
            line-height: 1.1; letter-spacing: 0; color: var(--accent, #D97757); text-align: center;
            background: color-mix(in srgb, var(--accent, #D97757) 9%, transparent); border-radius: 6px;
-           padding: .3rem .22rem .5rem .22rem; margin: .9rem auto 0 auto; width: max-content; overflow: visible; }
+           padding: .35rem .22rem; margin: 0 auto; width: max-content; overflow: visible; }
   .q-grp .tcy { text-combine-upright: all; }
   /* 견적서 위 칸: 높이 줄임, 넓은 화면에선 오른쪽 합계 상자 + 발급 버튼과 높이 맞춤 (2026-12-01) */
   .st-key-q_head [data-testid="stVerticalBlock"] { gap: .55rem; }
