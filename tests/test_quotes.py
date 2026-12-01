@@ -145,3 +145,16 @@ def test_direct_line_without_device():
     assert sw["name"] is None and sw["price"] is None and sw["unit"] == "식" and sw["qty"] == 3
     t = quotes.apply_line_edits("시험", [quotes.new_line("시험")], [dict(quotes.new_line("시험"), pick=quotes.DIRECT)], {})[0]
     assert t["qty"] == 1 and t["count"] == 1
+
+
+def test_quote_picker_hides_unpriced_kids_of_priced_parent():
+    """SMT처럼 묶음 주장비에 단가가 있으면 단가 없는 세부장비는 고르기에서 빼고, 단가 없는 묶음 주장비는 '장비 #'로 안 보임."""
+    par = {1: None, 2: 1, 100: None, 101: 100, 102: 100}
+    eq = pd.DataFrame([{"id": i, "name": f"n{i}", "parent_id": p, "retired_on": None, "group": "", "short": ""}
+                       for i, p in par.items()])
+    rates = pd.DataFrame([{"id": k, "equip_id": k, "name": "", "spec": "", "unit": "hr",
+                           "price_req": 1000 if k in (2, 100) else None, "price_self": None, "note": "", "retired": ""}
+                          for k in par])
+    dev, ex = quotes.rate_table(eq, rates)
+    assert ex.empty
+    assert set(quotes.pick_options(dev, ex)) == {"n2", "n100"}
