@@ -387,15 +387,18 @@ _CSS = """
   .q-inline { display: inline-block; min-width: 9rem; margin-right: .6rem; }
   .q-sub { font-weight: 700; font-size: 1.05rem; margin: .1rem 0 .4rem 0; }
   /* 묶음 이름표: 줄 왼쪽의 가는 세로 띠 (칸 너비를 거의 안 씀) */
-  .q-grp { font-size: .7rem; font-weight: 700; line-height: 1; color: var(--accent, #D97757); white-space: nowrap; text-align: center;
-           background: color-mix(in srgb, var(--accent, #D97757) 9%, transparent); border-radius: 6px; padding: .35rem .1rem;
-           margin-top: 1.25rem; }
+  /* 묶음 이름표: 줄 왼쪽의 가는 세로 띠 (2026-12-01 노신) */
+  .q-grp { writing-mode: vertical-rl; text-orientation: upright; white-space: nowrap; font-size: .64rem; font-weight: 700;
+           line-height: 1.1; letter-spacing: 0; color: var(--accent, #D97757); text-align: center;
+           background: color-mix(in srgb, var(--accent, #D97757) 9%, transparent); border-radius: 6px;
+           padding: .3rem .22rem .5rem .22rem; margin: .9rem auto 0 auto; width: max-content; overflow: visible; }
+  .q-grp .tcy { text-combine-upright: all; }
   /* 견적서 위 칸: 높이 줄임, 넓은 화면에선 오른쪽 합계 상자 + 발급 버튼과 높이 맞춤 (2026-12-01) */
   .st-key-q_head [data-testid="stVerticalBlock"] { gap: .55rem; }
   .st-key-q_head [data-testid="stWidgetLabel"] { margin-bottom: .1rem; min-height: 1.1rem; }
   .st-key-q_head [data-testid="stWidgetLabel"] p { font-size: .82rem; }
   @media (min-width: 900px) { .st-key-q_head { min-height: 294px; justify-content: space-evenly; } }
-  @media (max-width: 640px) { .q-grp { margin: .4rem 0 0 0; padding: .2rem .5rem; display: inline-block; } }
+  @media (max-width: 640px) { .q-grp { writing-mode: horizontal-tb; min-height: 0; margin: .4rem 0 0 0; padding: .2rem .5rem; display: inline-block; } }
   .q-total { background: var(--panel); border-radius: 14px; box-shadow: var(--card-shadow); padding: 1.3rem 1.5rem; margin-bottom: .9rem; }
   .q-tr { display: flex; justify-content: space-between; font-size: 1rem; color: var(--muted); padding: .38rem 0; }
   .q-tr b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
