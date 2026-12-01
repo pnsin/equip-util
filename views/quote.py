@@ -416,7 +416,7 @@ def render_new() -> None:
                     d["phone"] = saved[0]["phone"]
                 _bump(d)
                 st.rerun()
-            d["title"] = r1[2].text_input("견적서 제목", value=d["title"], key=f"q_title_{ver}", placeholder="예: 전극 장비 사용")
+            d["title"] = r1[2].text_input("제목", value=d["title"], key=f"q_title_{ver}", placeholder="예: 전극 장비 사용")
             # 지역(발급대장 광역/도)은 칸 없이 그 업체 지난 견적서 지역으로 채움 (없으면 발급대장에서 씀)
             qdf = db.load_quotes()
             if not quotes._s(d.get("region")):
@@ -435,7 +435,7 @@ def render_new() -> None:
                     d["phone"] = hit
                 _bump(d)
                 st.rerun()
-            d["phone"] = r3[2].text_input("업체 전화번호", value=d["phone"], key=f"q_phone_{ver}")
+            d["phone"] = r3[2].text_input("전화번호", value=d["phone"], key=f"q_phone_{ver}")
             wnames = list(staff)
             w = r2[0].selectbox("TP담당자", wnames, index=wnames.index(d["writer"]) if d["writer"] in wnames else None,
                              placeholder="담당자 고르기", key=f"q_writer_{ver}")
