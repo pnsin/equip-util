@@ -387,7 +387,11 @@ _CSS = """
   .q-inline { display: inline-block; min-width: 9rem; margin-right: .6rem; }
   .q-sub { font-weight: 700; font-size: 1.05rem; margin: .1rem 0 .4rem 0; }
   .q-grp { font-size: .78rem; font-weight: 700; color: var(--accent, #D97757); letter-spacing: .02em;
-           border-top: 1px dashed var(--line); padding-top: .7rem; margin: .6rem 0 .25rem 0; }
+           border-top: 1px dashed var(--line); padding-top: .5rem; margin: .35rem 0 0 0; }
+  /* 견적서 위 칸: 높이 줄임 (2026-12-01) */
+  .st-key-q_head [data-testid="stVerticalBlock"] { gap: .45rem; }
+  .st-key-q_head [data-testid="stWidgetLabel"] { margin-bottom: .1rem; min-height: 1.1rem; }
+  .st-key-q_head [data-testid="stWidgetLabel"] p { font-size: .82rem; }
   .q-grp-first { border-top: none; padding-top: 0; margin-top: 0; }
   .q-total { background: var(--panel); border-radius: 14px; box-shadow: var(--card-shadow); padding: 1.3rem 1.5rem; margin-bottom: .9rem; }
   .q-tr { display: flex; justify-content: space-between; font-size: 1rem; color: var(--muted); padding: .38rem 0; }

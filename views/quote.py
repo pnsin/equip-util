@@ -383,13 +383,16 @@ def render_new() -> None:
             def _grp(label: str, spec, first: bool = False):
                 st.markdown(f'<div class="q-grp{" q-grp-first" if first else ""}">{label}</div>', unsafe_allow_html=True)
                 return st.columns(spec)
-            r1 = _grp("견적 정보", [1, 1, 2], first=True)
+            # 순서: 견적 정보 → 업체 정보 → TP 담당자 정보 (2026-12-01 노신)
+            r1 = _grp("견적 정보", [1, 1.2, 1, 1.8], first=True)  # 번호·일자·진행여부·제목
+            r3 = _grp("업체 정보", [1.5, 0.9, 1.1, 0.8, 1.2])  # 업체명·지역·담당자·직급·전화번호
             r2 = _grp("TP 담당자 정보", [1, 1, 2])
-            r3 = _grp("업체 정보", 4)
             d["no"] = r1[0].text_input("견적번호", value=d["no"], key=f"q_no_{ver}")
             day = r1[1].date_input("견적일자", value=dt.date.fromisoformat(d["date"][:10]), key=f"q_date_{ver}",
                                 format="YYYY-MM-DD")
             d["date"] = day.isoformat()
+            d["status"] = r1[2].selectbox("진행여부", STATUSES, index=STATUSES.index(d["status"])
+                                          if d.get("status") in STATUSES else 0, key=f"q_status_{ver}")
             names = list(companies)
             cur = d["company"] if d["company"] in names else None
             comp_pick = r3[0].selectbox("업체명", names + ([d["company"]] if d["company"] and not cur else []),
@@ -398,6 +401,7 @@ def render_new() -> None:
                                      key=f"q_comp_{ver}")
             if (comp_pick or "") != d["company"]:
                 d["company"] = comp_pick or ""
+                d["region"] = quotes.last_region(d["company"], db.load_quotes()) or d.get("region") or ""
                 saved = quotes.recent_contacts(d["company"], db.load_quotes(), companies.get(d["company"]))
                 if saved and not d["contact"]:  # 가장 최근 담당자를 먼저 채움
                     d["contact"] = saved[0]["contact"]
@@ -405,7 +409,17 @@ def render_new() -> None:
                     d["phone"] = saved[0]["phone"]
                 _bump(d)
                 st.rerun()
-            d["title"] = r1[2].text_input("견적서 제목", value=d["title"], key=f"q_title_{ver}", placeholder="예: 전극 장비 사용")
+            d["title"] = r1[3].text_input("견적서 제목", value=d["title"], key=f"q_title_{ver}", placeholder="예: 전극 장비 사용")
+            # 지역(발급대장 광역/도): 그 업체 지난 견적서 지역을 먼저 채우고, 없으면 고르거나 새로 씀 (2026-12-01 노신)
+            qdf = db.load_quotes()
+            if not quotes._s(d.get("region")):
+                d["region"] = quotes.last_region(d["company"], qdf)
+            regs = sorted({quotes._s(v) for v in qdf.get("region", []) if quotes._s(v)})
+            if d.get("region") and d["region"] not in regs:
+                regs.append(d["region"])
+            d["region"] = r3[1].selectbox("지역", regs, index=regs.index(d["region"]) if d.get("region") else None,
+                                          placeholder="예: 충북", accept_new_options=True,
+                                          key=f"q_region_{ver}") or ""
             # 업체마다 최근 담당자 4명을 고를 수 있게 (새 이름은 그냥 쓰면 됨). 고르면 직급·전화번호도 채움 (2026-12-01)
             # 이름과 직급은 따로 쓰고, 견적서에는 '이대용 팀장님'처럼 합쳐서 찍음
             saved = quotes.recent_contacts(d["company"], db.load_quotes(), companies.get(d["company"]))
@@ -415,7 +429,7 @@ def render_new() -> None:
                 by_name.setdefault(nm, {"title": tt, "phone": x["phone"]})
             cur_name, cur_title = quotes.split_contact(d["contact"])
             copts = list(by_name) + ([cur_name] if cur_name and cur_name not in by_name else [])
-            cn, ct = r3[1], r3[2]
+            cn, ct = r3[2], r3[3]
             who = cn.selectbox("업체 담당자", copts, index=copts.index(cur_name) if cur_name else None,
                                placeholder="예: 홍길동", accept_new_options=True, key=f"q_contact_{ver}")
             if (who or "") != cur_name:
@@ -427,7 +441,7 @@ def render_new() -> None:
                 st.rerun()
             title = ct.text_input("직급", value=cur_title, key=f"q_ctitle_{ver}", placeholder="예: 대리")
             d["contact"] = quotes.join_contact(cur_name, title)
-            d["phone"] = r3[3].text_input("업체 전화번호", value=d["phone"], key=f"q_phone_{ver}")
+            d["phone"] = r3[4].text_input("업체 전화번호", value=d["phone"], key=f"q_phone_{ver}")
             wnames = list(staff)
             w = r2[0].selectbox("TP담당자", wnames, index=wnames.index(d["writer"]) if d["writer"] in wnames else None,
                              placeholder="담당자 고르기", key=f"q_writer_{ver}")
@@ -535,21 +549,16 @@ def render_new() -> None:
             d["disc2"] = c1.number_input(f"{l2} (%)", min_value=0.0, max_value=100.0, step=1.0, format="%g",
                                          value=float(db.to_num(d.get("disc2"), 0) or 0), key=f"q_d2_{ver}") or None
 
-    with st.expander("기타사항 · 발급대장 칸"):
+    with st.expander("기타사항 · 기기명·모델명·의뢰자·비고"):
         d["remarks"] = st.text_area("기타사항 (견적서에 찍혀요)", value=d.get("remarks") or "", key=f"q_rem_{ver}",
                                     height=90)
-        c1, c2, c3 = st.columns(3)
+        c1, c2, c3, c4 = st.columns(4)  # 기기명·의뢰자는 비워 두면 자동으로 채워짐
         d["equip_text"] = c1.text_input("기기명", value=d.get("equip_text") or quotes.equip_text(d["lines"]),
                                         key=f"q_et_{ver}")
         d["model"] = c2.text_input("모델명", value=d.get("model") or "", key=f"q_model_{ver}")
         d["requester"] = c3.text_input("의뢰자", value=d.get("requester") or quotes.requester_of(d["contact"]),
                                        key=f"q_req_{ver}")
-        c1, c2, c3 = st.columns(3)
-        d["region"] = c1.text_input("광역/도", value=d.get("region") or quotes.last_region(d["company"], db.load_quotes()),
-                                    key=f"q_region_{ver}", placeholder="예: 충북")
-        d["status"] = c2.selectbox("진행여부", STATUSES, index=STATUSES.index(d["status"])
-                                   if d.get("status") in STATUSES else 0, key=f"q_status_{ver}")
-        d["note"] = c3.text_input("비고", value=d.get("note") or "", key=f"q_note_{ver}")
+        d["note"] = c4.text_input("비고", value=d.get("note") or "", key=f"q_note_{ver}")
 
     t = quote_doc.totals(d)
     total_box.markdown(_totals_html(form, t, d), unsafe_allow_html=True)
