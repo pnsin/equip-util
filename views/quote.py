@@ -238,6 +238,10 @@ def _blank(form: str = "제조", writer: str = "") -> dict:
 
 
 def _draft() -> dict:
+    # 2026-12-01 노신: 메뉴로 들어오면 늘 빈 견적서 (발급대장에서 '열기'로 온 때만 그 견적서)
+    keep = st.session_state.pop("q_keep", False)
+    if st.session_state.get("_page_entered") and not keep and "qd" in st.session_state:
+        _reset(_blank(writer=st.session_state.get("q_last_writer", "")))
     if "qd" not in st.session_state:
         st.session_state.qd = _blank(writer=st.session_state.get("q_last_writer", ""))
     return st.session_state.qd
@@ -256,6 +260,7 @@ def _reset(d: dict) -> None:
     st.session_state.qd = d
     st.session_state.q_ver = st.session_state.get("q_ver", 0) + 1
     st.session_state.pop("q_files", None)
+    st.session_state.q_keep = True  # 발급대장에서 열고 넘어올 때 이 견적서를 그대로 보여 줌
 
 
 def _load_saved(rec: dict, copy: bool) -> dict:
