@@ -128,3 +128,20 @@ def test_quote_name_drops_chamber_part():
     assert quotes.quote_name("활성화 충방전기(10A, 120ch)+챔버 3대(문백#1~#3)") == "활성화 충방전기(10A, 120ch)"
     assert quotes.quote_name("배터리 완제품 활성화 장비(50A, 192ch)+챔버6") == "배터리 완제품 활성화 장비(50A, 192ch)"
     assert quotes.quote_name("방폭챔버") == "방폭챔버"
+
+
+def test_direct_line_without_device():
+    """'직접 입력' 줄: 장비 없이 품목·1식·단가를 쓰고, 장비에서 바꾸면 장비 값은 비움 (2026-12-01)."""
+    opts = {"믹서": {"equip_id": 1, "name": "5L 믹서", "spec": "5L", "unit": "hr", "price_req": 50000, "price_self": None}}
+    ln = quotes.new_line("제조")
+    out = quotes.apply_line_edits("제조", [ln], [dict(ln, pick=quotes.DIRECT)], opts)[0]
+    assert out["unit"] == "식" and out["qty"] == 1 and out["amount"] is None
+    typed = dict(out, name="배터리연구지원센터 10월 장비사용료", price=3500000)
+    out2 = quotes.apply_line_edits("제조", [out], [typed], opts)[0]
+    assert out2["amount"] == 3500000 and out2["name"].startswith("배터리연구지원센터")
+    dev = quotes.apply_line_edits("제조", [ln], [dict(ln, pick="믹서", qty=3)], opts)[0]
+    assert dev["price"] == 50000 and dev["amount"] == 150000
+    sw = quotes.apply_line_edits("제조", [dev], [dict(dev, pick=quotes.DIRECT)], opts)[0]
+    assert sw["name"] is None and sw["price"] is None and sw["unit"] == "식" and sw["qty"] == 3
+    t = quotes.apply_line_edits("시험", [quotes.new_line("시험")], [dict(quotes.new_line("시험"), pick=quotes.DIRECT)], {})[0]
+    assert t["qty"] == 1 and t["count"] == 1

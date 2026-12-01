@@ -282,8 +282,8 @@ def _load_saved(rec: dict, copy: bool) -> dict:
 
 
 def _line_columns(form: str, options: list[str], has_ch: bool = False) -> tuple[list[str], dict]:
-    pick = st.column_config.SelectboxColumn("장비 고르기", options=options, width="medium",
-                                            help="고르면 장비명·단가가 단가표에서 채워져요. 목록에 없으면 비워 두고 장비명에 직접 써도 돼요.")
+    pick = st.column_config.SelectboxColumn("장비 고르기", options=[quotes.DIRECT] + options, width="medium",
+                                            help="고르면 장비명·단가가 단가표에서 채워져요. 장비 없이 쓰려면 맨 위 '직접 입력'을 고르고 품목·단위·사용량·단가를 써 주세요.")
     amount = st.column_config.NumberColumn("금액", format=NUM, min_value=0,
                                            help="자동 계산돼요. 직접 고치면 그 금액 그대로 들어가요.")
     manual = st.column_config.CheckboxColumn("직접", width="small", help="금액을 직접 넣은 줄. 끄면 다시 자동 계산")
