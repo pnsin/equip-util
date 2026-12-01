@@ -379,12 +379,13 @@ def render_new() -> None:
         with st.container(border=True, key="q_head"):
             # 2026-12-01 노신: 견적 정보 → TP 담당자 → 업체 순서
             # 줄마다 작은 이름표 + 연한 구분선으로 무엇을 넣는 칸인지 보이게 (2026-12-01 노신)
-            def _grp(label: str, first: bool = False):
+            # 네 칸 바둑판에 맞춤: 위 두 줄은 1:1:2 (제목·메일은 넓게), 업체 줄은 네 칸 똑같이 (2026-12-01)
+            def _grp(label: str, spec, first: bool = False):
                 st.markdown(f'<div class="q-grp{" q-grp-first" if first else ""}">{label}</div>', unsafe_allow_html=True)
-                return st.columns(3)  # 칸 너비 똑같이
-            r1 = _grp("견적 정보", first=True)
-            r2 = _grp("TP 담당자 정보")
-            r3 = _grp("업체 정보")
+                return st.columns(spec)
+            r1 = _grp("견적 정보", [1, 1, 2], first=True)
+            r2 = _grp("TP 담당자 정보", [1, 1, 2])
+            r3 = _grp("업체 정보", 4)
             d["no"] = r1[0].text_input("견적번호", value=d["no"], key=f"q_no_{ver}")
             day = r1[1].date_input("견적일자", value=dt.date.fromisoformat(d["date"][:10]), key=f"q_date_{ver}",
                                 format="YYYY-MM-DD")
@@ -414,7 +415,7 @@ def render_new() -> None:
                 by_name.setdefault(nm, {"title": tt, "phone": x["phone"]})
             cur_name, cur_title = quotes.split_contact(d["contact"])
             copts = list(by_name) + ([cur_name] if cur_name and cur_name not in by_name else [])
-            cn, ct = r3[1].columns([1.6, 1], gap="small")
+            cn, ct = r3[1], r3[2]
             who = cn.selectbox("업체 담당자", copts, index=copts.index(cur_name) if cur_name else None,
                                placeholder="예: 홍길동", accept_new_options=True, key=f"q_contact_{ver}")
             if (who or "") != cur_name:
@@ -426,7 +427,7 @@ def render_new() -> None:
                 st.rerun()
             title = ct.text_input("직급", value=cur_title, key=f"q_ctitle_{ver}", placeholder="예: 대리")
             d["contact"] = quotes.join_contact(cur_name, title)
-            d["phone"] = r3[2].text_input("업체 전화번호", value=d["phone"], key=f"q_phone_{ver}")
+            d["phone"] = r3[3].text_input("업체 전화번호", value=d["phone"], key=f"q_phone_{ver}")
             wnames = list(staff)
             w = r2[0].selectbox("TP담당자", wnames, index=wnames.index(d["writer"]) if d["writer"] in wnames else None,
                              placeholder="담당자 고르기", key=f"q_writer_{ver}")
