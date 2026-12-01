@@ -590,16 +590,31 @@ def render_new() -> None:
             dl += [("pdf", x) for x in files["pdfs"]]
         if files and files.get("xlsx") and files.get("xlsx_no") == d["no"]:
             dl.append(("xlsx", None))
+        if d.get("id") and d.get("_saved_no"):  # 2026-12-01 노신: 잘못 발급한 견적서는 발행 취소
+            dl.append(("cancel", None))
         if dl:
             for col, (kind, x) in zip(st.columns(len(dl), gap="small"), dl):
                 if kind == "pdf":
                     label, data, name = x
+                    if any(k == "cancel" for k, _ in dl):  # 세 칸이면 글자가 잘려서 짧게
+                        label = label.replace(" 다운로드", "")
                     col.download_button(label, data=data, file_name=name, mime="application/pdf", width="stretch",
                                         icon=":material/download:", key=f"q_dl_{name}_{ver}")
-                else:
-                    col.download_button("엑셀 다운로드", data=files["xlsx"], file_name=quote_doc.file_name(d, "xlsx"),
+                elif kind == "xlsx":
+                    col.download_button("엑셀" if any(k == "cancel" for k, _ in dl) else "엑셀 다운로드", data=files["xlsx"], file_name=quote_doc.file_name(d, "xlsx"),
                                         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                                         icon=":material/download:", width="stretch", key=f"q_xlsx_{ver}")
+                else:
+                    with col.popover("발행 취소", icon=":material/undo:", width="stretch"):
+                        st.markdown(f"**{d['no']}** 견적서를 발급대장에서 지울까요? 화면의 내용은 그대로 남아요.")
+                        if st.button("발행 취소하기", type="primary", key=f"q_cancel_{ver}", width="stretch"):
+                            db.delete_quote(d["id"])
+                            st.toast(f"{d['no']} 발행을 취소했어요.", icon=":material/undo:")
+                            d["id"] = d["_saved_no"] = ""
+                            d["_auto_no"] = d["no"] if d["no"] == _next_no(dt.date.fromisoformat(d["date"][:10])) else ""
+                            st.session_state.pop("q_files", None)
+                            _bump(d)
+                            st.rerun()
         if files and files.get("error"):
             st.caption(f":red[{files['error']}]")
     files = st.session_state.get("q_files")
