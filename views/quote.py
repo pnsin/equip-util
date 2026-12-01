@@ -366,7 +366,7 @@ def render_new() -> None:
             if c2.button("복사해서 새로", key=f"q_copy_btn_{ver}", help="내용은 그대로, 새 번호로"):
                 _reset(_load_saved(labels[pick], copy=True))
                 st.rerun()
-        if st.button("새로 쓰기", icon=":material/note_add:", key=f"q_new_{ver}"):
+        if st.button("새로 만들기", icon=":material/note_add:", key=f"q_new_{ver}"):
             _reset(_blank(form, d.get("writer", "")))
             st.rerun()
     if form != d["form"]:
