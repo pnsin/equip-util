@@ -590,7 +590,11 @@ def render_new() -> None:
             dl += [("pdf", x) for x in files["pdfs"]]
         if files and files.get("xlsx") and files.get("xlsx_no") == d["no"]:
             dl.append(("xlsx", None))
-        if d.get("id") and d.get("_saved_no"):  # 2026-12-01 노신: 잘못 발급한 견적서는 발행 취소
+        # 2026-12-01 노신: 발행 취소는 '방금 실수로 발급한 것'만. 이 화면에서 방금 발급했고 그 번호가 발급대장의 마지막 번호일 때만
+        # (예전 견적서를 지우면 중간 번호가 비므로 안 보임. 새로 만들기·다른 견적서·다른 메뉴로 가면 사라짐)
+        just = bool(files and files.get("xlsx_no") == d["no"] and d.get("id"))
+        if just and quotes.seq_of(d["no"]) == str(quote_doc.next_seq(
+                db.quote_seqs(dt.date.fromisoformat(d["date"][:10]).year)) - 1):
             dl.append(("cancel", None))
         if dl:
             for col, (kind, x) in zip(st.columns(len(dl), gap="small"), dl):
