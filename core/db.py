@@ -2617,3 +2617,18 @@ def save_quote(rec: dict) -> str:
         log("발급", "견적서", f"{rec.get('no', '')} {rec.get('company', '')}")
     load_quotes.clear()
     return rid
+
+
+@serial
+def delete_quote(rid: str) -> int:
+    """견적서 발행 취소 (2026-12-01): 발급대장에서 지우고 휴지통에 넣음 (Ctrl+Z·휴지통으로 되살릴 수 있음)."""
+    rid = to_str(rid)
+    if not rid:
+        return 0
+    gone, trash_ids, n = trash_and_delete("quotes", {rid})
+    if n:
+        r = gone.iloc[0]
+        _step(("readd", "quotes", gone.values.tolist(), trash_ids), f"견적서 {r.get('no', '')} 발행 취소")
+        log("발행 취소", "견적서", f"{r.get('no', '')} {r.get('company', '')}")
+    load_quotes.clear()
+    return n
