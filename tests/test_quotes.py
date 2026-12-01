@@ -158,3 +158,26 @@ def test_quote_picker_hides_unpriced_kids_of_priced_parent():
     dev, ex = quotes.rate_table(eq, rates)
     assert ex.empty
     assert set(quotes.pick_options(dev, ex)) == {"n2", "n100"}
+
+
+def test_recent_contacts_keeps_latest_four_per_company():
+    import json
+    def q(day, comp, contact, phone="", data=True):
+        return {"company": comp, "issued_on": day, "updated_at": "", "requester": quotes.requester_of(contact),
+                "data": json.dumps({"contact": contact, "phone": phone}) if data else ""}
+    df = pd.DataFrame([q("2026-01-01", "A", "김일 대리님", "010-1"), q("2026-02-01", "A", "이이 과장님", "010-2"),
+                       q("2026-03-01", "A", "박삼 팀장님", "010-3"), q("2026-04-01", "A", "최사 님", "010-4"),
+                       q("2026-05-01", "A", "정오 책임님", "010-5"), q("2026-05-02", "A", "이이 과장님", ""),
+                       q("2026-06-01", "B", "남남 대리님", "010-9"), q("2026-01-05", "A", "구육", data=False)])
+    got = quotes.recent_contacts("A", df, {"contact": "한칠", "phone": "010-7"})
+    assert [g["contact"] for g in got] == ["이이 과장님", "정오 책임님", "최사 님", "박삼 팀장님"]
+    assert got[0]["phone"] == "010-2"  # 최근 견적에 전화번호가 비면 예전 번호를 씀
+    assert quotes.recent_contacts("C", df, {"contact": "한칠", "phone": "010-7"}) == [{"contact": "한칠님", "phone": "010-7"}]
+
+
+def test_split_and_join_contact():
+    assert quotes.split_contact("이대용 팀장님") == ("이대용", "팀장")
+    assert quotes.split_contact("김철수 책임연구원님") == ("김철수", "책임연구원")
+    assert quotes.split_contact("홍길동님") == ("홍길동", "")
+    assert quotes.join_contact("이대용", "팀장") == "이대용 팀장님" and quotes.join_contact("이재원", "") == "이재원님"
+    assert quotes.join_contact("", "대리") == ""

@@ -318,3 +318,75 @@ def requester_of(contact: str) -> str:
     s = re.sub(r"\s*(님|대리|과장|차장|부장|팀장|책임|선임|주임|연구원|이사|대표|사원|매니저|프로)+\s*$", "", _s(contact))
     s = re.sub(r"(대리|과장|차장|부장|팀장|책임|선임|주임|연구원|이사|대표|사원|매니저|프로)님?$", "", s).strip()
     return s.replace(" ", "") if len(s.replace(" ", "")) <= 4 else s
+
+
+# ── 업체 담당자 기억 (2026-12-01 노신: 업체마다 최근 4명) ─────────────
+
+MAX_CONTACTS = 4
+
+
+def _person(contact) -> str:
+    """'이대용 팀장님' → '이대용' (같은 사람인지 비교용)."""
+    return requester_of(contact).replace(" ", "")
+
+
+def recent_contacts(company: str, quotes_df: pd.DataFrame, info: dict | None = None,
+                    limit: int = MAX_CONTACTS) -> list[dict]:
+    """그 업체 견적서에 적었던 담당자(최근 순, 같은 사람은 한 번) → [{'contact', 'phone'}], 최대 limit명.
+
+    저장한 견적서의 업체 담당자·전화번호를 그대로 씀 (따로 저장하지 않음 → 견적서가 원본).
+    발급대장에서 옮긴 줄은 의뢰자 이름만 있음. 업체 목록의 담당자는 견적서에 없을 때 맨 뒤에 둠.
+    """
+    import json
+    company = _s(company)
+    if not company:
+        return []
+    rows = []
+    if quotes_df is not None and not quotes_df.empty:
+        q = quotes_df[quotes_df["company"].map(_s) == company]
+        for r in q.to_dict("records"):
+            try:
+                data = json.loads(_s(r.get("data")) or "{}")
+            except ValueError:
+                data = {}
+            contact = _s(data.get("contact")) or _s(r.get("requester"))
+            if contact:
+                when = _s(r.get("updated_at")) or _s(r.get("issued_on"))
+                rows.append((_s(r.get("issued_on")), when, contact, _s(data.get("phone"))))
+    rows.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    out: dict[str, dict] = {}
+    for _, _, contact, phone in rows:
+        key = _person(contact)
+        if key in out:
+            if not out[key]["phone"] and phone:
+                out[key]["phone"] = phone
+            continue
+        out[key] = {"contact": contact, "phone": phone}
+    info = info or {}
+    base = _s(info.get("contact"))
+    if base and _person(base) not in out:
+        out[_person(base)] = {"contact": f"{base}님", "phone": _s(info.get("phone"))}
+    elif base and not out[_person(base)]["phone"]:
+        out[_person(base)]["phone"] = _s(info.get("phone"))
+    return list(out.values())[:limit]
+
+
+_TITLES = r"(대표이사|대표|부사장|사장|전무|상무|이사|실장|본부장|센터장|소장|부장|차장|과장|대리|주임|사원|팀장|파트장|그룹장|" \
+          r"수석연구원|책임연구원|선임연구원|전임연구원|주임연구원|연구원|수석|책임|선임|전임|매니저|프로|교수|박사|위원)"
+
+
+def split_contact(contact) -> tuple[str, str]:
+    """'이대용 팀장님' → ('이대용', '팀장'), '홍길동님' → ('홍길동', ''). 견적서엔 합쳐서 '이대용 팀장님'으로 찍음."""
+    s = _s(contact).strip()
+    s = re.sub(r"\s*님$", "", s)
+    m = re.match(rf"^(.*?)\s*{_TITLES}$", s)
+    if m and m.group(1).strip():
+        return m.group(1).strip(), m.group(2)
+    return s, ""
+
+
+def join_contact(name, title) -> str:
+    name, title = _s(name), _s(title)
+    if not name:
+        return ""
+    return f"{name} {title}님" if title else f"{name}님"

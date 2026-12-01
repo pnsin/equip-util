@@ -377,33 +377,58 @@ def render_new() -> None:
     left, right = st.columns([1.75, 1], gap="large")
     with left:
         with st.container(border=True, key="q_head"):
-            c1, c2, c3 = st.columns([1.2, 1, 1])
-            d["no"] = c1.text_input("견적번호", value=d["no"], key=f"q_no_{ver}")
-            day = c2.date_input("일자", value=dt.date.fromisoformat(d["date"][:10]), key=f"q_date_{ver}",
+            # 2026-12-01 노신: 견적 정보 → TP 담당자 → 업체 순서
+            # 줄마다 작은 이름표 + 연한 구분선으로 무엇을 넣는 칸인지 보이게 (2026-12-01 노신)
+            def _grp(label: str, first: bool = False):
+                st.markdown(f'<div class="q-grp{" q-grp-first" if first else ""}">{label}</div>', unsafe_allow_html=True)
+                return st.columns(3)  # 칸 너비 똑같이
+            r1 = _grp("견적 정보", first=True)
+            r2 = _grp("TP 담당자 정보")
+            r3 = _grp("업체 정보")
+            d["no"] = r1[0].text_input("견적번호", value=d["no"], key=f"q_no_{ver}")
+            day = r1[1].date_input("견적일자", value=dt.date.fromisoformat(d["date"][:10]), key=f"q_date_{ver}",
                                 format="YYYY-MM-DD")
             d["date"] = day.isoformat()
             names = list(companies)
             cur = d["company"] if d["company"] in names else None
-            comp_pick = c3.selectbox("수신", names + ([d["company"]] if d["company"] and not cur else []),
+            comp_pick = r3[0].selectbox("업체명", names + ([d["company"]] if d["company"] and not cur else []),
                                      index=(names + [d["company"]]).index(d["company"]) if d["company"] else None,
-                                     placeholder="업체 고르기 (새로 써도 돼요)", accept_new_options=True,
+                                     placeholder="업체 고르기", accept_new_options=True,
                                      key=f"q_comp_{ver}")
             if (comp_pick or "") != d["company"]:
                 d["company"] = comp_pick or ""
-                info = companies.get(d["company"]) or {}
-                if info and not d["contact"]:
-                    d["contact"] = (info.get("contact") or "") and f"{info.get('contact')}님"
-                if info and not d["phone"]:
-                    d["phone"] = info.get("phone") or ""
+                saved = quotes.recent_contacts(d["company"], db.load_quotes(), companies.get(d["company"]))
+                if saved and not d["contact"]:  # 가장 최근 담당자를 먼저 채움
+                    d["contact"] = saved[0]["contact"]
+                if saved and not d["phone"]:
+                    d["phone"] = saved[0]["phone"]
                 _bump(d)
                 st.rerun()
-            c1, c2, c3 = st.columns([1.2, 1, 1])
-            d["title"] = c1.text_input("제목", value=d["title"], key=f"q_title_{ver}", placeholder="예: 전극 장비 사용")
-            d["contact"] = c2.text_input("업체 담당자", value=d["contact"], key=f"q_contact_{ver}", placeholder="예: 홍길동 대리님")
-            d["phone"] = c3.text_input("전화번호", value=d["phone"], key=f"q_phone_{ver}")
-            c1, c2, c3 = st.columns([1.2, 1, 1])
+            d["title"] = r1[2].text_input("견적서 제목", value=d["title"], key=f"q_title_{ver}", placeholder="예: 전극 장비 사용")
+            # 업체마다 최근 담당자 4명을 고를 수 있게 (새 이름은 그냥 쓰면 됨). 고르면 직급·전화번호도 채움 (2026-12-01)
+            # 이름과 직급은 따로 쓰고, 견적서에는 '이대용 팀장님'처럼 합쳐서 찍음
+            saved = quotes.recent_contacts(d["company"], db.load_quotes(), companies.get(d["company"]))
+            by_name = {}
+            for x in saved:
+                nm, tt = quotes.split_contact(x["contact"])
+                by_name.setdefault(nm, {"title": tt, "phone": x["phone"]})
+            cur_name, cur_title = quotes.split_contact(d["contact"])
+            copts = list(by_name) + ([cur_name] if cur_name and cur_name not in by_name else [])
+            cn, ct = r3[1].columns([1.6, 1], gap="small")
+            who = cn.selectbox("업체 담당자", copts, index=copts.index(cur_name) if cur_name else None,
+                               placeholder="예: 홍길동", accept_new_options=True, key=f"q_contact_{ver}")
+            if (who or "") != cur_name:
+                hit = by_name.get(who or "") or {}
+                d["contact"] = quotes.join_contact(who, hit.get("title") or (cur_title if not hit else ""))
+                if hit.get("phone"):
+                    d["phone"] = hit["phone"]
+                _bump(d)
+                st.rerun()
+            title = ct.text_input("직급", value=cur_title, key=f"q_ctitle_{ver}", placeholder="예: 대리")
+            d["contact"] = quotes.join_contact(cur_name, title)
+            d["phone"] = r3[2].text_input("업체 전화번호", value=d["phone"], key=f"q_phone_{ver}")
             wnames = list(staff)
-            w = c1.selectbox("담당", wnames, index=wnames.index(d["writer"]) if d["writer"] in wnames else None,
+            w = r2[0].selectbox("TP담당자", wnames, index=wnames.index(d["writer"]) if d["writer"] in wnames else None,
                              placeholder="담당자 고르기", key=f"q_writer_{ver}")
             if (w or "") != d["writer"]:
                 d["writer"] = w or ""
@@ -412,9 +437,9 @@ def render_new() -> None:
                 st.session_state.q_last_writer = d["writer"]
                 _bump(d)
                 st.rerun()
-            d["writer_title"] = c2.text_input("직급", value=d["writer_title"], key=f"q_wt_{ver}",
+            d["writer_title"] = r2[1].text_input("직급", value=d["writer_title"], key=f"q_wt_{ver}",
                                               placeholder="예: 선임연구원")
-            d["email"] = c3.text_input("E-Mail", value=d["email"], key=f"q_email_{ver}")
+            d["email"] = r2[2].text_input("E-Mail", value=d["email"], key=f"q_email_{ver}")
 
     with right:
         total_box = st.empty()
@@ -536,15 +561,16 @@ def render_new() -> None:
         if st.button("고친 내용 저장하고 PDF 만들기" if again else "발급하고 PDF 만들기", type="primary",
                      icon=":material/picture_as_pdf:", width="stretch", disabled=bool(problems), key=f"q_issue_{ver}"):
             _issue(d, t)
-        st.download_button("엑셀로 받기", data=lambda d=copy.deepcopy(d): quote_doc.fill_xlsx(d), width="stretch", icon=":material/download:",
-                           file_name=quote_doc.file_name(d, "xlsx"), key=f"q_xlsx_{ver}",
-                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                           help="같은 양식의 엑셀 파일 (저장하지 않고 받기만)")
         files = st.session_state.get("q_files")
         if files and files.get("no") == d["no"]:
             for label, data, name in files["pdfs"]:
                 st.download_button(label, data=data, file_name=name, mime="application/pdf", width="stretch",
                                    icon=":material/download:", key=f"q_dl_{name}_{ver}")
+        # 2026-12-01 노신: 버튼은 하나(저장+PDF). 엑셀은 저장한 뒤 작은 글자 버튼으로만
+        if files and files.get("xlsx") and files.get("xlsx_no") == d["no"]:
+            st.download_button("엑셀로도 받기", data=files["xlsx"], file_name=quote_doc.file_name(d, "xlsx"),
+                               mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                               type="tertiary", width="stretch", key=f"q_xlsx_{ver}")
         elif files and files.get("error"):
             st.caption(f":red[{files['error']}]")
     files = st.session_state.get("q_files")
@@ -806,7 +832,7 @@ def _changed(new: list[dict], edited: list[dict]) -> bool:
 def _problems(d: dict) -> list[str]:
     out = []
     if not quotes._s(d.get("company")):
-        out.append("수신(업체)을 골라 주세요.")
+        out.append("업체명을 골라 주세요.")
     if not quotes._s(d.get("no")):
         out.append("견적번호를 넣어 주세요.")
     elif not d.get("id"):
@@ -835,6 +861,7 @@ def _issue(d: dict, t: dict) -> None:
             db.sync_company_contact(d["company"], d.get("contact"), d.get("phone"))
         except Exception:  # 업체 정보 반영이 안 돼도 견적서 발급은 계속
             pass
+        xlsx = quote_doc.fill_xlsx(d)
         files = {"no": d["no"], "pdfs": []}
         try:
             parts = [("customer", "PDF 받기")] \
@@ -845,6 +872,7 @@ def _issue(d: dict, t: dict) -> None:
             files["preview"] = _preview(files["pdfs"][0][1])
         except quote_doc.PdfError as e:
             files = {"no": "", "error": f"{e} 엑셀로 받아서 PDF로 저장해 주세요."}
+    files.update(xlsx=xlsx, xlsx_no=d["no"])
     st.session_state.q_files = files
     st.toast(f"{d['no']} 저장했어요.", icon=":material/check_circle:")
 
