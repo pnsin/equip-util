@@ -85,9 +85,12 @@ def rate_table(eq: pd.DataFrame, rates: pd.DataFrame, chargers: set | None = Non
     if not eq.empty:  # 장비 목록에서 단가를 넣은 장비는 묶음 장비라도 포함 (장비 목록 순서 그대로)
         keep = set(dev["id"].astype(int)) | {i for i, r in by_eq.items() if not is_missing(r)}
         dev = eq[eq["id"].astype(int).isin(keep)]
+    # 단가를 넣은 묶음 주장비(예: SMT)의 세부장비 중 단가 없는 것은 견적서 고르기에서 숨김 (2026-12-01 노신)
+    priced = {i for i, r in by_eq.items() if not is_missing(r)}
     rows = []
     for d in dev.to_dict("records"):
         r = by_eq.get(int(d["id"]), {})
+        par = _n(d.get("parent_id"))
         rows.append({
             "id": _n(r.get("id")), "equip_id": int(d["id"]), "group": _s(d.get("group")),
             "equip": _s(d.get("short")) or _s(d.get("name")),
@@ -95,9 +98,10 @@ def rate_table(eq: pd.DataFrame, rates: pd.DataFrame, chargers: set | None = Non
             "unit": _s(r.get("unit")) or ("ch" if int(d["id"]) in (chargers or ()) else "hr"),
             "price_req": _n(r.get("price_req")), "price_self": _n(r.get("price_self")), "note": _s(r.get("note")),
             "_named": bool(_s(r.get("name"))) and _s(r.get("name")) != _s(d.get("name")),
+            "_hide": par is not None and int(par) in priced and int(d["id"]) not in priced,
         })
     devices = pd.DataFrame(rows, columns=["id", "equip_id", "group", "equip", "name", "spec", "unit", "price_req",
-                                          "price_self", "note", "_named"])
+                                          "price_self", "note", "_named", "_hide"])
     # 장비 목록에 있는 장비의 단가 줄은 기타 항목으로 보이지 않게 (단가를 안 넣은 묶음 주장비가 '장비 #1'처럼 보였음, 2026-12-01)
     known = set(eq["id"].astype(int)) if not eq.empty else set()
     ex = [r for r in rates.to_dict("records")
@@ -133,7 +137,7 @@ def quote_name(name) -> str:
 def pick_options(devices: pd.DataFrame, extras: pd.DataFrame) -> dict[str, dict]:
     """고르기 칸에 보일 이름 → 단가 정보. 장비는 장비 목록의 짧은 이름, 기타 항목은 항목 이름."""
     out: dict[str, dict] = {}
-    recs = devices.to_dict("records")
+    recs = [r for r in devices.to_dict("records") if not r.get("_hide")]
     labels = [quote_name(r["equip"]) for r in recs]
     for r, label in zip(recs, labels):
         if labels.count(label) > 1:  # 챔버 설명을 빼서 이름이 겹치면 원래 이름
