@@ -98,7 +98,8 @@ def rate_table(eq: pd.DataFrame, rates: pd.DataFrame, chargers: set | None = Non
         })
     devices = pd.DataFrame(rows, columns=["id", "equip_id", "group", "equip", "name", "spec", "unit", "price_req",
                                           "price_self", "note", "_named"])
-    known = set(dev["id"].astype(int)) if not dev.empty else set()
+    # 장비 목록에 있는 장비의 단가 줄은 기타 항목으로 보이지 않게 (단가를 안 넣은 묶음 주장비가 '장비 #1'처럼 보였음, 2026-12-01)
+    known = set(eq["id"].astype(int)) if not eq.empty else set()
     ex = [r for r in rates.to_dict("records")
           if _n(r.get("equip_id")) is None or int(_n(r.get("equip_id"))) not in known]
     extras = pd.DataFrame([{"id": _n(r.get("id")), "equip_id": _n(r.get("equip_id")),
