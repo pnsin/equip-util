@@ -215,9 +215,12 @@ DISC_RULES = {
     "제조": {"max": 20, "help": DISC_HELP,
              "opts": {"지역기업 10%": 10, "회원사 5%": 5, "장기사용 5%": 5}},
     "시험": {"max": 30, "help": DISC_HELP,
-             "opts": {"장기 100~300h 10%": 10, "장기 301~500h 15%": 15, "장기 501h↑ 20%": 20,
-                      "지역기업 10%": 10, "회원사 5%": 5}},
+             "opts": {"장기시험(100~300시간), 10%": 10, "장기시험(301~500시간), 15%": 15,
+                      "장기시험(501시간 이상), 20%": 20, "지역기업 10%": 10, "회원사 5%": 5}},
 }
+# 2026-12-01 이름 바꿈: 예전에 저장한 견적서의 고른 할인도 새 이름으로 읽음
+DISC_ALIAS = {"장기 100~300h 10%": "장기시험(100~300시간), 10%", "장기 301~500h 15%": "장기시험(301~500시간), 15%",
+              "장기 501h↑ 20%": "장기시험(501시간 이상), 20%"}
 
 
 def _blank(form: str = "제조", writer: str = "") -> dict:
@@ -384,13 +387,13 @@ def render_new() -> None:
             def _grp(label: str, spec, first: bool = False):
                 spec = [spec] * 1 if isinstance(spec, int) else list(spec)
                 spec = [1] * spec[0] if len(spec) == 1 else spec
-                cols = st.columns([sum(spec) * 0.11] + spec, vertical_alignment="center")  # 이름표 칸 너비는 줄마다 같게
+                cols = st.columns([sum(spec) * 0.088] + spec, vertical_alignment="center", gap="small")  # 이름표 칸 너비는 줄마다 같게
                 cols[0].markdown(f'<div class="q-grp">{label}</div>', unsafe_allow_html=True)
                 return cols[1:]
             # 순서: 견적 정보 → 업체 정보 → TP 담당자 정보 (2026-12-01 노신)
-            r1 = _grp("견적 <br>정보", [1, 1.2, 1, 1.8], first=True)  # 번호·일자·진행여부·제목
-            r3 = _grp("업체 <br>정보", [1.4, 1, 1.1, 0.8, 1.2])  # 업체명·지역·담당자·직급·전화번호
-            r2 = _grp("TP <br>담당자", [1, 1, 2])
+            r1 = _grp("견적정보", [1, 1.2, 1, 1.8], first=True)  # 번호·일자·진행여부·제목
+            r3 = _grp("업체정보", [1.4, 1, 1.1, 0.8, 1.2])  # 업체명·지역·담당자·직급·전화번호
+            r2 = _grp("TP담당", [1, 1, 2])
             d["no"] = r1[0].text_input("견적번호", value=d["no"], key=f"q_no_{ver}")
             day = r1[1].date_input("견적일자", value=dt.date.fromisoformat(d["date"][:10]), key=f"q_date_{ver}",
                                 format="YYYY-MM-DD")
@@ -499,6 +502,7 @@ def render_new() -> None:
         d["lines"] = new_lines
         l1 = DISC_LABELS[form][0]
         rules = DISC_RULES[form]
+        d["disc_pick"] = [DISC_ALIAS.get(p, p) for p in (d.get("disc_pick") or []) if DISC_ALIAS.get(p, p) in rules["opts"]]
         picked = st.pills("할인 기준", list(rules["opts"]), selection_mode="multi", key=f"q_dpick_{ver}",
                           default=d.get("disc_pick") or [], help=rules["help"])
         if picked != (d.get("disc_pick") or []):
