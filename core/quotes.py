@@ -74,6 +74,14 @@ def rate_devices(eq: pd.DataFrame) -> pd.DataFrame:
     return eq[keep]
 
 
+def _regions(eq: pd.DataFrame) -> dict[int, str]:
+    """장비 ID → '오창' / '문백' (세부장비는 위치가 없으면 소속 장비를 따름)."""
+    if eq.empty or "location" not in eq:
+        return {}
+    from core.db import CENTERS, equip_centers
+    return {i: ("문백" if c == CENTERS[2] else "오창") for i, c in equip_centers(eq).items() if c}
+
+
 def rate_table(eq: pd.DataFrame, rates: pd.DataFrame, chargers: set | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """(장비 줄, 시험·기타 항목 줄). 장비 줄은 장비 목록 순서, 단가가 없는 장비도 빈 칸으로 보여 줌."""
     by_eq = {}
@@ -87,6 +95,7 @@ def rate_table(eq: pd.DataFrame, rates: pd.DataFrame, chargers: set | None = Non
         dev = eq[eq["id"].astype(int).isin(keep)]
     # 단가를 넣은 묶음 주장비(예: SMT)의 세부장비 중 단가 없는 것은 견적서 고르기에서 숨김 (2026-12-01 노신)
     priced = {i for i, r in by_eq.items() if not is_missing(r)}
+    region = _regions(eq)
     rows = []
     for d in dev.to_dict("records"):
         r = by_eq.get(int(d["id"]), {})
@@ -98,10 +107,11 @@ def rate_table(eq: pd.DataFrame, rates: pd.DataFrame, chargers: set | None = Non
             "unit": _s(r.get("unit")) or ("ch" if int(d["id"]) in (chargers or ()) else "hr"),
             "price_req": _n(r.get("price_req")), "price_self": _n(r.get("price_self")), "note": _s(r.get("note")),
             "_named": bool(_s(r.get("name"))) and _s(r.get("name")) != _s(d.get("name")),
+            "region": region.get(int(d["id"]), "") if _s(d.get("use")) == "제조" else "",
             "_hide": par is not None and int(par) in priced and int(d["id"]) not in priced,
         })
     devices = pd.DataFrame(rows, columns=["id", "equip_id", "group", "equip", "name", "spec", "unit", "price_req",
-                                          "price_self", "note", "_named", "_hide"])
+                                          "price_self", "note", "_named", "region", "_hide"])
     # 장비 목록에 있는 장비의 단가 줄은 기타 항목으로 보이지 않게 (단가를 안 넣은 묶음 주장비가 '장비 #1'처럼 보였음, 2026-12-01)
     known = set(eq["id"].astype(int)) if not eq.empty else set()
     ex = [r for r in rates.to_dict("records")
@@ -138,7 +148,8 @@ def pick_options(devices: pd.DataFrame, extras: pd.DataFrame) -> dict[str, dict]
     """고르기 칸에 보일 이름 → 단가 정보. 장비는 장비 목록의 짧은 이름, 기타 항목은 항목 이름."""
     out: dict[str, dict] = {}
     recs = [r for r in devices.to_dict("records") if not r.get("_hide")]
-    labels = [quote_name(r["equip"]) for r in recs]
+    # 제조 장비는 오창/문백을 붙여 헷갈리지 않게 (2026-12-01 노신), 나머지는 장비 목록의 짧은 이름
+    labels = [f"{quote_name(r['name'])} · {r['region']}" if r.get("region") else quote_name(r["equip"]) for r in recs]
     for r, label in zip(recs, labels):
         if labels.count(label) > 1:  # 챔버 설명을 빼서 이름이 겹치면 원래 이름
             label = r["equip"]

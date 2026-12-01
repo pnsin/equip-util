@@ -431,7 +431,10 @@ def render_new() -> None:
             st.rerun()
         has_ch = any(str(ln.get("unit") or "") == "ch" or db.to_num(ln.get("ch")) for ln in d["lines"]) or any(
             str((options.get(ln.get("pick") or "") or {}).get("unit") or "") == "ch" for ln in d["lines"])
-        order, cfg = _line_columns(form, list(options), has_ch)
+        # 예전 이름으로 고른 줄(2026-12-01 전 저장분)도 그대로 보이게 목록 끝에 둠
+        old_picks = [p for p in dict.fromkeys(quotes._s(ln.get("pick")) for ln in d["lines"])
+                     if p and p not in options and p != quotes.DIRECT]
+        order, cfg = _line_columns(form, list(options) + old_picks, has_ch)
         # 표에 넣는 원본은 줄을 다시 정리할 때만 바꿈 (원본이 바뀌면 Streamlit 이 표에서 고친 내용을 버림)
         lines_df = _frame(d.setdefault("lines_base", d["lines"]), list(quotes.LINE_KEYS),
                           ("key", "pick", "mode", "name", "spec", "note", "unit"))
