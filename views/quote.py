@@ -544,8 +544,8 @@ def render_new() -> None:
         d["requester"] = c3.text_input("의뢰자", value=d.get("requester") or quotes.requester_of(d["contact"]),
                                        key=f"q_req_{ver}")
         c1, c2, c3 = st.columns(3)
-        d["region"] = c1.text_input("광역/도", value=d.get("region") or "", key=f"q_region_{ver}",
-                                    placeholder="예: 충북")
+        d["region"] = c1.text_input("광역/도", value=d.get("region") or quotes.last_region(d["company"], db.load_quotes()),
+                                    key=f"q_region_{ver}", placeholder="예: 충북")
         d["status"] = c2.selectbox("진행여부", STATUSES, index=STATUSES.index(d["status"])
                                    if d.get("status") in STATUSES else 0, key=f"q_status_{ver}")
         d["note"] = c3.text_input("비고", value=d.get("note") or "", key=f"q_note_{ver}")

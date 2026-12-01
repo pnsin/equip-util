@@ -390,3 +390,15 @@ def join_contact(name, title) -> str:
     if not name:
         return ""
     return f"{name} {title}님" if title else f"{name}님"
+
+
+def last_region(company: str, quotes_df: pd.DataFrame) -> str:
+    """그 업체 예전 견적서(발급대장)의 가장 최근 '광역/도' (없으면 ""). 발급대장 칸을 비워 둬도 채우려고 (2026-12-01)."""
+    company = _s(company)
+    if not company or quotes_df is None or quotes_df.empty or "region" not in quotes_df:
+        return ""
+    q = quotes_df[(quotes_df["company"].map(_s) == company) & (quotes_df["region"].map(_s) != "")]
+    if q.empty:
+        return ""
+    q = q.assign(_d=q["issued_on"].map(_s)).sort_values("_d")
+    return _s(q["region"].iloc[-1])

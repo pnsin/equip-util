@@ -181,3 +181,11 @@ def test_split_and_join_contact():
     assert quotes.split_contact("홍길동님") == ("홍길동", "")
     assert quotes.join_contact("이대용", "팀장") == "이대용 팀장님" and quotes.join_contact("이재원", "") == "이재원님"
     assert quotes.join_contact("", "대리") == ""
+
+
+def test_last_region_from_ledger():
+    df = pd.DataFrame([{"company": "A", "issued_on": "2026-01-01", "region": "충북"},
+                       {"company": "A", "issued_on": "2026-03-01", "region": "경기"},
+                       {"company": "A", "issued_on": "2026-04-01", "region": ""},
+                       {"company": "B", "issued_on": "2026-05-01", "region": "서울"}])
+    assert quotes.last_region("A", df) == "경기" and quotes.last_region("C", df) == ""
