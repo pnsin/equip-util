@@ -390,16 +390,30 @@ def render_new() -> None:
                                      key=f"q_comp_{ver}")
             if (comp_pick or "") != d["company"]:
                 d["company"] = comp_pick or ""
-                info = companies.get(d["company"]) or {}
-                if info and not d["contact"]:
-                    d["contact"] = (info.get("contact") or "") and f"{info.get('contact')}님"
-                if info and not d["phone"]:
-                    d["phone"] = info.get("phone") or ""
+                saved = quotes.recent_contacts(d["company"], db.load_quotes(), companies.get(d["company"]))
+                if saved and not d["contact"]:  # 가장 최근 담당자를 먼저 채움
+                    d["contact"] = saved[0]["contact"]
+                if saved and not d["phone"]:
+                    d["phone"] = saved[0]["phone"]
                 _bump(d)
                 st.rerun()
             c1, c2, c3 = st.columns([1.2, 1, 1])
             d["title"] = c1.text_input("제목", value=d["title"], key=f"q_title_{ver}", placeholder="예: 전극 장비 사용")
-            d["contact"] = c2.text_input("업체 담당자", value=d["contact"], key=f"q_contact_{ver}", placeholder="예: 홍길동 대리님")
+            # 업체마다 최근 담당자 4명을 고를 수 있게 (새 이름은 그냥 쓰면 됨). 고르면 전화번호도 채움 (2026-12-01)
+            saved = quotes.recent_contacts(d["company"], db.load_quotes(), companies.get(d["company"]))
+            phone_of = {x["contact"]: x["phone"] for x in saved}
+            copts = list(phone_of) + ([d["contact"]] if d["contact"] and d["contact"] not in phone_of else [])
+            who = c2.selectbox("업체 담당자", copts, index=copts.index(d["contact"]) if d["contact"] else None,
+                               placeholder="예: 홍길동 대리님 (새로 써도 돼요)", accept_new_options=True,
+                               key=f"q_contact_{ver}")
+            if (who or "") != d["contact"]:
+                d["contact"] = who or ""
+                hit = phone_of.get(d["contact"]) or next(
+                    (x["phone"] for x in saved if quotes._person(x["contact"]) == quotes._person(d["contact"])), "")
+                if hit:
+                    d["phone"] = hit
+                _bump(d)
+                st.rerun()
             d["phone"] = c3.text_input("전화번호", value=d["phone"], key=f"q_phone_{ver}")
             c1, c2, c3 = st.columns([1.2, 1, 1])
             wnames = list(staff)
