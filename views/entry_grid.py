@@ -441,9 +441,16 @@ export default function(component) {
   const W = window;
   let box = parentElement.querySelector('.eg-root');
   if (!box) { box = document.createElement('div'); box.className = 'eg-root'; parentElement.appendChild(box); }
-  box.innerHTML = data.html;
+  // 2026-12-01 부드럽게: 같은 표면 다시 그리지 않고, 다시 그려도 옆으로 넘긴 위치는 그대로
+  const fresh = box.__html !== data.html;
+  if (fresh) { box.innerHTML = data.html; box.__html = data.html; }
   const t = box.querySelector('table.eg');
   if (t) { t.style.setProperty('--ndays', data.ndays); t.style.setProperty('--minw', data.minw + 'px'); t.style.setProperty('--devw', data.devw + 'px'); }
+  const sc = box.querySelector('.eg-scroll');
+  if (fresh && sc) {  // 표 폭(--minw)이 정해진 뒤에 넘긴 위치를 되돌림
+    if (W.__egSL) sc.scrollLeft = W.__egSL;
+    sc.addEventListener('scroll', () => { W.__egSL = sc.scrollLeft; }, {passive: true});
+  }
   // 엑셀처럼: 칸 고르기(끌기·Shift+클릭) → Ctrl+C → 다른 칸 누르고 Ctrl+V
   const trs = () => [...box.querySelectorAll('tbody tr[data-ri]')];
   const cellAt = (r, c) => { const tr = trs()[r]; return tr ? tr.querySelector(`td[data-ci="${c}"]`) : null; };
@@ -481,7 +488,11 @@ export default function(component) {
     const a = down; down = null;
     const td = ev.target.closest ? ev.target.closest('td[data-ci]') : null;
     if (!moved) {
+      // 누른 칸을 바로 표시 (서버 답을 기다리지 않음)
+      box.querySelectorAll('td.sel').forEach(x => x.classList.remove('sel'));
+      box.querySelectorAll('.picked').forEach(x => x.classList.remove('picked'));
       const it = a.querySelector('[data-log]');
+      if (it) it.classList.add('picked'); else a.classList.add('sel');
       if (it) setTriggerValue('pick', {t: 'log', log: +it.dataset.log, day: it.dataset.day, n: Date.now()});
       else setTriggerValue('pick', {t: 'new', eid: +a.dataset.eid, day: a.dataset.day, n: Date.now()});
       return;
@@ -620,6 +631,7 @@ def _reset_panel() -> None:
         st.session_state.pop(k, None)
     st.session_state.cal_ver = st.session_state.get("cal_ver", 0) + 1
     st.session_state.entry_ver = st.session_state.get("entry_ver", 0) + 1
+    st.session_state["_eg_full"] = True  # 실적이 바뀜 → 표만이 아니라 화면 전체(메뉴의 되돌리기 포함)를 다시 그림
 
 
 def _undo(_items=None) -> None:
