@@ -227,7 +227,7 @@ def _blank(form: str = "제조", writer: str = "") -> dict:
     today = dt.date.today()
     staff = _staff_map()
     return {
-        "id": "", "form": form, "no": _next_no(today), "date": today.isoformat(), "company": "", "contact": "",
+        "id": "", "form": form, "no": _next_no(today), "_auto_no": _next_no(today), "date": today.isoformat(), "company": "", "contact": "",
         "phone": "", "title": "", "writer": writer, "writer_title": _last_title(writer) if writer else "",
         "email": (staff.get(writer) or {}).get("email", ""),
         "lines": [quotes.new_line(form) for _ in range(3)],
@@ -278,7 +278,7 @@ def _load_saved(rec: dict, copy: bool) -> dict:
     if base["id"]:  # 불러온 순간의 값을 기억 → 그 사이 다른 분이 고치면 저장할 때 알림 (2026-11-24)
         db.mark_seen("quotes", [base["id"]])
     if copy:
-        base["no"] = _next_no(dt.date.today())
+        base["no"] = base["_auto_no"] = _next_no(dt.date.today())
         base["date"] = dt.date.today().isoformat()
         base["status"] = "예상견적"
     return base
@@ -349,29 +349,31 @@ def render_new() -> None:
     companies = {r["name"]: r for r in comp.to_dict("records")}
     staff = _staff_map()
 
-    # 맨 위: 양식 · 불러오기 · 새로
+    # 맨 위: 양식 · 불러오기(맨 위 '새로 만들기') · 복사해서 새로
     with st.container(horizontal=True, vertical_alignment="center", key="q_top"):
         form = st.segmented_control("양식", list(FORMS), default=d["form"], key=f"q_form_{ver}",
                                     format_func=lambda f: f,
                                     label_visibility="collapsed") or d["form"]
         saved = db.load_quotes()
         labels = {f"{r['no']} · {r['company']}": r for r in saved.to_dict("records")}
-        pick = st.selectbox("불러오기", list(labels), index=None, placeholder="저장한 견적서 불러오기",
+        # 2026-12-01 노신: 목록에서 고르면 바로 그 견적서가 열림 (열기 버튼 없음)
+        cur = next((k for k, r in labels.items() if d.get("id") and quotes._s(r.get("id")) == quotes._s(d.get("id"))), None)
+        NEW = "＋ 새로 만들기"  # 2026-12-01 노신: 새로 만들기 버튼 대신 목록 맨 위
+        keys = [NEW] + list(labels)
+        pick = st.selectbox("불러오기", keys, index=keys.index(cur) if cur else None, placeholder="저장한 견적서 불러오기",
                             key=f"q_open_{ver}", label_visibility="collapsed", width=320)
-        if pick:
-            c1, c2 = st.columns(2, gap="small")
-            if c1.button("열기", key=f"q_open_btn_{ver}", help="그 견적서를 고쳐요 (같은 번호)"):
-                _reset(_load_saved(labels[pick], copy=False))
-                st.rerun()
-            if c2.button("복사해서 새로", key=f"q_copy_btn_{ver}", help="내용은 그대로, 새 번호로"):
-                _reset(_load_saved(labels[pick], copy=True))
-                st.rerun()
-        if st.button("새로 만들기", icon=":material/note_add:", key=f"q_new_{ver}"):
+        if pick == NEW:
             _reset(_blank(form, d.get("writer", "")))
+            st.rerun()
+        if pick and pick != cur:
+            _reset(_load_saved(labels[pick], copy=False))
+            st.rerun()
+        if cur and st.button("복사해서 새로", key=f"q_copy_btn_{ver}", help="내용은 그대로, 새 번호로"):
+            _reset(_load_saved(labels[cur], copy=True))
             st.rerun()
     if form != d["form"]:
         keep = {k: d[k] for k in ("no", "date", "company", "contact", "phone", "title", "writer", "writer_title",
-                                  "email", "id", "status")}
+                                  "email", "id", "status", "_auto_no") if k in d}
         nd = _blank(form, d.get("writer", ""))
         nd.update(keep)
         _reset(nd)
@@ -398,6 +400,14 @@ def render_new() -> None:
             day = r1[1].date_input("견적일자", value=dt.date.fromisoformat(d["date"][:10]), key=f"q_date_{ver}",
                                 format="YYYY-MM-DD")
             d["date"] = day.isoformat()
+            # 2026-12-01 노신: 새 견적서 번호는 늘 발급대장의 다음 번호 (그 사이 다른 분이 발급했거나 일자 달이 바뀌면 다시 맞춤).
+            # 번호를 직접 고쳤으면 그대로 둠
+            if not d.get("id") and d["no"] == d.get("_auto_no"):
+                fresh = _next_no(day)
+                if fresh != d["no"]:
+                    d["no"] = d["_auto_no"] = fresh
+                    _bump(d)
+                    st.rerun()
             if d.get("status") not in STATUSES:  # 진행여부는 발급대장에서 고침. 새 견적은 '예상견적'
                 d["status"] = STATUSES[0]
             names = list(companies)
@@ -558,14 +568,16 @@ def render_new() -> None:
     t = quote_doc.totals(d)
     total_box.markdown(_totals_html(form, t, d), unsafe_allow_html=True)
     with action_box:
-        problems = _problems(d)
-        for p in problems:
-            st.markdown(f'<div style="color:#9C6B20;font-size:14px;font-weight:600;margin:.1rem 0 .3rem">⚠ {p}</div>',
-                        unsafe_allow_html=True)
-        again = bool(d.get("id"))
+        # 2026-12-01 노신: 미리 띄우는 안내(⚠ 업체명을 골라 주세요 등)는 없앰. 발급을 누를 때만 빠진 것을 알려 줌
         if st.button("견적서 발급하기", type="primary",
-                     icon=":material/picture_as_pdf:", width="stretch", disabled=bool(problems), key=f"q_issue_{ver}"):
-            _issue(d, t)
+                     icon=":material/picture_as_pdf:", width="stretch", key=f"q_issue_{ver}"):
+            problems = _problems(d)
+            for p in problems:
+                st.toast(p, icon=":material/error:")
+            if not problems:
+                _issue(d, t)
+                _bump(d)  # 위 '불러오기' 목록에 방금 발급한 견적서가 바로 보이게
+                st.rerun()
         files = st.session_state.get("q_files")
         # 2026-12-01 노신: PDF 다운로드·엑셀 다운로드를 한 줄에 같은 모양으로
         dl = []
@@ -867,6 +879,14 @@ def _issue(d: dict, t: dict) -> None:
            "status": d.get("status") or "예상견적", "writer": d.get("writer") or "", "note": d.get("note") or "",
            "form": d["form"], "title": d.get("title") or "",
            "data": json.dumps(data, ensure_ascii=False, default=str)}
+    if not d.get("id") and d["no"] == d.get("_auto_no") and quotes.seq_of(d["no"]) in db.quote_seqs(dt.date.fromisoformat(d["date"][:10]).year):
+        # 같은 번호가 이미 발급대장에 있음 (방금 다른 분이 발급) → 다음 번호로 바꿔서 발급
+        old_no = d["no"]
+        d["no"] = d["_auto_no"] = _next_no(dt.date.fromisoformat(d["date"][:10]))
+        rec.update(no=d["no"], seq=quotes.seq_of(d["no"]))
+        data["no"] = d["no"]
+        rec["data"] = json.dumps(data, ensure_ascii=False, default=str)
+        st.toast(f"{old_no}는 이미 있어서 {d['no']}로 발급했어요.", icon=":material/info:")
     with st.spinner("PDF 만드는 중…"):
         d["id"] = db.save_quote(rec)
         try:
