@@ -391,15 +391,15 @@ def render_new() -> None:
                 cols[0].markdown(f'<div class="q-grp">{label}</div>', unsafe_allow_html=True)
                 return cols[1:]
             # 순서: 견적 정보 → 업체 정보 → TP 담당자 정보 (2026-12-01 노신)
-            r1 = _grp("견적정보", [1, 1.2, 1, 1.8], first=True)  # 번호·일자·진행여부·제목
-            r3 = _grp("업체정보", [1.4, 1, 1.1, 0.8, 1.2])  # 업체명·지역·담당자·직급·전화번호
-            r2 = _grp("<span class='tcy'>TP</span>담당", [1, 1, 2])
+            r1 = _grp("견적정보", [1, 1, 1], first=True)  # 번호·일자·제목 (세 줄 모두 같은 칸 너비, 2026-12-01)
+            r3 = _grp("업체정보", [1, 1, 1])  # 업체명·담당자·전화번호 (지역·진행여부·직급 칸은 뺌, 자동으로 채움 2026-12-01)
+            r2 = _grp("<span class='tcy'>TP</span>담당", [1, 1, 1])
             d["no"] = r1[0].text_input("견적번호", value=d["no"], key=f"q_no_{ver}")
             day = r1[1].date_input("견적일자", value=dt.date.fromisoformat(d["date"][:10]), key=f"q_date_{ver}",
                                 format="YYYY-MM-DD")
             d["date"] = day.isoformat()
-            d["status"] = r1[2].selectbox("진행여부", STATUSES, index=STATUSES.index(d["status"])
-                                          if d.get("status") in STATUSES else 0, key=f"q_status_{ver}")
+            if d.get("status") not in STATUSES:  # 진행여부는 발급대장에서 고침. 새 견적은 '예상견적'
+                d["status"] = STATUSES[0]
             names = list(companies)
             cur = d["company"] if d["company"] in names else None
             comp_pick = r3[0].selectbox("업체명", names + ([d["company"]] if d["company"] and not cur else []),
@@ -416,39 +416,26 @@ def render_new() -> None:
                     d["phone"] = saved[0]["phone"]
                 _bump(d)
                 st.rerun()
-            d["title"] = r1[3].text_input("견적서 제목", value=d["title"], key=f"q_title_{ver}", placeholder="예: 전극 장비 사용")
-            # 지역(발급대장 광역/도): 그 업체 지난 견적서 지역을 먼저 채우고, 없으면 고르거나 새로 씀 (2026-12-01 노신)
+            d["title"] = r1[2].text_input("견적서 제목", value=d["title"], key=f"q_title_{ver}", placeholder="예: 전극 장비 사용")
+            # 지역(발급대장 광역/도)은 칸 없이 그 업체 지난 견적서 지역으로 채움 (없으면 발급대장에서 씀)
             qdf = db.load_quotes()
             if not quotes._s(d.get("region")):
                 d["region"] = quotes.last_region(d["company"], qdf)
-            regs = sorted({quotes._s(v) for v in qdf.get("region", []) if quotes._s(v)})
-            if d.get("region") and d["region"] not in regs:
-                regs.append(d["region"])
-            d["region"] = r3[1].selectbox("지역", regs, index=regs.index(d["region"]) if d.get("region") else None,
-                                          placeholder="예: 충북", accept_new_options=True,
-                                          key=f"q_region_{ver}") or ""
-            # 업체마다 최근 담당자 4명을 고를 수 있게 (새 이름은 그냥 쓰면 됨). 고르면 직급·전화번호도 채움 (2026-12-01)
-            # 이름과 직급은 따로 쓰고, 견적서에는 '이대용 팀장님'처럼 합쳐서 찍음
-            saved = quotes.recent_contacts(d["company"], db.load_quotes(), companies.get(d["company"]))
-            by_name = {}
-            for x in saved:
-                nm, tt = quotes.split_contact(x["contact"])
-                by_name.setdefault(nm, {"title": tt, "phone": x["phone"]})
-            cur_name, cur_title = quotes.split_contact(d["contact"])
-            copts = list(by_name) + ([cur_name] if cur_name and cur_name not in by_name else [])
-            cn, ct = r3[2], r3[3]
-            who = cn.selectbox("업체 담당자", copts, index=copts.index(cur_name) if cur_name else None,
-                               placeholder="예: 홍길동", accept_new_options=True, key=f"q_contact_{ver}")
-            if (who or "") != cur_name:
-                hit = by_name.get(who or "") or {}
-                d["contact"] = quotes.join_contact(who, hit.get("title") or (cur_title if not hit else ""))
-                if hit.get("phone"):
-                    d["phone"] = hit["phone"]
+            # 업체마다 최근 담당자 4명을 고를 수 있게 (새 이름은 '홍길동 대리님'처럼 그냥 쓰면 됨). 고르면 전화번호도 채움
+            saved = quotes.recent_contacts(d["company"], qdf, companies.get(d["company"]))
+            phone_of = {x["contact"]: x["phone"] for x in saved}
+            copts = list(phone_of) + ([d["contact"]] if d["contact"] and d["contact"] not in phone_of else [])
+            who = r3[1].selectbox("업체 담당자", copts, index=copts.index(d["contact"]) if d["contact"] else None,
+                                  placeholder="예: 홍길동 대리님", accept_new_options=True, key=f"q_contact_{ver}")
+            if (who or "") != d["contact"]:
+                d["contact"] = who or ""
+                hit = phone_of.get(d["contact"]) or next(
+                    (x["phone"] for x in saved if quotes._person(x["contact"]) == quotes._person(d["contact"])), "")
+                if hit:
+                    d["phone"] = hit
                 _bump(d)
                 st.rerun()
-            title = ct.text_input("직급", value=cur_title, key=f"q_ctitle_{ver}", placeholder="예: 대리")
-            d["contact"] = quotes.join_contact(cur_name, title)
-            d["phone"] = r3[4].text_input("업체 전화번호", value=d["phone"], key=f"q_phone_{ver}")
+            d["phone"] = r3[2].text_input("업체 전화번호", value=d["phone"], key=f"q_phone_{ver}")
             wnames = list(staff)
             w = r2[0].selectbox("TP담당자", wnames, index=wnames.index(d["writer"]) if d["writer"] in wnames else None,
                              placeholder="담당자 고르기", key=f"q_writer_{ver}")
