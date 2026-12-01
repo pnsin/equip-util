@@ -29,6 +29,20 @@ FIELDS = {
 CELL_LINES = 3  # 달력 칸에 바로 보여 줄 실적 수 (나머지는 "+N")
 CSS = """<style>
 @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@700;800&display=swap');
+/* 2026-12-01 부드럽게: 다시 그리는 동안 화면이 흐려지지 않게 하고, 오른쪽 위 'Running…' 대신
+   기다림이 0.3초를 넘을 때만 맨 위에 얇은 테라코타 줄이 지나감 (연결이 끊긴 알림 등은 그대로 보임) */
+[data-stale="true"] {opacity: 1 !important; transition: none !important;}
+[data-testid="stStatusWidget"]:has([data-testid="stStatusWidgetRunningIcon"]) {
+  position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; width: auto !important;
+  height: 3px !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important;
+  background: transparent !important; box-shadow: none !important; overflow: hidden !important; pointer-events: none;
+  z-index: 1000005;}
+[data-testid="stStatusWidget"]:has([data-testid="stStatusWidgetRunningIcon"]) > * {display: none !important;}
+[data-testid="stStatusWidget"]:has([data-testid="stStatusWidgetRunningIcon"])::after {
+  content: ""; position: absolute; top: 0; left: -35%; width: 35%; height: 100%; border-radius: 3px; opacity: 0;
+  background: linear-gradient(90deg, rgba(217,119,87,0), #D97757 50%, rgba(217,119,87,0));
+  animation: eqLoad 1.1s ease-in-out .3s infinite;}
+@keyframes eqLoad {0% {left: -35%; opacity: 1;} 100% {left: 100%; opacity: 1;}}
 .block-container {padding-top: 2.5rem;}
 .st-key-calgrid [data-testid="stHorizontalBlock"] {gap: 0.4rem;}
 /* 달 이동 줄 */
@@ -1449,7 +1463,16 @@ def render(header: bool = True) -> None:
     if header:
         page_header("장비 사용 등록", "실적")
     st.session_state.pop("cal_saved", None)  # 저장·삭제 알림은 띄우지 않음 (달력 칸에 바로 보임)
+    _board()
 
+
+@st.fragment
+def _board() -> None:
+    """표·달력 + 입력 카드. 2026-12-01 부드럽게: 구분 버튼·달 넘기기·칸 누르기는 이 부분만 다시 그림
+    (왼쪽 메뉴·쪽 머리·꾸밈 CSS 는 그대로 두어 덜 깜빡이고 주고받는 양이 줄어듦).
+    실적이 바뀐 경우(붙여넣기·지우기·되돌리기)는 메뉴의 '되돌리기'·점검 건수도 새로 보여야 해서 화면 전체를 다시 그림."""
+    if st.session_state.pop("_eg_full", False):
+        st.rerun()
     cfg = db.get_settings()
     eq = db.load_equipment()
     comp = db.load_companies()
@@ -1472,12 +1495,12 @@ def render(header: bool = True) -> None:
     with card.container(key="calnav", horizontal=True, vertical_alignment="center", gap="small"):
         if st.button("", icon=":material/chevron_left:", key="cal_prev", help="이전 달"):
             st.session_state.cal_month = _shift_month(month, -1)
-            st.rerun()
+            st.rerun(scope="fragment")
         st.markdown(f"<div class='cal-title'><span style='opacity:.55;font-size:.8em'>{month.year}</span>&nbsp; "
                     f"<span style='color:var(--accent)'>{month.month}월</span></div>", unsafe_allow_html=True)
         if st.button("", icon=":material/chevron_right:", key="cal_next", help="다음 달"):
             st.session_state.cal_month = _shift_month(month, 1)
-            st.rerun()
+            st.rerun(scope="fragment")
         legend = st.container(key="cal_legend", width="content")
         # 2026-11-23 사용자: 예전 엑셀처럼 장비(줄) × 날짜(칸) 표가 기본.
         # 같은 날 사용자: 달력은 이제 안 써도 됨 → 숨김. 다시 필요하다고 하면 SHOW_CALENDAR = True 로 (코드는 그대로 둠)
