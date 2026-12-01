@@ -378,7 +378,13 @@ def render_new() -> None:
     with left:
         with st.container(border=True, key="q_head"):
             # 2026-12-01 노신: 견적 정보 → TP 담당자 → 업체 순서
-            r1, r2, r3 = (st.columns(3) for _ in range(3))  # 칸 너비 똑같이
+            # 줄마다 작은 이름표 + 연한 구분선으로 무엇을 넣는 칸인지 보이게 (2026-12-01 노신)
+            def _grp(label: str, first: bool = False):
+                st.markdown(f'<div class="q-grp{" q-grp-first" if first else ""}">{label}</div>', unsafe_allow_html=True)
+                return st.columns(3)  # 칸 너비 똑같이
+            r1 = _grp("견적 정보", first=True)
+            r2 = _grp("TP 담당자 정보")
+            r3 = _grp("업체 정보")
             d["no"] = r1[0].text_input("견적번호", value=d["no"], key=f"q_no_{ver}")
             day = r1[1].date_input("견적일자", value=dt.date.fromisoformat(d["date"][:10]), key=f"q_date_{ver}",
                                 format="YYYY-MM-DD")

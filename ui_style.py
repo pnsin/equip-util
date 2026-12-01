@@ -386,6 +386,9 @@ _CSS = """
   .q-tile span { font-size: .85rem; color: var(--muted); }
   .q-inline { display: inline-block; min-width: 9rem; margin-right: .6rem; }
   .q-sub { font-weight: 700; font-size: 1.05rem; margin: .1rem 0 .4rem 0; }
+  .q-grp { font-size: .78rem; font-weight: 700; color: var(--accent, #D97757); letter-spacing: .02em;
+           border-top: 1px dashed var(--line); padding-top: .7rem; margin: .6rem 0 .25rem 0; }
+  .q-grp-first { border-top: none; padding-top: 0; margin-top: 0; }
   .q-total { background: var(--panel); border-radius: 14px; box-shadow: var(--card-shadow); padding: 1.3rem 1.5rem; margin-bottom: .9rem; }
   .q-tr { display: flex; justify-content: space-between; font-size: 1rem; color: var(--muted); padding: .38rem 0; }
   .q-tr b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
