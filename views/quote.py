@@ -282,6 +282,7 @@ def _load_saved(rec: dict, copy: bool) -> dict:
     for k in ("status", "equip_text", "model", "requester", "region", "note"):
         base[k] = quotes._s(rec.get(k))
     base["id"] = "" if copy else quotes._s(rec.get("id"))
+    base["_saved_no"] = "" if copy else base["no"]  # 불러온 견적서 번호: 번호를 바꿔 발급하면 새 견적서(재발행)로 저장
     if base["id"]:  # 불러온 순간의 값을 기억 → 그 사이 다른 분이 고치면 저장할 때 알림 (2026-11-24)
         db.mark_seen("quotes", [base["id"]])
     if copy:
@@ -356,7 +357,7 @@ def render_new() -> None:
     companies = {r["name"]: r for r in comp.to_dict("records")}
     staff = _staff_map()
 
-    # 맨 위: 양식 · 불러오기(맨 위 '새로 만들기') · 복사해서 새로
+    # 맨 위: 양식 · 불러오기(맨 위 '새로 만들기'). 재발행 = 불러와서 번호만 바꾸고 발급 (2026-12-01 노신)
     with st.container(horizontal=True, vertical_alignment="center", key="q_top"):
         form = st.segmented_control("양식", list(FORMS), default=d["form"], key=f"q_form_{ver}",
                                     format_func=lambda f: f,
@@ -375,12 +376,9 @@ def render_new() -> None:
         if pick and pick != cur:
             _reset(_load_saved(labels[pick], copy=False))
             st.rerun()
-        if cur and st.button("재발행", key=f"q_copy_btn_{ver}", help="내용은 그대로, 새 번호·오늘 날짜로"):
-            _reset(_load_saved(labels[cur], copy=True))
-            st.rerun()
     if form != d["form"]:
         keep = {k: d[k] for k in ("no", "date", "company", "contact", "phone", "title", "writer", "writer_title",
-                                  "email", "id", "status", "_auto_no") if k in d}
+                                  "email", "id", "status", "_auto_no", "_saved_no") if k in d}
         nd = _blank(form, d.get("writer", ""))
         nd.update(keep)
         _reset(nd)
@@ -866,14 +864,18 @@ def _problems(d: dict) -> list[str]:
         out.append("업체명을 골라 주세요.")
     if not quotes._s(d.get("no")):
         out.append("견적번호를 넣어 주세요.")
-    elif not d.get("id"):
+    elif not d.get("id") or (d.get("_saved_no") and quotes._s(d["no"]) != quotes._s(d["_saved_no"])):
         have = set(db.load_quotes()["no"].map(quotes._s))
         if quotes._s(d["no"]) in have:
-            out.append(f"{d['no']}은(는) 이미 발급한 번호예요. 번호를 바꾸거나 '불러오기'로 열어 고쳐 주세요.")
+            out.append(f"{d['no']}은(는) 이미 발급한 번호예요. 다른 번호로 바꿔 주세요.")
     return out
 
 
 def _issue(d: dict, t: dict) -> None:
+    if d.get("id") and d.get("_saved_no") and quotes._s(d["no"]) != quotes._s(d["_saved_no"]):
+        # 불러온 견적서의 번호를 바꿨으면 재발행: 원래 견적서는 그대로 두고 새 견적서로 저장
+        d["id"] = ""
+        d["status"] = "예상견적"
     lines = [ln for ln in d["lines"] if not quote_doc.is_blank_line(ln)]
     data = {k: d.get(k) for k in ("form", "no", "date", "company", "contact", "phone", "title", "writer",
                                   "writer_title", "email", "disc1", "disc2", "remarks")}
@@ -896,6 +898,7 @@ def _issue(d: dict, t: dict) -> None:
         st.toast(f"{old_no}는 이미 있어서 {d['no']}로 발급했어요.", icon=":material/info:")
     with st.spinner("PDF 만드는 중…"):
         d["id"] = db.save_quote(rec)
+        d["_saved_no"] = d["no"]
         try:
             db.sync_company_contact(d["company"], d.get("contact"), d.get("phone"))
         except Exception:  # 업체 정보 반영이 안 돼도 견적서 발급은 계속
