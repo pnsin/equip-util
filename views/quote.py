@@ -238,9 +238,11 @@ def _blank(form: str = "제조", writer: str = "") -> dict:
 
 
 def _draft() -> dict:
-    # 2026-12-01 노신: 메뉴로 들어오면 늘 빈 견적서 (발급대장에서 '열기'로 온 때만 그 견적서)
+    # 2026-12-01 노신: 메뉴로 들어올 때, 이미 저장된 견적서(발급했거나 불러온 것)가 떠 있으면 빈 견적서로.
+    # 아직 발급 안 한 작성 중 내용은 그대로 둠 (다른 메뉴 다녀와도 안 사라지게). 발급대장 '고치기'로 오면 그 견적서
     keep = st.session_state.pop("q_keep", False)
-    if st.session_state.get("_page_entered") and not keep and "qd" in st.session_state:
+    cur = st.session_state.get("qd")
+    if st.session_state.get("_page_entered") and not keep and isinstance(cur, dict) and cur.get("id"):
         _reset(_blank(writer=st.session_state.get("q_last_writer", "")))
     if "qd" not in st.session_state:
         st.session_state.qd = _blank(writer=st.session_state.get("q_last_writer", ""))
@@ -373,7 +375,7 @@ def render_new() -> None:
         if pick and pick != cur:
             _reset(_load_saved(labels[pick], copy=False))
             st.rerun()
-        if cur and st.button("복사해서 새로", key=f"q_copy_btn_{ver}", help="내용은 그대로, 새 번호로"):
+        if cur and st.button("재발행", key=f"q_copy_btn_{ver}", help="내용은 그대로, 새 번호·오늘 날짜로"):
             _reset(_load_saved(labels[cur], copy=True))
             st.rerun()
     if form != d["form"]:
