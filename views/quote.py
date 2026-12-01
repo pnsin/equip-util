@@ -404,7 +404,7 @@ def render_new() -> None:
             phone_of = {x["contact"]: x["phone"] for x in saved}
             copts = list(phone_of) + ([d["contact"]] if d["contact"] and d["contact"] not in phone_of else [])
             who = c2.selectbox("업체 담당자", copts, index=copts.index(d["contact"]) if d["contact"] else None,
-                               placeholder="예: 홍길동 대리님 (새로 써도 돼요)", accept_new_options=True,
+                               placeholder="예: 홍길동 대리님", accept_new_options=True,
                                key=f"q_contact_{ver}")
             if (who or "") != d["contact"]:
                 d["contact"] = who or ""
