@@ -185,6 +185,25 @@ def _val(v):
         return s
 
 
+def _text_width(v) -> float:
+    """엑셀 칸 너비 단위로 본 글자 폭 (한글 2, 그 밖 1.1)."""
+    return sum(2 if ord(ch) > 0x2E80 else 1.1 for ch in str(v or ""))
+
+
+def _fit_name(ws, r: int) -> None:
+    """제조형 장비명(C)이 칸보다 길면: 용량·비고가 비었으면 C:E를 합쳐 한 줄로, 아니면 글자를 줄여 칸에 맞춤.
+    (예: '배터리연구지원센터 10월 장비사용료' 1식 줄, 2026-12-01)"""
+    from openpyxl.styles import Alignment
+    c = ws[f"C{r}"]
+    if _text_width(c.value) <= (ws.column_dimensions["C"].width or 10) - 1:
+        return
+    if ws[f"D{r}"].value in (None, "") and ws[f"E{r}"].value in (None, ""):
+        ws.merge_cells(f"C{r}:E{r}")
+        return
+    a = c.alignment
+    c.alignment = Alignment(horizontal=a.horizontal, vertical=a.vertical, shrink_to_fit=True)
+
+
 def _fill_mfg(ws, q: dict, d: dt.date, t: dict) -> None:
     h = _head(q, d)
     for ref, k in (("C9", "no"), ("H9", "date"), ("C10", "to"), ("H10", "writer"), ("C11", "ref"),
@@ -206,6 +225,7 @@ def _fill_mfg(ws, q: dict, d: dt.date, t: dict) -> None:
         if ch_tag(ln):  # ch당 단가 × 채널 수로 찍음
             _put(ws, f"E{r}", " ".join(x for x in (ch_tag(ln), str(_val(ln.get("note")) or "")) if x))
             _put(ws, f"H{r}", _val(ch_price(ln)))
+        _fit_name(ws, r)
         _put(ws, f"I{r}", amt)
         _put(ws, f"J{r}", amt)
     _put(ws, "J30", t["eq"])

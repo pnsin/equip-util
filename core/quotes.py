@@ -14,6 +14,8 @@ import pandas as pd
 from core.quote_doc import has_amount, line_auto, num
 
 MODES = ("의뢰", "직접")
+# 장비 없이 쓰는 줄 (예: '배터리연구지원센터 10월 장비사용료 1식'). 고르기 목록 맨 위에 둠 (2026-12-01)
+DIRECT = "직접 입력"
 
 
 def _s(v) -> str:
@@ -202,7 +204,16 @@ def apply_line_edits(form: str, prev: list[dict], edited: list[dict], options: d
         picked = _s(ln.get("pick"))
         pick_changed = p is None and picked or (p is not None and (_s(p.get("pick")) != picked
                                                                    or _s(p.get("mode")) != _s(ln.get("mode"))))
-        if picked and pick_changed and picked in options:
+        if picked == DIRECT and pick_changed and (p is None or _s(p.get("pick")) != picked):
+            if p is not None and _s(p.get("pick")) in options:  # 고른 장비에서 넘어오면 장비 값은 비움
+                for k in ("name", "spec", "price"):
+                    ln[k] = None
+            if form == "제조" and _s(ln.get("unit")) in ("", "hr"):
+                ln["unit"] = "식"
+            if _n(ln.get("qty")) is None:
+                ln["qty"] = 1
+            ln["ch"] = None
+        elif picked and pick_changed and picked in options:
             opt = options[picked]
             if p is None or _s(p.get("pick")) != picked:
                 ln["name"] = opt["name"]
