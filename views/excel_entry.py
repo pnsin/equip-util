@@ -181,6 +181,53 @@ def _apply(base: dict, t: tuple, comp_rows: dict, cfg: dict) -> dict:
     return rec
 
 
+def _plain(r: dict, t: tuple, eid: int, mode: str) -> bool:
+    """이어 붙여도 되는 실적: 같은 장비·같은 내용·날마다 같은 시간, 사용료·기간 묶음·채널 없음."""
+    if db.to_num(r.get("equip_id"), -1) != eid or db.to_str(r.get("series")) or db.to_num(r.get("fee"), 0) \
+            or db.to_str(r.get("fee_log")) or db.to_str(r.get("chambers")):
+        return False
+    if _norm_f(_content(r, 0))[:4] != t[:4]:
+        return False
+    share, _ = _rec_days(r, mode)
+    return bool(share) and all(abs(h - t[4]) < 0.01 for h, _f in share.values())
+
+
+def _absorb(run: dict, t: tuple, eid: int, full: pd.DataFrame, by_id: dict, mode: str,
+            upd: dict, dels: list, busy: set) -> bool:
+    """새 줄 묶음(run)을 바로 앞·뒤 날의 같은 내용 실적에 붙임. 붙였으면 True (upd/dels 에 반영)."""
+    d0, d1 = run["days"][0], run["days"][-1]
+    mine = full[pd.to_numeric(full["equip_id"], errors="coerce") == eid]
+    near = []
+    for r in mine.to_dict("records"):
+        rid = int(r["id"])
+        if rid in busy or not _plain(r, t, eid, mode):
+            continue
+        s, e = db.to_date(r["start_date"]), db.to_date(r["end_date"]) or db.to_date(r["start_date"])
+        if e == d0 - dt.timedelta(days=1) or s == d1 + dt.timedelta(days=1):
+            near.append(r)
+    if not near:
+        return False
+    near.sort(key=lambda r: db.to_date(r["start_date"]))
+    days = set(run["days"])
+    for r in near:
+        days |= set(_rec_days(r, mode)[0])
+    lo, hi = min(days), max(days)
+    for ih in ("N", "Y"):
+        rec = {k: near[0].get(k) for k in db.LOG_FIELDS if k in near[0]}
+        rec.update(start_date=lo, end_date=hi, include_holidays=ih, hours=round(t[4] * len(days), 1))
+        share, _ = _rec_days(rec | {"id": near[0]["id"]}, mode)
+        if set(share) == days and all(abs(h - t[4]) < 0.01 for h, _f in share.values()):
+            break
+    else:
+        return False  # 이어 붙이면 날마다 시간이 달라짐 → 따로 한 건
+    keep = int(near[0]["id"])
+    upd[keep] = rec
+    for r in near[1:]:
+        dels.append(int(r["id"]))
+    busy.update(int(r["id"]) for r in near)
+    return True
+
+
 def save(eid: int, month: dt.date, group: str, edits: list[dict]) -> tuple[int, str]:
     """화면에서 고친 줄 → 실적. (바뀐 칸 수, 오류 문구)"""
     cfg = db.get_settings()
@@ -280,8 +327,12 @@ def save(eid: int, month: dt.date, group: str, edits: list[dict]) -> tuple[int, 
         else:
             open_runs.append({"t": t, "days": [d]})
     dl = device_logs(logs, eq, eid)
+    busy = set(upd) | set(dels)
     for run in open_runs:
         t = run["t"]
+        # 2026-12-07 자동 저장: 한 칸씩 저장돼도 앞뒤 날의 같은 내용 실적에 이어 붙여 한 건으로 (엑셀처럼 하루씩 적어도 묶임)
+        if _absorb(run, t, eid, full, by_id, mode, upd, dels, busy):
+            continue
         prev = dl[dl["company"].map(db.to_str) == t[1]] if not dl.empty else dl
         base = {}
         if not prev.empty:
@@ -324,9 +375,7 @@ def _on_event() -> None:
     if not ev:
         return
     if ev.get("t") == "undo":
-        label = db.undo_last()
-        if label:
-            st.toast(f"되돌렸어요: {label}")
+        if db.undo_last():
             st.session_state["_eg_full"] = True
         return
     if ev.get("t") != "save":
@@ -340,9 +389,6 @@ def _on_event() -> None:
         return
     st.session_state.pop("xs_err", None)
     st.session_state["xs_ack"] = {"req": ev.get("req"), "key": ev.get("key")}
-    if n:
-        st.toast(f"저장했어요 · {n}줄")
-        st.session_state["_eg_full"] = True  # 메뉴의 되돌리기·점검 건수도 새로
 
 
 def _excel_bytes(ids: list[int], year: int) -> bytes:
@@ -356,27 +402,15 @@ def _excel_bytes(ids: list[int], year: int) -> bytes:
 
 
 BTN_CSS = """<style>
-.xs-act { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 10px;
-  border: 1px solid #E5DED2; background: #fff; color: #4D4A44; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
-  white-space: nowrap; }
-.xs-act:hover { border-color: #D97757; color: #C4623F; }
-.xs-act .mi { font-family: 'Material Symbols Rounded'; font-size: 18px; line-height: 1; }
-.xs-save { background: #D97757; border-color: #D97757; color: #fff; padding: 0 22px; font-weight: 700; }
-.xs-save:hover { background: #C26344; color: #fff; }
-.xs-save:not(.dirty) { opacity: .55; }
-.xs-n { background: rgba(255,255,255,.25); padding: 1px 7px; border-radius: 7px; margin-left: 6px; font-size: 12.5px; }
 .st-key-xs_right [data-testid="stElementContainer"] { width: auto !important; }
 .st-key-xs_right { flex-wrap: nowrap !important; }
-@media (max-width: 640px) { .xs-act { height: 36px; padding: 0 12px; } }
 </style>"""
 
 
 def render_top_right(slot, group_ids: list[int], eid: int | None, name: str, group: str, month: dt.date) -> None:
-    """첫 줄 오른쪽: 되돌리기 · 엑셀 내려받기 · 저장 (되돌리기·저장은 표가 눌림을 받음)."""
+    """둘째 줄 오른쪽: 엑셀 내려받기 (저장·되돌리기 버튼은 없음: 적으면 바로 저장, Ctrl+Z 는 표에서)."""
     with slot:
         st.markdown(BTN_CSS, unsafe_allow_html=True)
-        st.html("<button class='xs-act xs-undo' data-act='undo' title='Ctrl+Z'>"
-                "<span class='mi'>undo</span>되돌리기</button>")
         with st.popover("엑셀 내려받기", icon=":material/download:", key="xs_dl"):
             y = month.year
             mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -389,7 +423,6 @@ def render_top_right(slot, group_ids: list[int], eid: int | None, name: str, gro
                                file_name=f"{y}_장비 가동률_{tag}_{dt.date.today():%y%m%d}.xlsx", mime=mime,
                                width="stretch")
             st.caption("시험파트 가동률 파일과 같은 양식 (장비마다 시트, 하루 한 줄)")
-        st.html("<button class='xs-act xs-save' data-act='save'>저장<b class='xs-n'></b></button>")
 
 
 def device_options(eq, logs, cfg, month, group) -> list[tuple[int, str]]:
@@ -435,12 +468,13 @@ def _component():
     return _COMP
 
 
-def render(card, right_slot, eq, logs, cfg, month: dt.date, left_slot=None) -> None:
-    """엑셀형: 첫 줄 왼쪽 = 장비 고르기, 오른쪽 = 되돌리기·엑셀 내려받기·저장. 둘째 줄 = 보기 전환·구분 버튼·확대 모드. 그 아래 표."""
+def render(card, right_slot, eq, logs, cfg, month: dt.date, left_slot=None, top=None) -> None:
+    """엑셀형: 첫 줄(top) = 보기 전환·구분 버튼·축소 모드. 둘째 줄 = 왼쪽 장비 · 가운데 달 · 오른쪽 엑셀 내려받기. 그 아래 표."""
     from ui_style import zoom_css, zoom_toggle
     from views import entry_grid
-    with card:
+    with top or card:
         g, big = entry_grid.group_row(eq, month, lambda _g: zoom_toggle("eg_zoom"))
+    with card:
         zoom_css("eg_zoom", big)
     opts = device_options(eq, logs, cfg, month, g)
     ids = [i for i, _ in opts]
@@ -452,9 +486,12 @@ def render(card, right_slot, eq, logs, cfg, month: dt.date, left_slot=None) -> N
             k = f"xs_dev_{g}"
             if st.session_state.get(k) not in ids:
                 st.session_state.pop(k, None)
+            # 2026-12-07 사용자: 장비 칸이 너무 넓음 → 이 구분에서 가장 긴 이름에 맞춤 (장비를 바꿔도 폭은 그대로)
+            longest = max(sum(1.0 if ord(ch) > 0x2E80 else 0.62 for ch in lab[i]) for i in ids)
             eid = st.selectbox("장비", ids, key=k, format_func=lambda i: lab.get(i, str(i)),
-                               label_visibility="collapsed")
+                               label_visibility="collapsed", width=int(min(max(longest * 15 + 64, 240), 460)))
     st.markdown("<style>.st-key-xs_left [data-testid='stSelectbox'] [data-baseweb='select']>div{font-weight:700}"
+                ".st-key-xs_left{flex-wrap:nowrap !important}.st-key-xs_left .stElementContainer{min-width:0;flex-shrink:1}"
                 ".st-key-xs_left .stElementContainer:has(.xs-dl){width:auto !important;flex:none;display:flex;align-items:center;height:40px}"
                 ".st-key-xs_left .stElementContainer:has(.xs-dl) [data-testid='stMarkdownContainer']{margin:0 !important}"
                 ".st-key-xs_left .stElementContainer:has(.xs-dl) p{margin:0}"

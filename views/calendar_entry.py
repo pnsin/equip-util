@@ -382,6 +382,13 @@ div[data-baseweb="tooltip"] [data-testid="stTooltipContent"] p {margin: 0;}
 .st-key-calnav div[class*="st-key-cal_prev"] button, .st-key-calnav div[class*="st-key-cal_next"] button {width: 32px;}
 .st-key-cal_today {margin-left: 0 !important;} .st-key-cal_today button p {font-weight: 700; font-size: .82rem;}
 .st-key-cal_legend {margin-left: auto;}
+/* 2026-12-07 둘째 줄: 왼쪽 장비 · 가운데 달 · 오른쪽 버튼 (양쪽 같은 폭 → 달은 정가운데) */
+.st-key-cal_row2 {display: grid !important; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; column-gap: 1rem;}
+.st-key-cal_row2 > div {min-width: 0;}
+.st-key-cal_row2 > div:has(.st-key-cal_r2l) {grid-column: 1;}
+.st-key-cal_row2 > div:has(.st-key-cal_r2m) {grid-column: 2;}
+.st-key-cal_row2 > div:has(.st-key-cal_r2r) {grid-column: 3; justify-self: end;}
+@media (max-width: 640px) {.st-key-cal_row2 {grid-template-columns: 1fr; row-gap: .5rem;} .st-key-cal_row2 > div {grid-column: 1 !important; justify-self: stretch !important;}}
 div[class*="st-key-cal_cats"] {margin: 0 !important;}
 div[class*="st-key-cal_cats"] [data-testid="stButtonGroup"] button {min-height: 0; height: 28px; padding: 0 11px;}
 .st-key-calgrid [data-testid="stHorizontalBlock"] {gap: 6px !important;}
@@ -1503,8 +1510,12 @@ def _board() -> None:
     else:
         left, right = wrap, None
     card = left.container(key="calcard")
-    # 첫 줄: 왼쪽 보기 전환 · 가운데 달 · 오른쪽 (엑셀식: 되돌리기·엑셀 내려받기·저장)
-    c_l, c_m, c_r = card.columns([1, 1, 1.35], vertical_alignment="center")
+    # 2026-12-07 사용자: 위쪽 정리. 첫 줄 = 무엇을 볼지 (달력형/엑셀형 · 구분 · 축소 모드, entry_grid.group_row 가 채움)
+    # 둘째 줄 = 어디를 볼지: 왼쪽 장비(엑셀형) · 가운데 달 · 오른쪽 엑셀 내려받기(엑셀형) / 주말 칸 숨기기(달력형)
+    top = card.container(key="cal_toprow")
+    # 양쪽 같은 폭(1fr auto 1fr 격자) → 달은 정가운데. st.columns 는 좁은 화면에서 세로로 쌓여서 격자로
+    row2 = card.container(key="cal_row2")
+    c_l, c_m, c_r = row2.container(key="cal_r2l"), row2.container(key="cal_r2m"), row2.container(key="cal_r2r")
     with c_m.container(key="calnav", horizontal=True, vertical_alignment="center", gap="small",
                        horizontal_alignment="center"):
         if st.button("", icon=":material/chevron_left:", key="cal_prev", help="이전 달"):
@@ -1531,11 +1542,11 @@ def _board() -> None:
 
     if excel:
         from views import excel_entry
-        excel_entry.render(card, right_slot, eq, logs, cfg, month, left_slot=c_l)
+        excel_entry.render(card, right_slot, eq, logs, cfg, month, left_slot=c_l, top=top)
         return
     if view == "표":
         from views import entry_grid
-        entry_grid.render_grid(card, eq, logs, cfg, month)
+        entry_grid.render_grid(card, eq, logs, cfg, month, top=top, right_slot=right_slot)
         if right is not None:
             with right:
                 _entry_panel(day, logs, eq, comp, cfg)
