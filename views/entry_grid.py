@@ -19,6 +19,7 @@ from core import db
 from core import period as per
 from core.calc import expand_daily
 from core.period import kr_holidays
+from ui_style import zoom_css, zoom_toggle
 
 # 2026-11-23 사용자: 문백 장비(제조 라인 + 충방전기 + 실환경모사·안전시험 챔버)는 예전 문백 엑셀처럼 한 버튼에
 MB = "제조(문백)"  # 문백 센터 장비 전체 (제조 라인·충방전기·챔버). 2026-11-24 사용자: 버튼 이름은 제조(문백)
@@ -416,6 +417,7 @@ table.eg{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%
 .eg-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#55514A}
 .eg-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .eg-note{font-size:12px;color:#736F66}
+@media (min-width:641px){.eg-root.big .eg th,.eg-root.big .eg td{height:46px}.eg-root.big .eg thead tr.dtr th{height:44px}.eg-root.big .eg thead tr.wkr th.wkl{height:24px}.eg-root.big .eg td.dev{font-size:14px}.eg-root.big .eg td.sec,.eg-root.big .eg td.grp{font-size:13px}.eg-root.big .eg thead th{font-size:14px}.eg-root.big .cell b{font-size:14px}.eg-root.big .cell span{font-size:10.5px}.eg-root.big .bar{font-size:13px}.eg-root.big .cell{inset:3px}}
 .eg-empty{padding:40px;text-align:center;color:#55514A;border:1px dashed #DCD8CE;border-radius:14px}
 @media (max-width:640px){
   .eg col.c-sec{width:26px}.eg td.sec{writing-mode:vertical-rl;padding:4px 0;font-size:10px;letter-spacing:.5px}
@@ -444,6 +446,7 @@ export default function(component) {
   // 2026-12-01 부드럽게: 같은 표면 다시 그리지 않고, 다시 그려도 옆으로 넘긴 위치는 그대로
   const fresh = box.__html !== data.html;
   if (fresh) { box.innerHTML = data.html; box.__html = data.html; }
+  box.classList.toggle('big', !!data.big);  // 확대 모드 (2026-12-07)
   const t = box.querySelector('table.eg');
   if (t) { t.style.setProperty('--ndays', data.ndays); t.style.setProperty('--minw', data.minw + 'px'); t.style.setProperty('--devw', data.devw + 'px'); }
   const sc = box.querySelector('.eg-scroll');
@@ -777,13 +780,19 @@ def render_grid(container, eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, mont
                          label_visibility="collapsed", format_func=lambda x: f"{x}  {cnt.get(x, 0)}대")
             g = g or st.session_state.get("eg_last", GROUPS[0])
             st.session_state["eg_last"] = g
-            hide = st.toggle("주말 칸 숨기기", value=True, key="eg_hide")
+            # 2026-12-07 사용자: 스위치 두 개는 버튼 줄과 가로 가운데 맞춤, 맨 오른쪽으로
+            st.space("stretch")
+            with st.container(key="eg_sw", horizontal=True, vertical_alignment="center", gap="medium", width="content"):
+                hide = st.toggle("주말 칸 숨기기", value=True, key="eg_hide")
+                big = zoom_toggle("eg_zoom")
+        zoom_css("eg_zoom", big)
         dot_css = "".join(
             f'.st-key-eg_grp [data-testid="stButtonGroup"] button:nth-of-type({i}) p::before {{content:"";display:inline-block;'
             f'width:.55em;height:.55em;border-radius:50%;background:{GROUP_DOT[x]};margin-right:.45em;vertical-align:.05em}}'
             for i, x in enumerate(opts, start=1))
-        st.markdown(f"<style>{dot_css} .st-key-eg_top{{flex-wrap:wrap}} .st-key-eg_top [data-testid='stToggle']"
-                    "{{margin-left:auto}}</style>".replace("{{", "{").replace("}}", "}"), unsafe_allow_html=True)
+        st.markdown(f"<style>{dot_css} .st-key-eg_top{{flex-wrap:wrap;align-items:center}} .st-key-eg_sw{{margin-left:auto}}"
+                    " .st-key-eg_sw .stElementContainer{{display:flex;align-items:center}}</style>"
+                    .replace("{{", "{").replace("}}", "}"), unsafe_allow_html=True)
         data = build(eq, logs, cfg, month, g, hide)
         pick = st.session_state.get("cal_pick")
         pre = st.session_state.get("cal_preset")
@@ -796,5 +805,5 @@ def render_grid(container, eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, mont
         nd = len(data["days"])
         devw = _dev_width(data["rows"])
         _component()(data={"html": to_html(data, dt.date.today(), sel), "ndays": nd, "sig": f"{g}|{month:%Y-%m}|{hide}",
-                           "minw": 92 + devw + nd * 34 + 96, "devw": devw},
+                           "minw": 92 + devw + nd * (40 if big else 34) + 96, "devw": devw, "big": big},
                      key="eg_grid", on_pick_change=_on_pick)

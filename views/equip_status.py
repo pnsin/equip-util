@@ -15,7 +15,7 @@ import streamlit as st
 
 from core import calc, db, status
 from core.status import CHARGER, GROUP_LABEL, GROUPS
-from ui_style import page_header
+from ui_style import page_header, zoom_css, zoom_toggle
 from views import charger_board
 from views.calendar_entry import CATS
 
@@ -563,6 +563,10 @@ def render() -> None:
                            icon=":material/download:", key="es_dl", help="엑셀 내려받기 (시험파트 가동률 파일 형식)",
                            file_name=f"{today.year}_장비 가동률_{tag}_{today:%y%m%d}.xlsx",
                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        big = zoom_toggle("es_zoom")
+    zoom_css("es_zoom", big)
+    if big:  # 확대 모드: 화면 가득 + 아주 조금만 크게 (2026-12-07 사용자: 글자가 엄청 커질 필요는 없음)
+        st.markdown("<style>@media (min-width:641px){.tl2,.es-idle,.es-leg{zoom:1.08}}</style>", unsafe_allow_html=True)
 
     if want == CHARGER:
         with st.container(key="es_chg", horizontal=True, gap="small", vertical_alignment="center"):
