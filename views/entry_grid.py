@@ -760,39 +760,46 @@ def _on_pick() -> None:
         st.session_state.cal_day = d
 
 
-def render_grid(container, eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, month: dt.date) -> None:
-    """버튼 줄 + 표 (입력 카드는 calendar_entry.render 가 오른쪽에 그림)."""
+def group_row(eq: pd.DataFrame, month: dt.date, right) -> tuple[str, object]:
+    """구분 버튼 줄 (장비표·엑셀식 입력이 같이 씀). right(): 줄 맨 오른쪽에 둘 것 → 그 값을 돌려줌."""
     groups = equip_groups(eq)
     leaves = set(db.pick_ids(eq, month))
     cnt = {g: sum(1 for i, v in groups.items() if v == g and i in leaves) for g in GROUPS}
     opts = GROUPS + (["기타"] if any(v == "기타" and i in leaves for i, v in groups.items()) else [])
+    with st.container(key="eg_top", horizontal=True, vertical_alignment="center", gap="small"):
+        # 예전 버튼 이름(제조(문백) 등)이 남아 있으면 첫 버튼으로
+        old = {"문백": MB}.get(st.session_state.get("eg_last"))  # 이름만 바뀐 버튼은 그 버튼으로
+        if old:
+            st.session_state["eg_last"] = old
+        if st.session_state.get("eg_last") not in opts:
+            st.session_state["eg_last"] = GROUPS[0]
+        if st.session_state.get("eg_grp") not in opts:
+            st.session_state.pop("eg_grp", None)
+        g = st.pills("구분", opts, default=st.session_state.get("eg_last", GROUPS[0]), key="eg_grp",
+                     label_visibility="collapsed", format_func=lambda x: f"{x}  {cnt.get(x, 0)}대")
+        g = g or st.session_state.get("eg_last", GROUPS[0])
+        st.session_state["eg_last"] = g
+        # 2026-12-07 사용자: 스위치 두 개는 버튼 줄과 가로 가운데 맞춤, 맨 오른쪽으로
+        st.space("stretch")
+        with st.container(key="eg_sw", horizontal=True, vertical_alignment="center", gap="medium", width="content"):
+            out = right(g)
+    dot_css = "".join(
+        f'.st-key-eg_grp [data-testid="stButtonGroup"] button:nth-of-type({i}) p::before {{content:"";display:inline-block;'
+        f'width:.55em;height:.55em;border-radius:50%;background:{GROUP_DOT[x]};margin-right:.45em;vertical-align:.05em}}'
+        for i, x in enumerate(opts, start=1))
+    st.markdown(f"<style>{dot_css} .st-key-eg_top{{flex-wrap:wrap;align-items:center}} .st-key-eg_sw{{margin-left:auto}}"
+                " .st-key-eg_sw .stElementContainer{{display:flex;align-items:center}}</style>"
+                .replace("{{", "{").replace("}}", "}"), unsafe_allow_html=True)
+    return g, out
+
+
+def render_grid(container, eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, month: dt.date) -> None:
+    """버튼 줄 + 표 (입력 카드는 calendar_entry.render 가 오른쪽에 그림)."""
     with container:
-        with st.container(key="eg_top", horizontal=True, vertical_alignment="center", gap="small"):
-            # 예전 버튼 이름(제조(문백) 등)이 남아 있으면 첫 버튼으로
-            old = {"문백": MB}.get(st.session_state.get("eg_last"))  # 이름만 바뀐 버튼은 그 버튼으로
-            if old:
-                st.session_state["eg_last"] = old
-            if st.session_state.get("eg_last") not in opts:
-                st.session_state["eg_last"] = GROUPS[0]
-            if st.session_state.get("eg_grp") not in opts:
-                st.session_state.pop("eg_grp", None)
-            g = st.pills("구분", opts, default=st.session_state.get("eg_last", GROUPS[0]), key="eg_grp",
-                         label_visibility="collapsed", format_func=lambda x: f"{x}  {cnt.get(x, 0)}대")
-            g = g or st.session_state.get("eg_last", GROUPS[0])
-            st.session_state["eg_last"] = g
-            # 2026-12-07 사용자: 스위치 두 개는 버튼 줄과 가로 가운데 맞춤, 맨 오른쪽으로
-            st.space("stretch")
-            with st.container(key="eg_sw", horizontal=True, vertical_alignment="center", gap="medium", width="content"):
-                hide = st.toggle("주말 칸 숨기기", value=True, key="eg_hide")
-                big = zoom_toggle("eg_zoom")
+        def _sw(_g):
+            return st.toggle("주말 칸 숨기기", value=True, key="eg_hide"), zoom_toggle("eg_zoom")
+        g, (hide, big) = group_row(eq, month, _sw)
         zoom_css("eg_zoom", big)
-        dot_css = "".join(
-            f'.st-key-eg_grp [data-testid="stButtonGroup"] button:nth-of-type({i}) p::before {{content:"";display:inline-block;'
-            f'width:.55em;height:.55em;border-radius:50%;background:{GROUP_DOT[x]};margin-right:.45em;vertical-align:.05em}}'
-            for i, x in enumerate(opts, start=1))
-        st.markdown(f"<style>{dot_css} .st-key-eg_top{{flex-wrap:wrap;align-items:center}} .st-key-eg_sw{{margin-left:auto}}"
-                    " .st-key-eg_sw .stElementContainer{{display:flex;align-items:center}}</style>"
-                    .replace("{{", "{").replace("}}", "}"), unsafe_allow_html=True)
         data = build(eq, logs, cfg, month, g, hide)
         pick = st.session_state.get("cal_pick")
         pre = st.session_state.get("cal_preset")

@@ -1482,8 +1482,14 @@ def _board() -> None:
     day: dt.date = st.session_state.setdefault("cal_day", today)
     month: dt.date = st.session_state.setdefault("cal_month", day.replace(day=1))
 
+    # 2026-12-07 사용자: 예전 엑셀처럼 적는 '엑셀식 입력' 보기 (장비표는 그대로). 엑셀식은 오른쪽 입력 카드 없이 표만
+    VIEWS = ["장비표", "엑셀식 입력"]
+    if st.session_state.get("cal_view2") not in VIEWS:
+        st.session_state["cal_view2"] = st.session_state.get("cal_view2_last", "장비표")
+    excel = st.session_state.get("cal_view2") == "엑셀식 입력"
+
     # ── 달력 (흰 카드 하나) + 날짜를 누르면 오른쪽에 입력 카드 ──────────────
-    is_open = bool(st.session_state.get("cal_open"))
+    is_open = bool(st.session_state.get("cal_open")) and not excel
     if is_open:  # 입력 카드가 열릴 때만 넓게, 닫히면 다른 화면과 같은 폭
         st.markdown("<style>.block-container {max-width: 2300px !important;}</style>", unsafe_allow_html=True)
     wrap = st.container(key="calwrap")
@@ -1492,7 +1498,13 @@ def _board() -> None:
     else:
         left, right = wrap, None
     card = left.container(key="calcard")
-    with card.container(key="calnav", horizontal=True, vertical_alignment="center", gap="small"):
+    # 첫 줄: 왼쪽 보기 전환 · 가운데 달 · 오른쪽 (엑셀식: 되돌리기·엑셀 내려받기·저장)
+    c_l, c_m, c_r = card.columns([1, 1, 1.35], vertical_alignment="center")
+    with c_l:
+        sel_view = st.segmented_control("보기", VIEWS, key="cal_view2", label_visibility="collapsed")
+        st.session_state["cal_view2_last"] = sel_view or "장비표"
+    with c_m.container(key="calnav", horizontal=True, vertical_alignment="center", gap="small",
+                       horizontal_alignment="center"):
         if st.button("", icon=":material/chevron_left:", key="cal_prev", help="이전 달"):
             st.session_state.cal_month = _shift_month(month, -1)
             st.rerun(scope="fragment")
@@ -1501,17 +1513,24 @@ def _board() -> None:
         if st.button("", icon=":material/chevron_right:", key="cal_next", help="다음 달"):
             st.session_state.cal_month = _shift_month(month, 1)
             st.rerun(scope="fragment")
-        legend = st.container(key="cal_legend", width="content")
-        # 2026-11-23 사용자: 예전 엑셀처럼 장비(줄) × 날짜(칸) 표가 기본.
-        # 같은 날 사용자: 달력은 이제 안 써도 됨 → 숨김. 다시 필요하다고 하면 SHOW_CALENDAR = True 로 (코드는 그대로 둠)
-        if SHOW_CALENDAR:
+    right_slot = c_r.container(key="xs_right", horizontal=True, vertical_alignment="center", gap="small",
+                               horizontal_alignment="right")
+    legend = right_slot.container(key="cal_legend", width="content")
+    # 2026-11-23 사용자: 예전 엑셀처럼 장비(줄) × 날짜(칸) 표가 기본.
+    # 같은 날 사용자: 달력은 이제 안 써도 됨 → 숨김. 다시 필요하다고 하면 SHOW_CALENDAR = True 로 (코드는 그대로 둠)
+    if SHOW_CALENDAR:
+        with right_slot:
             view = st.segmented_control("보기", ["표", "달력"], default=st.session_state.get("cal_view_last", "표"),
                                         key="q_form_entryview", label_visibility="collapsed") or st.session_state.get(
                                             "cal_view_last", "표")
-        else:
-            view = "표"
-        st.session_state["cal_view_last"] = view
+    else:
+        view = "표"
+    st.session_state["cal_view_last"] = view
 
+    if excel:
+        from views import excel_entry
+        excel_entry.render(card, right_slot, eq, logs, cfg, month)
+        return
     if view == "표":
         from views import entry_grid
         entry_grid.render_grid(card, eq, logs, cfg, month)
