@@ -698,12 +698,11 @@ def _ledger() -> None:
         return
     years = sorted({int(y) for y in _year_of(df).dropna()}, reverse=True) or [dt.date.today().year]
     with st.container(horizontal=True, vertical_alignment="center"):
-        if len(years) > 1:  # 연도가 둘 이상일 때만 고르는 버튼 (2026-12-07 사용자: 한 해뿐이면 눌러도 바뀌는 게 없음)
-            year = st.segmented_control("연도", years, default=years[0], key="q_led_year", label_visibility="collapsed",
-                                        format_func=lambda y: f"{y}년") or years[0]
-        else:
-            year = years[0]
-            st.markdown(f"**{year}년**", width="content")
+        # 2026-12-07 사용자: 연도는 드롭다운, 기본값은 올해
+        this_year = dt.date.today().year
+        years = sorted(set(years) | {this_year}, reverse=True)
+        year = st.selectbox("연도", years, index=years.index(this_year), key="q_led_year", label_visibility="collapsed",
+                            format_func=lambda y: f"{y}년", width=130)
         st.space("stretch")
         cur = df[_year_of(df) == year]
         st.download_button("발급대장 엑셀", lambda cur=cur, year=year: _ledger_xlsx(cur, year), file_name=f"견적서_발급대장_{year}.xlsx",
