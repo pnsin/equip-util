@@ -1001,3 +1001,24 @@ if not getattr(st.data_editor, "_blank_none", False):
         _f = _blank_none(getattr(st, _n))
         _f._blank_none = True
         setattr(st, _n, _f)
+
+
+# 확대 모드 (2026-12-07 사용자): 노신의 다른 프로그램 '현장 모드'처럼, 켜면 표가 화면 가득 크게 → 보거나 입력하기 편하게.
+# 장비 가동 현황 · 장비 사용 등록 표에 같은 스위치. 한 화면에서 켜면 다른 화면에서도 켜진 채로 (zoom_on).
+# 휴대폰(≤640px)은 원래 화면에 맞춰져 있어 스위치를 숨김.
+def zoom_toggle(key: str) -> bool:
+    if key not in st.session_state:
+        st.session_state[key] = bool(st.session_state.get("zoom_on"))
+    on = st.toggle("확대 모드", key=key, help="표를 화면 가득, 글자와 칸을 크게 보여 줘요",
+                   on_change=lambda: st.session_state.update(zoom_on=bool(st.session_state.get(key))))
+    st.session_state["zoom_on"] = bool(on)
+    return bool(on)
+
+
+def zoom_css(key: str, on: bool) -> None:
+    """확대 모드 화면 폭 (버튼 줄 밖에서 부름: 빈 칸이 버튼 사이에 끼지 않게)."""
+    css = f"@media (max-width:640px){{.st-key-{key}{{display:none !important}}}}"
+    if on:
+        css += ("@media (min-width:641px){.block-container{max-width:none !important;"
+                "padding-left:2rem !important;padding-right:2rem !important}}")
+    st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
