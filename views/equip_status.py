@@ -565,8 +565,8 @@ def render() -> None:
                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
         big = zoom_toggle("es_zoom")
     zoom_css("es_zoom", big)
-    if big:  # 확대 모드: 표 전체를 1.25배 (막대 위치는 % 라 그대로 맞음)
-        st.markdown("<style>@media (min-width:641px){.tl2,.es-idle,.es-leg{zoom:1.25}}</style>", unsafe_allow_html=True)
+    if big:  # 확대 모드: 화면 가득 + 아주 조금만 크게 (2026-12-07 사용자: 글자가 엄청 커질 필요는 없음)
+        st.markdown("<style>@media (min-width:641px){.tl2,.es-idle,.es-leg{zoom:1.08}}</style>", unsafe_allow_html=True)
 
     if want == CHARGER:
         with st.container(key="es_chg", horizontal=True, gap="small", vertical_alignment="center"):
