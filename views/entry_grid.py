@@ -417,7 +417,7 @@ table.eg{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%
 .eg-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#55514A}
 .eg-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .eg-note{font-size:12px;color:#736F66}
-@media (min-width:641px){.eg-root.big .eg th,.eg-root.big .eg td{height:46px}.eg-root.big .eg thead tr.dtr th{height:44px}.eg-root.big .eg thead tr.wkr th.wkl{height:24px}.eg-root.big .eg td.dev{font-size:14px}.eg-root.big .eg td.sec,.eg-root.big .eg td.grp{font-size:13px}.eg-root.big .eg thead th{font-size:14px}.eg-root.big .cell b{font-size:14px}.eg-root.big .cell span{font-size:10.5px}.eg-root.big .bar{font-size:13px}.eg-root.big .cell{inset:3px}}
+@media (min-width:641px){.eg-root.big .eg th,.eg-root.big .eg td{height:36px}.eg-root.big .eg thead tr.dtr th{height:38px}.eg-root.big .eg thead tr.wkr th.wkl{height:22px}.eg-root.big .eg td.dev{font-size:14px}.eg-root.big .eg td.sec,.eg-root.big .eg td.grp{font-size:13px}.eg-root.big .eg thead th{font-size:14px}.eg-root.big .cell b{font-size:14px}.eg-root.big .cell span{font-size:10.5px}.eg-root.big .bar{font-size:13px}.eg-root.big .cell{inset:2px}}
 .eg-empty{padding:40px;text-align:center;color:#55514A;border:1px dashed #DCD8CE;border-radius:14px}
 @media (max-width:640px){
   .eg col.c-sec{width:26px}.eg td.sec{writing-mode:vertical-rl;padding:4px 0;font-size:10px;letter-spacing:.5px}
