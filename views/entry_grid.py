@@ -369,7 +369,7 @@ def to_html(data: dict, today: dt.date, sel: dict | None) -> str:
 
 CSS = """
 :host{display:block}
-.eg-scroll{overflow:auto;max-height:calc(100vh - 120px);border:1px solid #DCD8CE;border-radius:14px;background:#FFFFFF}
+.eg-scroll{overflow-x:auto;border:1px solid #DCD8CE;border-radius:14px;background:#FFFFFF}
 table.eg{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%;min-width:var(--minw,900px);
   font-family:inherit;color:#191918}
 .eg col.c-sec{width:92px}.eg col.c-dev{width:var(--devw,190px)}.eg col.c-tot{width:58px}
