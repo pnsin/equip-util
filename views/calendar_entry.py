@@ -1483,10 +1483,15 @@ def _board() -> None:
     month: dt.date = st.session_state.setdefault("cal_month", day.replace(day=1))
 
     # 2026-12-07 사용자: 예전 엑셀처럼 적는 '엑셀식 입력' 보기 (장비표는 그대로). 엑셀식은 오른쪽 입력 카드 없이 표만
-    VIEWS = ["장비표", "엑셀식 입력"]
+    # 2026-12-07 사용자: 이름은 달력형/엑셀형, 버튼은 구분 버튼 줄 맨 앞에 (entry_grid.group_row)
+    VIEWS = ["달력형", "엑셀형"]
+    old = {"장비표": "달력형", "엑셀식 입력": "엑셀형"}
+    for k in ("cal_view2", "cal_view2_last"):
+        if st.session_state.get(k) in old:
+            st.session_state[k] = old[st.session_state[k]]
     if st.session_state.get("cal_view2") not in VIEWS:
-        st.session_state["cal_view2"] = st.session_state.get("cal_view2_last", "장비표")
-    excel = st.session_state.get("cal_view2") == "엑셀식 입력"
+        st.session_state["cal_view2"] = st.session_state.get("cal_view2_last", "달력형")
+    excel = st.session_state.get("cal_view2") == "엑셀형"
 
     # ── 달력 (흰 카드 하나) + 날짜를 누르면 오른쪽에 입력 카드 ──────────────
     is_open = bool(st.session_state.get("cal_open")) and not excel
@@ -1500,9 +1505,6 @@ def _board() -> None:
     card = left.container(key="calcard")
     # 첫 줄: 왼쪽 보기 전환 · 가운데 달 · 오른쪽 (엑셀식: 되돌리기·엑셀 내려받기·저장)
     c_l, c_m, c_r = card.columns([1, 1, 1.35], vertical_alignment="center")
-    with c_l:
-        sel_view = st.segmented_control("보기", VIEWS, key="cal_view2", label_visibility="collapsed")
-        st.session_state["cal_view2_last"] = sel_view or "장비표"
     with c_m.container(key="calnav", horizontal=True, vertical_alignment="center", gap="small",
                        horizontal_alignment="center"):
         if st.button("", icon=":material/chevron_left:", key="cal_prev", help="이전 달"):
@@ -1529,7 +1531,7 @@ def _board() -> None:
 
     if excel:
         from views import excel_entry
-        excel_entry.render(card, right_slot, eq, logs, cfg, month)
+        excel_entry.render(card, right_slot, eq, logs, cfg, month, left_slot=c_l)
         return
     if view == "표":
         from views import entry_grid

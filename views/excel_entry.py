@@ -435,38 +435,32 @@ def _component():
     return _COMP
 
 
-def render(card, right_slot, eq, logs, cfg, month: dt.date) -> None:
-    """엑셀식 입력: 구분 버튼 줄(오른쪽 = 장비 고르기·확대 모드) + 표. 첫 줄 오른쪽 = 되돌리기·엑셀 내려받기·저장."""
+def render(card, right_slot, eq, logs, cfg, month: dt.date, left_slot=None) -> None:
+    """엑셀형: 첫 줄 왼쪽 = 장비 고르기, 오른쪽 = 되돌리기·엑셀 내려받기·저장. 둘째 줄 = 보기 전환·구분 버튼·확대 모드. 그 아래 표."""
     from ui_style import zoom_css, zoom_toggle
     from views import entry_grid
-    holder = {}
-
-    def _right(g):
-        opts = device_options(eq, logs, cfg, month, g)
-        holder["opts"] = opts
-        ids = [i for i, _ in opts]
-        if not ids:
-            return None, zoom_toggle("eg_zoom")
-        lab = dict(opts)
-        k = f"xs_dev_{g}"
-        if st.session_state.get(k) not in ids:
-            st.session_state.pop(k, None)
-        st.markdown("<span class='xs-dl'>장비</span>", unsafe_allow_html=True)
-        eid = st.selectbox("장비", ids, key=k, format_func=lambda i: lab.get(i, str(i)), width=420,
-                           label_visibility="collapsed")
-        return eid, zoom_toggle("eg_zoom")
-
     with card:
-        g, (eid, big) = entry_grid.group_row(eq, month, _right)
+        g, big = entry_grid.group_row(eq, month, lambda _g: zoom_toggle("eg_zoom"))
         zoom_css("eg_zoom", big)
-        st.markdown("<style>.st-key-eg_sw [data-testid='stSelectbox']{min-width:300px}"
-                    ".st-key-eg_sw [data-testid='stSelectbox'] [data-baseweb='select']>div{font-weight:700}"
-                    ".xs-dl{font-size:13.5px;color:#736F66;font-weight:600;white-space:nowrap}"
-                    ".st-key-eg_sw .stElementContainer:has(.xs-dl){width:auto !important}"
-                    ".st-key-eg_sw .stElementContainer:has(.xs-dl) [data-testid='stMarkdownContainer'] p{margin:0}</style>",
-                    unsafe_allow_html=True)
-    opts = holder.get("opts") or []
-    render_top_right(right_slot, [i for i, _ in opts], eid, dict(opts).get(eid, ""), g, month)
+    opts = device_options(eq, logs, cfg, month, g)
+    ids = [i for i, _ in opts]
+    lab = dict(opts)
+    eid = None
+    with (left_slot or card).container(key="xs_left", horizontal=True, vertical_alignment="center", gap="small"):
+        st.markdown("<span class='xs-dl'>장비</span>", unsafe_allow_html=True)
+        if ids:
+            k = f"xs_dev_{g}"
+            if st.session_state.get(k) not in ids:
+                st.session_state.pop(k, None)
+            eid = st.selectbox("장비", ids, key=k, format_func=lambda i: lab.get(i, str(i)),
+                               label_visibility="collapsed")
+    st.markdown("<style>.st-key-xs_left [data-testid='stSelectbox'] [data-baseweb='select']>div{font-weight:700}"
+                ".st-key-xs_left .stElementContainer:has(.xs-dl){width:auto !important;flex:none;display:flex;align-items:center;height:40px}"
+                ".st-key-xs_left .stElementContainer:has(.xs-dl) [data-testid='stMarkdownContainer']{margin:0 !important}"
+                ".st-key-xs_left .stElementContainer:has(.xs-dl) p{margin:0}"
+                ".xs-dl{font-size:13.5px;color:#736F66;font-weight:600;white-space:nowrap}</style>",
+                unsafe_allow_html=True)
+    render_top_right(right_slot, ids, eid, lab.get(eid, ""), g, month)
     if eid is None:
         card.caption("이 구분에는 장비가 없어요")
         return
