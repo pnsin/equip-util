@@ -373,7 +373,7 @@ CSS = """
 table.eg{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%;min-width:var(--minw,900px);
   font-family:inherit;color:#191918}
 .eg col.c-sec{width:92px}.eg col.c-dev{width:var(--devw,190px)}.eg col.c-tot{width:58px}
-.eg th.wk,.eg td.wk{border-right:2px solid #D2C9BA!important}.eg thead tr.wkr th.wkl{height:20px;font-size:12px;font-weight:600;color:#625E56;top:0}.eg thead tr.dtr th{top:21px;height:34px}
+.eg th.wk,.eg td.wk{border-right:2px solid #D2C9BA!important}.eg thead tr.wkr th.wkl{height:20px;font-size:12px;font-weight:600;color:#625E56;top:0}.eg thead tr.dtr th{top:20px;height:34px}
 .eg th,.eg td{border-right:1px solid #E0DCD3;border-bottom:1px solid #E0DCD3;text-align:center;padding:0;height:34px;
   font-size:12px;position:relative;box-sizing:border-box}
 .eg thead th{background:#F2EFE9;height:42px;font-weight:600;color:#3A3833;font-size:12px;position:sticky;top:0;z-index:3}
@@ -417,7 +417,7 @@ table.eg{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%
 .eg-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#55514A}
 .eg-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .eg-note{font-size:12px;color:#736F66}
-@media (min-width:641px){.eg-root.big .eg th,.eg-root.big .eg td{height:46px}.eg-root.big .eg thead tr.dtr th{height:44px}.eg-root.big .eg thead tr.wkr th.wkl{height:24px}.eg-root.big .eg td.dev{font-size:14px}.eg-root.big .eg td.sec,.eg-root.big .eg td.grp{font-size:13px}.eg-root.big .eg thead th{font-size:14px}.eg-root.big .cell b{font-size:14px}.eg-root.big .cell span{font-size:10.5px}.eg-root.big .bar{font-size:13px}.eg-root.big .cell{inset:3px}}
+@media (min-width:641px){.eg-root.big .eg th,.eg-root.big .eg td{height:43px}.eg-root.big .eg thead tr.dtr th{height:40px;top:22px}.eg-root.big .eg thead tr.wkr th.wkl{height:22px}.eg-root.big .eg td.dev{font-size:14px}.eg-root.big .eg td.sec,.eg-root.big .eg td.grp{font-size:13px}.eg-root.big .eg thead th{font-size:14px}.eg-root.big .cell b{font-size:14px}.eg-root.big .cell span{font-size:10.5px}.eg-root.big .bar{font-size:13px}.eg-root.big .cell{inset:2px}}
 .eg-empty{padding:40px;text-align:center;color:#55514A;border:1px dashed #DCD8CE;border-radius:14px}
 @media (max-width:640px){
   .eg col.c-sec{width:26px}.eg td.sec{writing-mode:vertical-rl;padding:4px 0;font-size:10px;letter-spacing:.5px}
@@ -452,7 +452,8 @@ export default function(component) {
   const sc = box.querySelector('.eg-scroll');
   if (fresh && sc) {  // 표 폭(--minw)이 정해진 뒤에 넘긴 위치를 되돌림
     if (W.__egSL) sc.scrollLeft = W.__egSL;
-    sc.addEventListener('scroll', () => { W.__egSL = sc.scrollLeft; }, {passive: true});
+    if (W.__egST && W.__egSTk === data.sig) sc.scrollTop = W.__egST;  // 틀 고정 뒤 위아래 위치도
+    sc.addEventListener('scroll', () => { W.__egSL = sc.scrollLeft; W.__egST = sc.scrollTop; W.__egSTk = data.sig; }, {passive: true});
   }
   // 엑셀처럼: 칸 고르기(끌기·Shift+클릭) → Ctrl+C → 다른 칸 누르고 Ctrl+V
   const trs = () => [...box.querySelectorAll('tbody tr[data-ri]')];
