@@ -106,3 +106,30 @@ def test_weekday_record_weekend_rows_are_read_only(store):
     sat = next(x for x in rows if x["d"] == "2026-09-05")
     assert sat["cont"] and sat["f"][4] == ""
     assert next(x for x in rows if x["d"] == "2026-09-04")["f"][4] == "8"
+
+
+def test_autosave_day_by_day_joins_one_record(store):
+    """자동 저장(2026-12-07): 하루씩 따로 저장돼도 앞뒤 날 같은 내용이면 한 건으로 이어 붙음 (사용료 있는 실적은 그대로)."""
+    for d in (14, 15, 17, 16):  # 16일을 마지막에 → 14~15 와 17 이 한 건으로 합쳐짐
+        n, err = xe.save(92, M, "시험(환경)", [_edit(_rows(), f"2026-09-{d:02d}", co="가나전지", txt="진동", hr="8")])
+        assert err == "" and n == 1
+    lg = _logs()
+    assert len(lg) == 1
+    a = lg.iloc[0].to_dict()
+    assert (db.to_date(a["start_date"]).day, db.to_date(a["end_date"]).day, float(a["hours"])) == (14, 17, 32.0)
+    assert db.to_str(a["include_holidays"]) == "N"
+    assert xe._rec_days(a, "spread")[0] == {dt.date(2026, 9, d): (8.0, 0.0) for d in (14, 15, 16, 17)}
+    # 다른 시간 · 사용료 있는 실적에는 붙지 않음
+    xe.save(92, M, "시험(환경)", [_edit(_rows(), "2026-09-18", co="가나전지", txt="진동", hr="4")])
+    from views.calendar_entry import DEFAULT_INDUSTRY
+    db.insert_logs([_rec("다라셀", dt.date(2026, 9, 21), dt.date(2026, 9, 21), 8) | dict(zip(("industry", "item", "sub_item"), DEFAULT_INDUSTRY))])
+    xe.save(92, M, "시험(환경)", [_edit(_rows(), "2026-09-22", co="다라셀", txt="진동", hr="8")])
+    assert len(_logs()) == 4
+
+
+def test_autosave_join_over_weekend_needs_weekday_record(store):
+    """금요일 실적 + 토요일에 새로 적음 → 토요일 시간이 있어야 하므로 주말 포함(Y)으로 이어 붙음."""
+    xe.save(92, M, "시험(환경)", [_edit(_rows(), "2026-09-11", co="가나전지", txt="진동", hr="8")])
+    xe.save(92, M, "시험(환경)", [_edit(_rows(), "2026-09-12", co="가나전지", txt="진동", hr="8")])
+    lg = _logs()
+    assert len(lg) == 1 and db.to_str(lg.iloc[0]["include_holidays"]) == "Y" and float(lg.iloc[0]["hours"]) == 16

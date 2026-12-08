@@ -29,6 +29,8 @@ table.xs { border-collapse: separate; border-spacing: 0; width: 100%; table-layo
 .xs tr.off td.auto { background: #F7F5F1; }
 .xs td.hr { font-weight: 700; }
 .xs td.chg { background: #FFF6D6 !important; }
+.xs tr.saved td:not(.rn):not(.dt) { animation: xsSaved 1.2s ease-out; }
+@keyframes xsSaved { 0% { background: #E3EEE6; } 100% { } }
 .xs td.bad { box-shadow: inset 0 0 0 2px #E06A50; }
 .xs td.rs { box-shadow: inset 0 0 0 9999px rgba(217,119,87,.10); }
 .xs td.rs.bad { box-shadow: inset 0 0 0 2px #E06A50, inset 0 0 0 9999px rgba(217,119,87,.10); }
@@ -81,24 +83,38 @@ export default function(component) {
   let S = root.__S;
 
   // ── 저장이 끝났으면 그 달 초안은 비움 ──
-  if (data.ack != null && W.__xsAck !== data.ack) { W.__xsAck = data.ack; delete drafts[data.key]; if (S) S.sig = null; }
+  // (자동 저장) 보낸 줄 중 '같은 날 줄 추가'로 만든 줄은 이제 진짜 실적 → 초안에서 뺌. 나머지 초안은 원래 값 비교로 저절로 정리
+  if (data.ack != null && W.__xsAck !== data.ack) {
+    W.__xsAck = data.ack; const sent = (W.__xsSent || {})[data.ack] || [], dr = drafts[data.key];
+    if (dr) { sent.forEach(k => { delete dr.cells[k]; }); dr.added = (dr.added || []).filter(a => !sent.includes(a.k)); }
+    W.__xsFlash = {key: data.key, days: (W.__xsSentDays || {})[data.ack] || []};
+  }
   // 저장 오류 → 초안은 그대로, 문구만
-  if (data.err && W.__xsErrReq !== data.errReq) { W.__xsErrReq = data.errReq; W.__xsSaving = false; }
+  if (data.err && W.__xsErrReq !== data.errReq) { W.__xsErrReq = data.errReq; W.__xsHold = true; }  // 오류 → 다시 고칠 때까지 안 보냄
 
   const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
   const comp = data.comp || {};
 
   if (!S || S.sig !== data.sig) {
+    const prevEdit = S && S.key === data.key && S.edit ? {k: S.rows[S.edit.r] && S.rows[S.edit.r].k, c: S.edit.c, mode: S.edit.mode} : null;
     S = root.__S = {sig: data.sig, key: data.key, rows: data.rows.map(r => ({...r, o: r.f.slice(), f: r.f.slice(), ro: r.ro.slice()})),
                     sel: S && S.key === data.key ? S.sel : {a: {r: 0, c: 1}, b: {r: 0, c: 1}}, undo: [], redo: [], edit: null, addN: 0};
     const dr = drafts[data.key];
     if (dr) {  // 다른 장비·달에 다녀와도 저장 안 한 칸은 남아 있게 (원래 값이 그대로일 때만)
       dr.added && dr.added.forEach(a => { const i = S.rows.findIndex(r => r.k === a.after); if (i >= 0) S.rows.splice(i + 1, 0, {...S.rows[i], k: a.k, log: null, cont: false, f: ['', '', '', '', ''], o: ['', '', '', '', ''], ro: ['', ''], more: true}); });
-      S.rows.forEach(r => { const d = dr.cells[r.k]; if (d && same(d.o, r.o)) { r.f = d.f.slice(); autoRo(r); } });
+      S.rows.forEach(r => { const d = dr.cells[r.k]; if (d && (same(d.o, r.o) || (d.s && same(d.s, r.o)))) { r.f = d.f.slice(); r.s = d.s; autoRo(r); } });
       S.addN = dr.addN || 0;
     }
     S.sel.a.r = Math.min(S.sel.a.r, S.rows.length - 1); S.sel.b.r = Math.min(S.sel.b.r, S.rows.length - 1);
     draw();
+    // 저장 중에 다른 칸을 적고 있었으면 그 입력칸은 그대로 이어서
+    if (prevEdit) { const r = S.rows.findIndex(x => x.k === prevEdit.k); if (r >= 0 && ed.classList.contains('on')) { S.edit = {r, c: prevEdit.c, mode: prevEdit.mode}; S.sel = {a: {r, c: prevEdit.c}, b: {r, c: prevEdit.c}}; place(ed, rectOf(r, prevEdit.c, r, prevEdit.c)); paint(); } else { ed.classList.remove('on'); } }
+    // 방금 저장된 줄은 잠깐 연하게 반짝
+    const fl = W.__xsFlash; W.__xsFlash = null;
+    if (fl && fl.key === data.key && fl.days.length) {
+      const trs = [...table.tBodies[0].rows].filter((tr, i) => S.rows[i] && fl.days.includes(S.rows[i].d));
+      trs.forEach(tr => tr.classList.add('saved')); setTimeout(() => trs.forEach(tr => tr.classList.remove('saved')), 1200);
+    }
   }
   errEl.textContent = data.err || '';
 
@@ -181,11 +197,8 @@ export default function(component) {
   }
   function changedCount() { let n = 0; S.rows.forEach(r => { for (let i = 0; i < 5; i++) if (r.f[i] !== r.o[i]) n++; }); return n; }
   function updCount() {
-    const n = changedCount();
-    document.querySelectorAll('.xs-n').forEach(el => { el.textContent = n ? `${n}칸` : ''; el.style.display = n ? '' : 'none'; });
-    document.querySelectorAll('.xs-save').forEach(el => el.classList.toggle('dirty', n > 0));
-    // 초안 기억
-    const cells = {}; S.rows.forEach(r => { if (!same(r.f, r.o)) cells[r.k] = {f: r.f.slice(), o: r.o.slice()}; });
+    // 초안 기억 (아직 다 안 적은 줄 · 저장하러 간 줄)
+    const cells = {}; S.rows.forEach(r => { if (!same(r.f, r.o)) cells[r.k] = {f: r.f.slice(), o: r.o.slice(), s: r.s}; });
     const added = S.rows.filter(r => r.more && r.log == null && String(r.k).includes('|a')).map(r => ({k: r.k, after: S.rows[S.rows.indexOf(r) - 1].k}));
     if (Object.keys(cells).length || added.length) drafts[S.key] = {cells, added, addN: S.addN}; else delete drafts[S.key];
   }
@@ -209,17 +222,17 @@ export default function(component) {
     if (!op.length) return;
     S.undo.push(op); if (S.undo.length > 100) S.undo.shift(); S.redo = [];
     const rs = new Set(op.map(o => S.rows.findIndex(x => x.k === o.k)));
-    rs.forEach(r => refreshRow(r)); paint();
+    rs.forEach(r => refreshRow(r)); paint(); autoSave();
   }
   function applyOp(op, back) {
     op.forEach(o => { const r = S.rows.findIndex(x => x.k === o.k); if (r < 0) return; const row = S.rows[r]; row.f[o.i] = back ? o.b : o.a; if (o.i === 1) autoRo(row); refreshRow(r); });
-    paint();
+    paint(); autoSave();
   }
   function undo() {
     if (S.edit) return;
     const op = S.undo.pop();
     if (op) { applyOp(op, true); S.redo.push(op); return; }
-    if (!changedCount()) setTriggerValue('ev', {t: 'undo', n: Date.now()});  // 저장한 것 되돌리기 (최근 30번)
+    if (!changedCount() && !W.__xsSaving) setTriggerValue('ev', {t: 'undo', n: Date.now()});  // 저장된 것 되돌리기 (최근 30번)
   }
   function redo() { const op = S.redo.pop(); if (op) { applyOp(op, false); S.undo.push(op); } }
 
@@ -376,12 +389,7 @@ export default function(component) {
     document.addEventListener('mouseup', () => { const R = W.__xsRoot; if (!R || !R.__drag) return; R.__drag(); }, true);
     document.addEventListener('mousedown', (ev) => {
       if (!W.__xsRoot) return;
-      if (!ev.composedPath().includes(W.__xsRoot) && !(ev.target.closest && ev.target.closest('.xs-act'))) { W.__xsActive = false; if (W.__xsRoot.__S && W.__xsRoot.__S.edit) W.__xsRoot.__commit(); }
-    }, true);
-    document.addEventListener('click', (ev) => {  // 첫 줄의 '저장'·'되돌리기' (화면 위쪽 버튼)
-      const b = ev.target.closest('.xs-act'); if (!b || !W.__xsRoot) return;
-      ev.preventDefault(); ev.stopPropagation();
-      if (b.dataset.act === 'save') W.__xsRoot.__save(); else W.__xsRoot.__undo();
+      if (!ev.composedPath().includes(W.__xsRoot)) { W.__xsActive = false; if (W.__xsRoot.__S && W.__xsRoot.__S.edit) W.__xsRoot.__commit(); }
     }, true);
     window.addEventListener('beforeunload', (ev) => { if (Object.keys(W.__xsDraft || {}).length) { ev.preventDefault(); ev.returnValue = ''; } });
   }
@@ -389,19 +397,30 @@ export default function(component) {
   root.__drag = () => { if (drag && drag.fill && drag.to != null) fillTo(drag.to); ghost.style.display = 'none'; drag = null; };
   root.__commit = () => commit(null);
   root.__undo = () => { if (S.edit) commit(null); undo(); };
+  // 2026-12-07 사용자: 저장 버튼 없이 적으면 바로 저장 (엑셀처럼). 다 적은 줄만 보냄: 사용시간이 있고 빨간 칸이 없을 때,
+  // 또는 줄을 다 지웠을 때. 덜 적은 줄은 노란 칸으로 남아 있다가 마저 적으면 저장
+  function ready(r) {
+    if (same(r.f, r.o)) return false;
+    if (!r.f.some(x => x)) return r.log != null;
+    if (!r.f[4] || [1, 4, 7].some(c => isBad(r, c))) return false;
+    return !(r.f[0] === '외부' && !r.f[1]);
+  }
+  function autoSave(keep) { if (!keep) W.__xsHold = false; updCount(); clearTimeout(W.__xsTimer); W.__xsTimer = setTimeout(() => root.__save(), 350); }
   root.__save = () => {
-    if (S.edit) commit(null);
-    if (W.__xsSaving) return;
-    const rows = S.rows.filter(r => !same(r.f, r.o)).map(r => ({k: r.k, d: r.d, log: r.log, f: r.f, o: r.o}));
-    if (!rows.length) return;
-    const bad = []; S.rows.forEach((r, i) => { [1, 4, 7].forEach(c => { if (!same(r.f, r.o) && isBad(r, c)) bad.push(r.dl); }); });
-    if (bad.length) { errEl.textContent = `빨간 칸을 확인해 주세요: ${[...new Set(bad)].slice(0, 5).join(', ')}`; return; }
-    const noH = S.rows.filter(r => !same(r.f, r.o) && r.f.some(x => x) && !r.f[4]).map(r => r.dl);
-    if (noH.length) { errEl.textContent = `사용시간이 비어 있어요: ${[...new Set(noH)].slice(0, 5).join(', ')}`; return; }
-    errEl.textContent = '저장하는 중…'; W.__xsSaving = true;
-    setTriggerValue('ev', {t: 'save', key: S.key, req: Date.now(), rows});
+    if (W.__xsSaving) { W.__xsAgain = true; return; }
+    const send = S.rows.filter(ready);
+    if (!send.length) return;
+    send.forEach(r => { r.s = r.f.slice(); });
+    updCount();
+    const req = Date.now();
+    (W.__xsSent || (W.__xsSent = {}))[req] = send.map(r => r.k);
+    (W.__xsSentDays || (W.__xsSentDays = {}))[req] = [...new Set(send.map(r => r.d))];
+    W.__xsSaving = true; W.__xsAgain = false; W.__xsReq = req;
+    setTriggerValue('ev', {t: 'save', key: S.key, req, rows: send.map(r => ({k: r.k, d: r.d, log: r.log, f: r.f, o: r.o}))});
   };
-  if (data.ack != null || data.err) W.__xsSaving = false;
+  if (W.__xsSaving && (data.ack === W.__xsReq || (data.err && data.errReq === W.__xsReq))) {
+    W.__xsSaving = false; if (W.__xsAgain && !W.__xsHold) autoSave(true);
+  }
 
   // ── 키보드 (숨은 입력칸에서 받음) ──
   ed.onkeydown = (ev) => {
@@ -425,7 +444,7 @@ export default function(component) {
     if (k === 'F2') { ev.preventDefault(); startEdit('f2', true); return; }
     if (ctrl && (k === 'z' || k === 'Z')) { ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
     if (ctrl && (k === 'y' || k === 'Y')) { ev.preventDefault(); redo(); return; }
-    if (ctrl && (k === 's' || k === 'S')) { ev.preventDefault(); root.__save(); return; }
+    if (ctrl && (k === 's' || k === 'S')) { ev.preventDefault(); return; }  // 저절로 저장됨
     if (ctrl && (k === 'a' || k === 'A')) { ev.preventDefault(); S.sel = {a: {r: 0, c: 1}, b: {r: S.rows.length - 1, c: NC - 1}}; paint(); return; }
     if (ctrl && (k === 'd' || k === 'D')) { ev.preventDefault(); const {r0, r1} = rng(); if (r1 > r0) { const s = S.sel; S.sel = {a: {r: r0, c: Math.min(s.a.c, s.b.c)}, b: {r: r0, c: Math.max(s.a.c, s.b.c)}}; fillTo(r1); } return; }
     if (k === 'Escape') { ev.preventDefault(); return; }
@@ -440,5 +459,6 @@ export default function(component) {
   ed.onpaste = (ev) => { if (S.edit) return; ev.preventDefault(); paste(ev.clipboardData.getData('text/plain')); };
   wrap.onscroll = () => { if (S.edit) { const R = rectOf(S.edit.r, S.edit.c, S.edit.r, S.edit.c); if (R) place(ed, R); } };
   updCount();
+  if (!W.__xsSaving && !W.__xsHold && S.rows.some(ready)) autoSave(true);  // 다른 곳에 다녀온 뒤 남은 초안
 }
 """

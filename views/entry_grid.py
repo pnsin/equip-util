@@ -768,6 +768,11 @@ def group_row(eq: pd.DataFrame, month: dt.date, right) -> tuple[str, object]:
     cnt = {g: sum(1 for i, v in groups.items() if v == g and i in leaves) for g in GROUPS}
     opts = GROUPS + (["기타"] if any(v == "기타" and i in leaves for i, v in groups.items()) else [])
     with st.container(key="eg_top", horizontal=True, vertical_alignment="center", gap="small"):
+        # 2026-12-07 사용자: 보기 전환은 구분 버튼과 달라 보이게 (회색 바탕 스위치 + 아이콘 + 오른쪽 세로줄)
+        view = st.segmented_control("보기", ["달력형", "엑셀형"], key="cal_view2", label_visibility="collapsed",
+                                    format_func=lambda v: {"달력형": ":material/calendar_view_month: 달력형",
+                                                           "엑셀형": ":material/table: 엑셀형"}[v])
+        st.session_state["cal_view2_last"] = view or "달력형"
         # 예전 버튼 이름(제조(문백) 등)이 남아 있으면 첫 버튼으로
         old = {"문백": MB}.get(st.session_state.get("eg_last"))  # 이름만 바뀐 버튼은 그 버튼으로
         if old:
@@ -781,25 +786,44 @@ def group_row(eq: pd.DataFrame, month: dt.date, right) -> tuple[str, object]:
         g = g or st.session_state.get("eg_last", GROUPS[0])
         st.session_state["eg_last"] = g
         # 2026-12-07 사용자: 스위치 두 개는 버튼 줄과 가로 가운데 맞춤, 맨 오른쪽으로
-        st.space("stretch")
         with st.container(key="eg_sw", horizontal=True, vertical_alignment="center", gap="medium", width="content"):
             out = right(g)
     dot_css = "".join(
         f'.st-key-eg_grp [data-testid="stButtonGroup"] button:nth-of-type({i}) p::before {{content:"";display:inline-block;'
         f'width:.55em;height:.55em;border-radius:50%;background:{GROUP_DOT[x]};margin-right:.45em;vertical-align:.05em}}'
         for i, x in enumerate(opts, start=1))
-    st.markdown(f"<style>{dot_css} .st-key-eg_top{{flex-wrap:wrap;align-items:center}} .st-key-eg_sw{{margin-left:auto}}"
+    st.markdown(f"<style>{dot_css} .st-key-eg_top{{flex-wrap:wrap;align-items:center}}"
+                " .st-key-cal_view2{{margin-right:.15rem;padding-right:.6rem;border-right:1.5px solid #E5DED2}}"
+                " .st-key-cal_view2 [data-testid='stButtonGroup']{{background:#F3EFE7;border-radius:12px;padding:3px;gap:2px}}"
+                " .st-key-cal_view2 button{{border:none !important;background:transparent !important;border-radius:9px !important;"
+                "box-shadow:none !important;min-height:36px;padding:0 9px !important}}"
+                " .st-key-cal_view2 button p{{color:#736F66 !important;font-weight:600}}"
+                " .st-key-cal_view2 button[aria-checked='true'],.st-key-cal_view2 button[kind*='Active']{{background:#fff !important;"
+                "box-shadow:0 1px 3px rgba(60,50,40,.15) !important}}"
+                " .st-key-cal_view2 button[aria-checked='true'] p,.st-key-cal_view2 button[kind*='Active'] p,"
+                ".st-key-cal_view2 button[aria-checked='true'] span,.st-key-cal_view2 button[kind*='Active'] span{{color:#C4623F !important}} .st-key-eg_sw{{margin-left:auto}} .st-key-eg_top>div:has(.st-key-eg_sw){{margin-left:auto}}"
+                " .st-key-eg_top{{gap:.6rem !important}} .st-key-eg_grp [data-testid='stButtonGroup']{{gap:.4rem}}"
+                " .st-key-eg_grp [data-testid='stButtonGroup'] button{{padding-left:.6rem !important;padding-right:.6rem !important}}"
+                " .st-key-eg_sw [data-testid='stTooltipHoverTarget'],.st-key-eg_sw [data-testid='stTooltipIcon']{{display:none}}"
+                " @media (max-width:640px){{.st-key-cal_view2{{border-right:none !important}}}}"
+                " .st-key-eg_top{{padding-bottom:.85rem;border-bottom:1px solid #F0EAE0;margin-bottom:.15rem}}"
                 " .st-key-eg_sw .stElementContainer{{display:flex;align-items:center}}</style>"
                 .replace("{{", "{").replace("}}", "}"), unsafe_allow_html=True)
     return g, out
 
 
-def render_grid(container, eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, month: dt.date) -> None:
-    """버튼 줄 + 표 (입력 카드는 calendar_entry.render 가 오른쪽에 그림)."""
+def render_grid(container, eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, month: dt.date, top=None,
+                right_slot=None) -> None:
+    """버튼 줄 + 표 (입력 카드는 calendar_entry.render 가 오른쪽에 그림).
+    top = 첫 줄 자리 (보기·구분·축소 모드), right_slot = 둘째 줄 오른쪽 (주말 칸 숨기기)."""
+    with top or container:
+        g, big = group_row(eq, month, lambda _g: zoom_toggle("eg_zoom"))
+    if right_slot is not None:
+        with right_slot:
+            hide = st.toggle("주말 칸 숨기기", value=True, key="eg_hide")
     with container:
-        def _sw(_g):
-            return st.toggle("주말 칸 숨기기", value=True, key="eg_hide"), zoom_toggle("eg_zoom")
-        g, (hide, big) = group_row(eq, month, _sw)
+        if right_slot is None:
+            hide = st.toggle("주말 칸 숨기기", value=True, key="eg_hide")
         zoom_css("eg_zoom", big)
         data = build(eq, logs, cfg, month, g, hide)
         pick = st.session_state.get("cal_pick")
