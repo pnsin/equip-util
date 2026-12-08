@@ -708,6 +708,10 @@ def _ledger() -> None:
         st.download_button("발급대장 엑셀", lambda cur=cur, year=year: _ledger_xlsx(cur, year), file_name=f"견적서_발급대장_{year}.xlsx",
                            icon=":material/download:", key="q_led_dl",
                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        # 2026-12-08 사용자: 앱과 오프라인 엑셀을 같이 쓰는 동안, 팀원이 엑셀에 적은 견적서를 올려서 합침
+        if st.button("엑셀 올리기", icon=":material/upload:", key="q_led_up_btn"):
+            st.session_state.q_led_upv = st.session_state.get("q_led_upv", 0) + 1
+            st.dialog("발급대장 엑셀 올리기", width="large", on_dismiss="rerun")(_ledger_upload)()
     view = cur[list(LEDGER)].rename(columns=LEDGER).reset_index(drop=True)
     recs = cur.to_dict("records")
     tv = st.session_state.get("q_led_ver", 0)
@@ -736,6 +740,56 @@ def _ledger() -> None:
             r = recs[int(row)]
             title = " · ".join(x for x in (quotes._s(r.get("no")), quotes._s(r.get("company"))) if x) or "견적서"
             st.dialog(title, width="large", on_dismiss="rerun")(_show_quote)(r)
+
+
+def _ledger_upload() -> None:
+    """발급대장 엑셀을 올리면 견적번호로 맞춰 보고, 새로 들어갈 줄·바뀌는 칸을 먼저 보여 준 뒤 반영 (2026-12-08)."""
+    from core import quote_import as qi
+    st.caption("팀 발급대장 엑셀이나 여기서 내려받은 엑셀을 그대로 올리세요. 견적번호로 맞춰서 바뀐 칸만 고치고 "
+               "없는 번호만 새로 넣어요. 지워지는 견적서는 없어요.")
+    up = st.file_uploader("발급대장 엑셀", type=["xlsx", "xlsm"], label_visibility="collapsed",
+                          key=f"q_led_up_{st.session_state.get('q_led_upv', 0)}")
+    if up is None:
+        return
+    try:
+        rows = qi.read_ledger(up.getvalue())
+    except Exception as e:  # noqa: BLE001 - 다른 양식·깨진 파일
+        st.warning(str(e) if isinstance(e, ValueError) else f"파일을 읽지 못했어요: {e}")
+        return
+    p = qi.plan(db.load_quotes(), rows)
+    n_add, n_upd = len(p["add"]), len(p["update"])
+    parts = [f"새로 {n_add}건", f"수정 {n_upd}건", f"같음 {p['same']}건"]
+    if p["conflict"]:
+        parts.append(f"번호 겹침 {len(p['conflict'])}건")
+    st.markdown(f"<div style='text-align:center;font-weight:700;margin:4px 0 8px'>{' · '.join(parts)}</div>",
+                unsafe_allow_html=True)
+    out = []
+    for r in p["add"]:
+        what = " · ".join(x for x in (r["equip_text"], qi.show("amount", r["amount"]) + "원" if r["amount"] else "",
+                                      r["status"], r["writer"]) if x)
+        out.append({"구분": "새로", "견적번호": r["no"] or f"No.{r['seq']}", "발급일자": r["issued_on"],
+                    "업체명": r["company"], "내용": what})
+    for _, diff, cur in p["update"]:
+        what = " · ".join(f"{qi.FIELDS[f]} {qi.show(f, cur.get(f))} → {qi.show(f, v)}" for f, v in diff.items())
+        out.append({"구분": "수정", "견적번호": quotes._s(cur.get("no")) or f"No.{quotes._s(cur.get('seq'))}",
+                    "발급일자": qi._date(cur.get("issued_on")), "업체명": quotes._s(cur.get("company")), "내용": what})
+    if out:
+        st.dataframe(pd.DataFrame(out), hide_index=True, width="stretch", height=min(38 + 35 * len(out), 420),
+                     column_config={"내용": st.column_config.TextColumn(width="large")})
+    for r, cur in p["conflict"]:
+        st.caption(f"{r['no']}: 앱에는 '{quotes._s(cur.get('company'))}', 엑셀에는 '{r['company']}'로 같은 번호가 있어 "
+                   "건드리지 않았어요. 엑셀의 번호를 고쳐서 다시 올려 주세요.")
+    for no in p["dup"]:
+        st.caption(f"{no}: 엑셀에 같은 번호가 두 줄 있어 첫 줄만 봤어요.")
+    if not out:
+        st.caption("앱 발급대장과 달라진 내용이 없어요.")
+        return
+    if st.button(f"반영하기 (새로 {n_add} · 수정 {n_upd})", type="primary", key="q_led_up_go", width="stretch"):
+        done = db.import_quotes(rows)
+        st.session_state.q_led_upv = st.session_state.get("q_led_upv", 0) + 1
+        st.toast(f"발급대장에 반영했어요 (새로 {len(done['add'])} · 수정 {len(done['update'])})",
+                 icon=":material/check_circle:")
+        st.rerun()
 
 
 @st.cache_data(show_spinner=False, max_entries=40)

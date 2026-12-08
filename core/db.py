@@ -2620,6 +2620,40 @@ def save_quote(rec: dict) -> str:
 
 
 @serial
+def import_quotes(rows: list[dict]) -> dict:
+    """발급대장 엑셀 올리기 (2026-12-08). 저장하는 순간의 시트와 다시 맞춰 본 뒤 (그 사이 남이 발급해도 안전)
+    바뀐 칸만 고치고 새 번호만 넣음. 지우는 줄 없음. 되돌리기 한 번으로 통째로 되돌림. 맞춰 본 결과를 돌려줍니다."""
+    from core import quote_import as qi
+    store = get_store()
+    have = store.read("quotes")
+    fresh = have.copy()
+    fresh["id"] = fresh["id"].map(to_str)
+    p = qi.plan(fresh[fresh["id"] != ""], rows)
+    if not (p["add"] or p["update"]):
+        return p
+    now = _now()
+    label = f"발급대장 엑셀 올리기 (추가 {len(p['add'])} · 수정 {len(p['update'])})"
+    with undo_group(label):
+        if p["update"]:
+            olds, news = {}, {}
+            for rid, diff, cur in p["update"]:
+                olds[rid] = [str(cur.get(c, "")) for c in cols("quotes")]
+                news[rid] = _rows("quotes", [{**cur, **diff, "updated_at": now}])[0]
+            store.update_rows("quotes", news)
+            _step(("put", "quotes", olds), label)
+        if p["add"]:
+            recs = []
+            for rec, rid in zip(p["add"], _new_ids(len(p["add"]))):
+                recs.append({**{k: v for k, v in rec.items() if k in cols("quotes")}, "id": rid,
+                             "created_at": now, "updated_at": now})
+            store.append("quotes", _rows("quotes", recs))
+            _step(("delete", "quotes", [r["id"] for r in recs]), label)
+    log("엑셀 올리기", "견적서", f"추가 {len(p['add'])} · 수정 {len(p['update'])}")
+    load_quotes.clear()
+    return p
+
+
+@serial
 def delete_quote(rid: str) -> int:
     """견적서 발행 취소 (2026-12-01): 발급대장에서 지우고 휴지통에 넣음 (Ctrl+Z·휴지통으로 되살릴 수 있음)."""
     rid = to_str(rid)
