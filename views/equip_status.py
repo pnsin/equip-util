@@ -34,9 +34,10 @@ CSS = """<style>
 .tl2 {background: var(--panel); border-radius: 18px; overflow-x: auto; padding: 4px 0 10px; margin-top: .3rem;}
 .tl2-in {position: relative; min-width: calc(var(--nw) + var(--n) * var(--md));}
 .tl2 .cols {position: absolute; top: 0; bottom: 0; left: var(--nw); right: 0; pointer-events: none;}
-.tl2 .cols i {position: absolute; top: 62px; bottom: 0;}
+.tl2 .cols i {position: absolute; top: 72px; bottom: 0;}
 .tl2 .cols i.wl {top: 6px; width: 0; border-left: 1px solid #E0DCD3;}
 .tl2 .cols i.off {background: rgba(120,104,72,.06);}
+.tl2 .cols i.tw {top: 4px; background: rgba(217,119,87,.045); box-shadow: inset 2px 0 0 rgba(217,119,87,.38), inset -2px 0 0 rgba(217,119,87,.38);}
 .tl2 .cols i.td {background: rgba(217,119,87,.13); box-shadow: inset 1px 0 0 rgba(217,119,87,.5), inset -1px 0 0 rgba(217,119,87,.5);}
 .tl2 .r {display: grid; grid-template-columns: var(--nw) 1fr; position: relative;}
 .tl2 .nm {position: sticky; left: 0; z-index: 2; background: var(--panel); padding: 6px 14px 6px 20px; min-width: 0;
@@ -46,11 +47,14 @@ CSS = """<style>
 .tl2 .nm .sd {display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; background: #DCD8CE;}
 .tl2 .nm .sd.d-now {background: #4A6B5D; box-shadow: 0 0 0 3px rgba(74,107,93,.18);}
 .tl2 .nm .sd.d-soon {background: #D4A359;}
-.tl2 .hd {height: 62px; border-bottom: 1px solid #E0DCD3;}
+.tl2 .hd {height: 72px; border-bottom: 1px solid #E0DCD3;}
 .tl2 .hd .dy small {display: block; font-size: .64rem; line-height: 1.15; font-weight: 600; color: #55514A;}
 .tl2 .hd .ln {position: relative;}
-.tl2 .hd .wk {position: absolute; top: 9px; font-size: .76rem; color: #2A2825; font-weight: 700; white-space: nowrap; display: flex; justify-content: center;}
+.tl2 .hd .wk {position: absolute; top: 6px; font-size: .76rem; color: #2A2825; font-weight: 700; white-space: nowrap; display: flex; justify-content: center;}
+.tl2 .hd .wk em {font-style: normal;}
+.tl2 .hd .wk.tw span {background: #F6DED3; color: #A9472A; border-radius: 999px; padding: 1px 9px; margin-top: -2px;}
 .tl2 .hd .wk.r {justify-content: flex-end; padding-right: 4px;}
+.tl2 .hd .wk.l {justify-content: flex-start; padding-left: 4px;}
 .tl2 .hd .dy {position: absolute; bottom: 7px; font-size: .72rem; color: #2A2825; font-weight: 600; text-align: center;}
 .tl2 .hd .dy.off, .tl2 .hd .dy.off small {color: #B23A22; font-weight: 700;}
 .tl2 .hd .dy.td small {color: #fff;}
@@ -132,7 +136,9 @@ CSS = """<style>
   .tl2 .nm {padding-left: 14px;}
   .tl2 .grp {padding-left: 14px;}
   .tl2 .grp span {font-size: .7rem;}
-  .tl2 .hd .wk {font-size: .66rem;}
+  .tl2 .hd .wk {font-size: .66rem; top: 4px;}
+  .tl2 .hd .wk span {text-align: center; line-height: 1.15;}
+  .tl2 .hd .wk em {display: block; font-size: .6rem;}  /* 휴대폰: (n주차)는 아래 줄 */
   .tl2 .out small {display: none;}
   .es-idle .ig {grid-template-columns: 1fr;}
   .es-idle .k {height: auto;}
@@ -269,6 +275,13 @@ def _lanes(bs: list[dict], w0: dt.date, w1: dt.date, today: dt.date, hol: set, d
     return html_, 2 * y0 + 24 + 30 * max(len(lanes) - 1, 0)
 
 
+def week_no(mon: dt.date, month: dt.date | None = None) -> int:
+    """월요일 시작 주의 'n주차': 그 달 1일이 든 주 = 1주차 (장비 사용 등록과 같음).
+    month(보는 달)를 주면 그 달 기준, 없으면 1일이 든 주를 새 달로 보아 그 주 일요일의 달 기준."""
+    first = (month or (mon + dt.timedelta(days=6))).replace(day=1)
+    return (mon - (first - dt.timedelta(days=first.weekday()))).days // 7 + 1
+
+
 def _frame(w0: dt.date, w1: dt.date, md: int, today: dt.date) -> tuple[set, float, list[str], list[str]]:
     """타임라인 바탕: 주말·공휴일 · 오늘 열 색, 위쪽 날짜 줄."""
     span = (w1 - w0).days + 1
@@ -277,6 +290,10 @@ def _frame(w0: dt.date, w1: dt.date, md: int, today: dt.date) -> tuple[set, floa
     pc = lambda d: (d - w0).days / span * 100  # noqa: E731
     days = [w0 + dt.timedelta(days=k) for k in range(span)]
     cols, hd = [], []
+    mon = today - dt.timedelta(days=today.weekday())  # 이번 주 (월~일): 보는 기간 안 부분에 옅은 띠
+    t0, t1 = max(mon, w0), min(mon + dt.timedelta(days=6), w1)
+    if span > 7 and t0 <= t1:
+        cols.append(f"<i class='tw' style='left:{pc(t0):.3f}%;width:{((t1 - t0).days + 1) / span * 100:.3f}%'></i>")
     for d in days:
         off = status.is_off(d, hol)
         if off:
@@ -285,11 +302,16 @@ def _frame(w0: dt.date, w1: dt.date, md: int, today: dt.date) -> tuple[set, floa
             cols.append(f"<i class='td' style='left:{pc(d):.3f}%;width:{100 / span:.3f}%'></i>")
         if d.weekday() == 0 and d > w0:  # 주 구분 선
             cols.append(f"<i class='wl' style='left:{pc(d):.3f}%'></i>")
-        if d.weekday() == 0:  # 주 이름: 그 주 (보는 기간 안 부분) 가운데. 끝에 걸린 짧은 주는 오른쪽 끝에 붙임
-            e = min(d + dt.timedelta(days=6), w1)
-            n = (e - d).days + 1
-            pos = "c" if n >= 3 else "r"
-            hd.append(f"<div class='wk {pos}' style='left:{pc(d):.3f}%;width:{n / span * 100:.3f}%'>{d.month}월 {d.day}일 주</div>")
+        wm = d - dt.timedelta(days=d.weekday())  # 이 날이 든 주의 월요일
+        # 주 이름 'n월 n일 (n주차)': 그 주 (보는 기간 안 부분) 가운데. 끝에 걸린 짧은 주는 오른쪽 끝에 붙임.
+        # 기간 첫날이 주 중간이면 (예: 12월 1일 화) 그 앞부분 주도 3일 이상이면 이름을 붙임
+        e = min(wm + dt.timedelta(days=6), w1)
+        n = (e - d).days + 1
+        if d.weekday() == 0 or (d == w0 and n >= 3):
+            # 기간 끝에서 잘린 주는 오른쪽 끝, 기간 첫날부터 잘린 주는 왼쪽 끝에 붙여 글자가 안 잘리게 (휴대폰)
+            pos = "r" if (n < 7 and e == w1) or n < 3 else ("l" if d.weekday() else "c")
+            tw = " tw" if wm == mon else ""
+            hd.append(f"<div class='wk {pos}{tw}' style='left:{pc(d):.3f}%;width:{n / span * 100:.3f}%'><span>{d.month}월 {d.day}일<em> ({week_no(wm, w0 if span > 7 else None)}주차)</em></span></div>")
         if span <= 35:  # 날짜 줄 (1주는 요일도)
             lab = f"{d.day} {WEEKDAY[d.weekday()]}" if span <= 7 else f"{d.day}<small>{WEEKDAY[d.weekday()]}</small>"
             lab = f"<b>{lab}</b>" if d == today else lab
@@ -571,8 +593,6 @@ def render() -> None:
     if want == CHARGER:
         with st.container(key="es_chg", horizontal=True, gap="small", vertical_alignment="center"):
             all_open = st.toggle("채널 모두 펼치기", key="cb_all")
-            st.space("stretch")
-            st.button("충방전기 예약", icon=":material/add:", key="cb_new", on_click=charger_board._book_new, type="primary")
         _charger_board(center, all_open, today)
     else:
         _device_board(eq, logs, groups, want, center, today)
