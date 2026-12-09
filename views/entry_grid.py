@@ -61,10 +61,16 @@ def equip_groups(eq: pd.DataFrame) -> dict[int, str]:
     return out
 
 
+def is_inner(name) -> bool:
+    """내부 사용인지: 업체 칸이 비었거나 '내부', 또는 충북테크노파크 (2026-12-09 사용자: 내부 = 충북테크노파크)."""
+    n = db.to_str(name).replace(" ", "")
+    return not n or n == "내부" or "충북테크노파크" in n
+
+
 def short_company(name: str) -> str:
     """업체 약칭: (주)·주식회사 등을 떼고 앞 다섯 글자 (칸이 좁아서)."""
     n = db.to_str(name)
-    if not n:
+    if is_inner(n):
         return "내부"
     n = re.sub(r"\(주\)|㈜|주식회사|\(재\)|\(사\)|재단법인|사단법인|\(유\)|유한회사", "", n).strip()
     return n[:5] or "내부"
@@ -72,7 +78,7 @@ def short_company(name: str) -> str:
 
 def company_color(name: str) -> str:
     n = db.to_str(name)
-    if not n:
+    if is_inner(n):
         return INNER
     return PALETTE[zlib.crc32(n.encode()) % len(PALETTE)]
 

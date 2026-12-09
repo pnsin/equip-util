@@ -18,6 +18,7 @@ from core.status import CHARGER, GROUP_LABEL, GROUPS
 from ui_style import page_header, zoom_css, zoom_toggle
 from views import charger_board
 from views.calendar_entry import CATS
+from views.entry_grid import _BG as COMP_BG, company_color, is_inner
 
 # 2026-11-23 사용자: 표처럼 칸이 많고 '일정 없는 장비' 줄이 구분마다 반복돼 보기 안 좋음 → A안 (타임라인 정리형)
 # 장비 이름 칸 하나 + 기간 막대 (업체는 막대 안, 날짜는 옆), 기간 1주/1달 + ‹ 오늘 ›, 일정 없는 장비는 맨 아래 한 상자.
@@ -70,23 +71,24 @@ CSS = """<style>
 .tl2 .dv.kid .nm {padding-left: calc(38px + var(--dp, 0) * 14px);}
 .tl2 .dv.kid .nm b {font-weight: 500; color: #3A3833; font-size: .8rem;}
 .tl2 .ln {position: relative; overflow: hidden; min-height: 38px;}
-.tl2 .bar {position: absolute; height: 24px; border-radius: 7px; display: flex; align-items: center; padding: 0 9px;
+.tl2 .bar {position: absolute; height: 24px; border-radius: 7px; display: flex; align-items: center; padding: 0 7px;
   font-size: .75rem; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   background: var(--cb); color: var(--c); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 18%, transparent); box-sizing: border-box;}
-.tl2 .bar.bdone {background: #F2EFE9; box-shadow: none; color: #3A3833; font-weight: 650;}
+.tl2 .bar.bdone {background: color-mix(in srgb, var(--cb) 45%, #F6F4EF); box-shadow: none;
+  color: color-mix(in srgb, var(--c) 70%, #6B6860); font-weight: 650;}
 .tl2 .bar.cl {border-top-left-radius: 0; border-bottom-left-radius: 0;}
 .tl2 .bar.cr {border-top-right-radius: 0; border-bottom-right-radius: 0;}
-.tl2 .bar span {position: relative; z-index: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
-.tl2 .bar small.pd {font-weight: 600; opacity: .9; margin-left: 6px; font-size: .7rem;}
-.tl2 .out {position: absolute; height: 24px; display: block; line-height: 24px; overflow: hidden; text-overflow: ellipsis; font-size: .75rem; font-weight: 650;
-  color: #191918; white-space: nowrap;}
-.tl2 .out small {font-weight: 600; color: #3A3833; font-size: .7rem;}
-.tl2 .out.bdone {color: #3A3833;}
+.tl2 .bar span, .tl2 .bar small.pd {position: relative; z-index: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+.tl2 .bar {flex-wrap: wrap; align-content: flex-start; container-type: inline-size;}
+.tl2 .bar span.cn {flex: 0 1 auto; line-height: 24px;}
+.tl2 .bar small.pd {flex: 1 1 3.4em; font-weight: 600; opacity: .9; font-size: .7rem; line-height: 24px;}
+.tl2 .chx .bar span.cn, .tl2 .chx .bar small.pd {line-height: 20px;}
+@container (max-width: 14px) {.tl2 .bar span.cn {display: none;}}
 .tl2 .chx {display: none;} .tl2.all .chx {display: grid;}
 .tl2 .chx .nm b {font-size: .74rem; color: #55514A; font-weight: 600; padding-left: 22px;}
 .tl2 .chx .ln {min-height: 26px;}
 .tl2 .chx .nm {padding-top: 2px; padding-bottom: 2px;}
-.tl2 .chx .bar {height: 20px; font-size: .7rem;} .tl2 .chx .out {height: 20px;}
+.tl2 .chx .bar {height: 20px; font-size: .7rem;}
 .tl2 .dv.cb .nm small {padding-left: 0;}
 .tl2 .free {position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: .72rem; color: #736F66;}
 .tl2 label.es-ck {display: flex; align-items: center; gap: 7px; cursor: pointer; min-width: 0;}
@@ -133,14 +135,22 @@ CSS = """<style>
   .tl2 .grp {padding-left: 14px;}
   .tl2 .grp span {font-size: .7rem;}
   .tl2 .hd .wk {font-size: .66rem;}
-  .tl2 .out small {display: none;}
+  .tl2 .bar small.pd {display: none;}
+  .tl2 .bar {padding: 0 4px;}
   .es-idle .ig {grid-template-columns: 1fr;}
   .es-idle .k {height: auto;}
   .es-leg {gap: 6px 12px; font-size: .68rem;}
 }
 </style>"""
 
-INNER = ("#EAE8E3", "#3F3D38")  # 내부 사용 막대 색 (배경, 글자)
+INNER = ("#EAE8E3", "#3F3D38")  # 내부 사용 막대 색 (배경, 글자) = 장비 사용 등록 표의 내부 색
+
+
+def comp_colors(comp: str) -> tuple[str, str]:
+    """업체별 막대 색 (배경, 글자) — 장비 사용 등록 표와 같은 업체 색 (2026-12-09 사용자: 업체마다 조금씩 다른 차분한 색)."""
+    c = company_color(comp)
+    return COMP_BG.get(c, INNER[0]), c
+
 
 
 def window(today: dt.date) -> tuple[dt.date, dt.date, int]:
@@ -164,34 +174,9 @@ def _state(b: dict, today: dt.date) -> str:
     return "done" if b["end"] < today else ("soon" if b["start"] > today else "now")
 
 
-def _tw(txt: str, small: bool = False) -> float:
-    """글자 너비 (대략 px): 한글 12.5, 그 밖 6.8 (작은 글씨는 조금 좁게)."""
-    w = sum(12.5 if ord(c) > 0x2E80 else 6.8 for c in txt)
-    return w * (0.88 if small else 1)
-
-
-def _label_plan(b: dict, w0: dt.date, w1: dt.date, today: dt.date, ppd: float, repeat: bool, day_px: float = 0) -> dict:
-    """막대 글자 자리 정하기 (2026-11-23 겹침 해결): 막대 안에 들어가면 안, 아니면 막대 바로 오른쪽.
-    오른쪽 글자 자리만큼 막대가 '차지하는 칸'을 늘려서 같은 줄 다음 막대와 절대 안 겹치게 줄을 나눔."""
-    a, z = max(b["start"], w0), min(b["end"], w1)
-    n = (z - a).days + 1
-    comp = short_comp(b["company"])
-    when = status_span(b, today).replace(" ", "") + (f" · {b['note']}" if b.get("note") else "")
-    bar_px = n * max(day_px, ppd)  # 막대 안에 넣을지는 보통 너비로 (좁은 화면은 … 로 잘림)
-    w_comp, w_when = _tw(comp) + 20, _tw(when, True) + 8
-    if bar_px >= w_comp + w_when:
-        mode, out_px = "both", 0.0  # 업체 + 기간 모두 막대 안
-    elif bar_px >= w_comp:
-        mode, out_px = "comp", w_when + 6  # 업체는 안, 기간은 오른쪽
-    else:
-        mode, out_px = "out", (0 if repeat else _tw(comp) + 5) + w_when + 6  # 모두 오른쪽 (같은 업체가 이어지면 기간만)
-    reach = z + dt.timedelta(days=int(-(-out_px // ppd)) if out_px else 0)  # 글자까지 차지하는 마지막 날
-    return {"mode": mode, "when": when, "repeat": repeat, "reach": reach}
-
-
-def _bar(b: dict, w0: dt.date, w1: dt.date, today: dt.date, hol: set, lane: int, y0: int, plan: dict,
-         limit: dt.date) -> str:
-    """막대 하나. 바깥 글자는 같은 줄 다음 막대(limit) 앞에서 잘림 (… 표시) → 어떤 화면 너비에서도 안 겹침."""
+def _bar(b: dict, w0: dt.date, w1: dt.date, today: dt.date, hol: set, lane: int, y0: int) -> str:
+    """막대 하나. 업체 · 기간은 늘 막대 안 (2026-12-09 사용자: 다 안에 넣고, 너무 짧으면 … 으로). 전체는 말풍선.
+    짧은 막대는 기간이 먼저 줄고(…) 그다음 업체 이름이 … (CSS: 기간이 다 안 들어가면 '12.0…'까지 줄고, 그보다 좁으면 다음 줄로 숨김)."""
     span = (w1 - w0).days + 1
     a, z = max(b["start"], w0), min(b["end"], w1)
     if z < a:
@@ -200,32 +185,19 @@ def _bar(b: dict, w0: dt.date, w1: dt.date, today: dt.date, hol: set, lane: int,
     left, width = (a - w0).days / span * 100, n / span * 100
     stt = _state(b, today)
     comp = b["company"]
-    cbg, color = INNER if comp == "내부" else CATS.get(b["cat"], CATS["지원"])
+    cbg, color = comp_colors(comp)
     cls = "bar " + {"now": "", "soon": "", "done": "bdone"}[stt] + (" cl" if b["start"] < w0 else "") + (" cr" if b["end"] > w1 else "")
-    tip = f"{comp} · {b['start']:%Y-%m-%d} ~ {b['end']:%Y-%m-%d}" + (f" · {b['staff']}" if b.get("staff") else "")
+    when = status_span(b, today).replace(" ", "") + (f" · {b['note']}" if b.get("note") else "")
+    tip = f"{comp} · {b['start']:%Y-%m-%d} ~ {b['end']:%Y-%m-%d}" + (f" · {b['cat']}" if b.get("cat") else "") \
+        + (f" · {b['staff']}" if b.get("staff") else "")
     if b.get("merged", 1) > 1:
         tip += f" · 실적 {b['merged']}건 이어짐"
     if b.get("note"):
         tip += f" · {b['note']}"
     if b.get("skip_off") and any(status.is_off(a + dt.timedelta(days=k), hol) for k in range(n)):
         tip += " · 주말·공휴일은 가동률에서 빠져요"
-    top = f"top:{y0 + lane * 30}px"
-    mode, when = plan["mode"], html.escape(plan["when"])
-    comp = short_comp(comp)
-    inner = ""
-    if mode == "both":
-        inner = f"<span>{html.escape(comp)} <small class='pd'>{when}</small></span>"
-    elif mode == "comp":
-        inner = f"<span>{html.escape(comp)}</span>"
-    out_html = ""
-    if mode != "both":
-        txt = f"<small>{when}</small>" if (mode == "comp" or plan["repeat"]) else f"{html.escape(comp)} <small>{when}</small>"
-        room = (min(limit, w1 + dt.timedelta(days=1)) - z).days - 1  # 다음 막대까지 빈 날
-        mx = max(room, 0) / span * 100
-        out_html = (f"<div class='out b{stt}' title='{html.escape(tip)}' "
-                    f"style='left:calc({left + width:.3f}% + 5px);max-width:calc({mx:.3f}% - 8px);{top}'>{txt}</div>")
-    return (f"<div class='{cls}' title='{html.escape(tip)}' style='--c:{color};--cb:{cbg};left:{left:.3f}%;width:{width:.3f}%;{top}'>"
-            f"{inner}</div>{out_html}")
+    return (f"<div class='{cls}' title='{html.escape(tip)}' style='--c:{color};--cb:{cbg};left:{left:.3f}%;width:{width:.3f}%;"
+            f"top:{y0 + lane * 30}px'><span class='cn'>{html.escape(bar_name(comp))}</span><small class='pd'>\u2002{html.escape(when)}</small></div>")
 
 
 def _merge(bs: list[dict], hol: set) -> list[dict]:
@@ -245,27 +217,18 @@ def _merge(bs: list[dict], hol: set) -> list[dict]:
 
 
 def _lanes(bs: list[dict], w0: dt.date, w1: dt.date, today: dt.date, hol: set, day_px: float, y0: int = 7) -> tuple[str, int]:
-    """막대들 → 겹치면 아래 줄로. 막대 + 오른쪽 글자 자리까지 '차지하는 칸'으로 줄을 나눠서 글자끼리 안 겹침."""
-    ppd = day_px * 0.72  # 좁은 화면 기준으로 넉넉하게 (실제 하루 너비가 이보다 크면 글자 자리가 남을 뿐)
-    lanes: list[list[tuple[dict, dict]]] = []
-    last_comp, last_end = None, None
+    """막대들 → 겹치면 아래 줄로. 글자가 모두 막대 안이라 막대끼리만 안 겹치면 됨."""
+    lanes: list[list[dict]] = []
     for b in _merge(bs, hol):
         a, z = max(b["start"], w0), min(b["end"], w1)
         if z < a:
             continue
-        repeat = False  # 업체명은 항상 보이게 (2026-11-23 사용자: 이름 빠진 막대가 헷갈림)
-        plan = _label_plan(b, w0, w1, today, ppd, repeat, day_px)
-        last_comp, last_end = b["company"], b["end"]
-        ln = next((j for j, xs in enumerate(lanes) if xs[-1][1]["reach"] < a), None)
+        ln = next((j for j, xs in enumerate(lanes) if min(xs[-1]["end"], w1) < a), None)
         if ln is None:
-            lanes.append([(b, plan)])
+            lanes.append([b])
         else:
-            lanes[ln].append((b, plan))
-    html_ = ""
-    for ln, xs in enumerate(lanes):
-        for k, (b, plan) in enumerate(xs):
-            limit = max(xs[k + 1][0]["start"], w0) if k + 1 < len(xs) else w1 + dt.timedelta(days=1)
-            html_ += _bar(b, w0, w1, today, hol, ln, y0, plan, limit)
+            lanes[ln].append(b)
+    html_ = "".join(_bar(b, w0, w1, today, hol, ln, y0) for ln, xs in enumerate(lanes) for b in xs)
     return html_, 2 * y0 + 24 + 30 * max(len(lanes) - 1, 0)
 
 
@@ -376,11 +339,13 @@ def _device_board(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
     _legend()
 
 
-def _legend(cats: tuple = ("시험", "제조", "분석", "교육", "지원")) -> None:
-    leg = "".join(f"<span><i style='background:{CATS[k][0]};box-shadow:inset 0 0 0 1.5px {CATS[k][1]}'></i>{k}</span>" for k in cats)
-    leg += (f"<span><i style='background:{INNER[0]};box-shadow:inset 0 0 0 1.5px {INNER[1]}'></i>내부</span>"
-            "<span style='margin-left:10px'><i style='background:#F2EFE9'></i>끝남 (흐린 색)</span>"
-            "<span><b style='color:#C84B31;font-weight:650'>빨간 날짜</b> = 주말·공휴일 (가동률 제외)</span>")
+def _legend() -> None:
+    """막대 색 = 업체 (2026-12-09 사용자). 구분(시험·제조·분석)은 묶음 제목 띠의 색으로."""
+    bg, fg = INNER
+    leg = ("<span>막대 색 = 업체 (같은 업체는 늘 같은 색)</span>"
+           f"<span><i style='background:{bg};box-shadow:inset 0 0 0 1.5px {fg}'></i>내부 (충북테크노파크)</span>"
+           "<span style='margin-left:10px'><i style='background:color-mix(in srgb,#E6F2EC 45%,#F6F4EF)'></i>끝남 (흐린 색)</span>"
+           "<span><b style='color:#C84B31;font-weight:650'>빨간 날짜</b> = 주말·공휴일 (가동률 제외)</span>")
     st.markdown(f"<div class='es-leg'>{leg}</div>", unsafe_allow_html=True)
 
 
@@ -485,7 +450,7 @@ def _charger_board(center: str, all_open: bool, today: dt.date) -> None:
                      f"<div class='chips'>{''.join(v)}</div>" for c, v in by_cen.items())
         st.markdown(f"<details class='es-idle'><summary>이 기간 예약 없는 충방전기 <span>{len(idle)}대 · {n_ch} ch</span><em></em>"
                     f"</summary><div class='ig'>{ig}</div></details>", unsafe_allow_html=True)
-    _legend(("시험", "제조", "분석", "지원"))
+    _legend()
 
     mine = bk[bk["chamber_id"].isin(set(stt["id"].astype(int)))] if not bk.empty else bk
     if not mine.empty:  # 예약 고치기 (달력 입력 카드로 엶)
@@ -507,6 +472,11 @@ def status_span(b: dict, today: dt.date) -> str:
     if b["start"] == b["end"]:  # 하루짜리는 날짜 하나만
         return f"{b['start']:%m.%d}" if b["start"].year == today.year else f"'{b['start']:%y.%m.%d}"
     return chargers.span_text(b["start"], b["end"], today)
+
+
+def bar_name(c: str) -> str:
+    """막대에 쓰는 이름: 충북테크노파크(우리 기관) 사용은 '내부' (2026-12-09 사용자: 내부 = 충북테크노파크)."""
+    return "내부" if is_inner(c) else short_comp(c)
 
 
 def short_comp(c: str) -> str:

@@ -91,3 +91,16 @@ def test_excel_same_format_as_test_part_file_and_hours_match_kpi(monkeypatch):
     assert abs(tot["J6"].value - summ["가용시간"]) < 1e-9  # 반올림 없이 (평균 가동률이 KPI 현황과 똑같게)
     line = wb[next(n for n in wb.sheetnames if n.endswith("전극 라인"))]
     assert any(c.value == "전극 라인 › 롤프레스" for c in line["A"])  # 세부장비 실적은 주장비 탭에
+
+
+def test_bar_label_inside_and_company_color():
+    """2026-12-09: 업체·기간은 늘 막대 안, 업체별 색 (장비 사용 등록 표와 같음), 충북테크노파크 = 내부."""
+    from views import entry_grid, equip_status as es
+    assert entry_grid.is_inner("(재)충북테크노파크") and entry_grid.is_inner("") and not entry_grid.is_inner("앤비티에스")
+    assert entry_grid.short_company("충북테크노파크") == "내부"
+    b = dict(start=D(2026, 12, 7), end=D(2026, 12, 9), company="앤비티에스", cat="시험")
+    h, _ = es._lanes([b], D(2026, 12, 1), D(2026, 12, 31), D(2026, 12, 9), set(), 30)
+    assert "class='out" not in h and "앤비티에스</span><small class='pd'>" in h and "12.07~12.09" in h
+    assert f"--c:{entry_grid.company_color('앤비티에스')}" in h
+    h2, _ = es._lanes([dict(b, company="충북테크노파크")], D(2026, 12, 1), D(2026, 12, 31), D(2026, 12, 9), set(), 30)
+    assert ">내부</span>" in h2 and f"--cb:{es.INNER[0]}" in h2
