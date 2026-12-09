@@ -418,6 +418,7 @@ table.eg{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%
 .eg tbody td.rs{background:rgba(217,119,87,.22)!important}
 .eg tbody td.rs .cell{box-shadow:inset 0 0 0 2px #C26344}
 .eg tbody td.cp{outline:2px dashed #D97757;outline-offset:-3px}
+.cell.pend{opacity:.6}
 .eg-tip{font-size:12px;color:#736F66;margin-top:6px}
 .eg-foot{display:flex;justify-content:space-between;gap:12px;margin-top:10px;flex-wrap:wrap}
 .eg-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#55514A}
@@ -455,6 +456,17 @@ export default function(component) {
   box.classList.toggle('big', !!data.big);  // 확대 모드 (2026-12-07)
   const t = box.querySelector('table.eg');
   if (t) { t.style.setProperty('--ndays', data.ndays); t.style.setProperty('--minw', data.minw + 'px'); t.style.setProperty('--devw', data.devw + 'px'); }
+  // 붙여넣기·지우기를 바로 그려 둔 칸: 서버가 그 일을 마칠 때까지는 (그 사이 다른 클릭으로 표가 새로 와도) 다시 덮어 그림
+  const P = W.__egPend;
+  if (P && (data.done || 0) >= P.n) W.__egPend = null;
+  else if (P && P.sig === data.sig) {
+    P.cells.forEach(x => {
+      const tr = box.querySelector(`tbody tr[data-ri="${x.ri}"]`), el = tr && tr.querySelector(`td[data-ci="${x.ci}"]`);
+      if (!el) return;
+      el.innerHTML = x.html; el.classList.toggle('has', !!x.html);
+    });
+    box.__html = null;
+  }
   const sc = box.querySelector('.eg-scroll');
   if (fresh && sc) {  // 표 폭(--minw)이 정해진 뒤에 넘긴 위치를 되돌림
     if (W.__egSL) sc.scrollLeft = W.__egSL;
@@ -548,7 +560,14 @@ export default function(component) {
       }
       if (!out.length) return;
       ev.preventDefault();
-      setTriggerValue('pick', {t: 'del', items: out, n: Date.now()});
+      // 지운 칸도 바로 비워 보이게 (저장 뒤 표를 새로 그림)
+      const pend = [], n = Date.now();
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+        const td = cellAt(r, c);
+        if (td && td.querySelector('[data-log]')) { td.innerHTML = ''; td.classList.remove('has'); pend.push({ri: r, ci: c, html: ''}); }
+      }
+      W.__egPend = {sig: data.sig, n, cells: pend}; box.__html = null;
+      setTriggerValue('pick', {t: 'del', items: out, n});
       return;
     }
     if (!ctl) return;
@@ -556,7 +575,7 @@ export default function(component) {
       const items = [];
       for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
         const td = cellAt(r, c), it = td && td.querySelector('[data-log]');
-        if (it) items.push({dr: r - r0, dc: c - c0, log: +it.dataset.log, day: it.dataset.day});
+        if (it) items.push({dr: r - r0, dc: c - c0, log: +it.dataset.log, day: it.dataset.day, html: it.outerHTML});
       }
       if (!items.length) return;
       ev.preventDefault();
@@ -564,12 +583,26 @@ export default function(component) {
     } else if (k === 'v') {
       const clip = W.__egClip; if (!clip) return;
       ev.preventDefault();
-      const out = [];
+      const out = [], pend = [];
       clip.items.forEach(it => {
         const td = cellAt(r0 + it.dr, c0 + it.dc);
-        if (td) out.push({log: it.log, src: it.day, eid: +td.dataset.eid, day: td.dataset.day});
+        if (!td) return;
+        const cur = td.querySelector('[data-log]');
+        if (cur && +cur.dataset.log === it.log && cur.dataset.day === it.day) return;  // 제자리에 붙여넣기
+        // 2026-12-09 사용자: 실적이 있는 칸에도 붙여넣기 → 그 칸(그날)의 실적을 바꿈
+        out.push({log: it.log, src: it.day, eid: +td.dataset.eid, day: td.dataset.day,
+                  over: cur ? +cur.dataset.log : null});
+        // 2026-12-09 사용자: 붙여넣기가 느림 → 서버 저장을 기다리지 않고 바로 칸에 그려 둠 (저장 뒤 표를 새로 그림)
+        td.innerHTML = it.html; td.classList.add('has');
+        const nc = td.querySelector('.cell');
+        if (nc) { nc.classList.remove('picked', 'jl', 'jr'); nc.classList.add('pend'); nc.removeAttribute('data-log'); }
+        pend.push({ri: r0 + it.dr, ci: c0 + it.dc, html: td.innerHTML});
       });
-      if (out.length) setTriggerValue('pick', {t: 'paste', items: out, n: Date.now()});
+      if (out.length) {
+        const n = Date.now();
+        W.__egPend = {sig: data.sig, n, cells: pend}; box.__html = null;
+        setTriggerValue('pick', {t: 'paste', items: out, n});
+      }
     }
   };
 }
@@ -588,19 +621,24 @@ def _component():
 def _paste(items: list[dict]) -> None:
     """복사한 칸(실적)을 고른 칸에 하루짜리 실적으로 붙여 넣음. 기간 실적은 그날 몫 시간으로.
 
-    이미 같은 장비·같은 날·같은 업체 실적이 있으면 건너뜀 (두 번 붙여 넣어도 겹치지 않게). Ctrl+Z 로 한 번에 되돌림."""
+    고른 칸에 이미 실적이 있으면 그 칸(그날)만 바꿈 (2026-12-09 사용자). 기간 실적이면 그날만 빠지고 나머지는 남음.
+    다른 줄에 같은 장비·같은 날·같은 업체 실적이 있으면 건너뜀 (두 번 붙여 넣어도 겹치지 않게). Ctrl+Z 로 한 번에 되돌림."""
     logs = db.load_logs()
     if logs.empty or not items:
         return
     full = logs.copy()
     full["end_date"] = full["end_date"].fillna(full["start_date"])
     cfg = db.get_settings()
-    recs, skipped = [], 0
+    mode = cfg.get("alloc_mode", "spread")
+    recs, cut, skipped = [], [], 0
     for it in items:
         try:
             lid, eid = int(it["log"]), int(it["eid"])
             src_day, day = dt.date.fromisoformat(it["src"]), dt.date.fromisoformat(it["day"])
+            over = int(it["over"]) if it.get("over") not in (None, "") else None
         except (KeyError, TypeError, ValueError):
+            continue
+        if over == lid and src_day == day:
             continue
         hit = full[full["id"] == lid]
         if hit.empty:
@@ -609,14 +647,17 @@ def _paste(items: list[dict]) -> None:
         hours = db.to_num(src.get("hours"), 0) or 0
         if per.is_period(src):
             rows = per.series_rows(full, lid)
-            dd = expand_daily(rows, cfg.get("alloc_mode", "spread"))
+            dd = expand_daily(rows, mode)
             dd = dd[dd["day"] == pd.Timestamp(src_day)]
             hours = float(dd["hours"].sum()) if not dd.empty else 0
         if hours <= 0:
             continue
         comp = db.to_str(src.get("company"))
-        same = full[(full["equip_id"] == eid) & (full["start_date"] <= pd.Timestamp(day))
-                    & (full["end_date"] >= pd.Timestamp(day)) & (full["company"].map(db.to_str) == comp)]
+        ts = pd.Timestamp(day)
+        same = full[(full["equip_id"] == eid) & (full["start_date"] <= ts) & (full["end_date"] >= ts)
+                    & (full["company"].map(db.to_str) == comp)]
+        if over is not None:  # 덮어쓸 실적(묶음 포함)은 겹침으로 치지 않음
+            same = same[~same["id"].isin(per.series_rows(full, over)["id"])]
         if not same.empty or any(r["equip_id"] == eid and r["start_date"] == day and r["company"] == comp for r in recs):
             skipped += 1
             continue
@@ -626,11 +667,19 @@ def _paste(items: list[dict]) -> None:
         if eid != int(src["equip_id"]):  # 다른 장비면 챔버·채널 선택은 가져오지 않음
             rec.update(chambers="", ch_part="")
         recs.append(rec)
+        if over is not None:
+            cut.append({"log": over, "day": day.isoformat()})
     if recs:
+        upd, adds, dels = _cut_plan(full, cut, mode)
+        db.precheck("usage", upd, dels)  # 일부만 바뀌는 일이 없게 먼저 확인
         with db.undo_group(f"붙여넣기 {len(recs)}건"):
-            db.insert_logs(recs)
+            if upd:
+                db.update_logs(upd)
+            if dels:
+                db.delete_logs(dels)
+            db.insert_logs(adds + recs)
         _reset_panel()
-        st.toast(f"{len(recs)}건 붙여 넣었어요" + (f" (이미 있는 {skipped}칸은 건너뜀)" if skipped else ""))
+        st.toast(f"{len(recs)}칸 붙여 넣었어요" + (f" (이미 있는 {skipped}칸은 건너뜀)" if skipped else ""))
     elif skipped:
         st.toast("이미 같은 실적이 있어서 붙여 넣지 않았어요")
 
@@ -641,7 +690,6 @@ def _reset_panel() -> None:
         st.session_state.pop(k, None)
     st.session_state.cal_ver = st.session_state.get("cal_ver", 0) + 1
     st.session_state.entry_ver = st.session_state.get("entry_ver", 0) + 1
-    st.session_state["_eg_full"] = True  # 실적이 바뀜 → 표만이 아니라 화면 전체(메뉴의 되돌리기 포함)를 다시 그림
 
 
 def _undo(_items=None) -> None:
@@ -652,19 +700,13 @@ def _undo(_items=None) -> None:
         st.toast(f"되돌렸어요: {label}")
 
 
-def _delete(items: list[dict]) -> None:
-    """고른 칸의 실적을 지움 (엑셀의 Delete). 기간 실적은 고른 날만 빼고 나머지는 남김 (가운데를 빼면 둘로 나뉨)."""
-    logs = db.load_logs()
-    if logs.empty or not items:
-        return
-    full = logs.copy()
-    full["end_date"] = full["end_date"].fillna(full["start_date"])
-    mode = db.get_settings().get("alloc_mode", "spread")
-    # 칸 → 그 날을 가진 실제 행 (묶음 실적은 달마다 한 줄)
+def _cut_plan(full: pd.DataFrame, items: list[dict], mode: str) -> tuple[dict, list, list]:
+    """칸들(실적 id + 날짜)을 실적에서 빼는 계획 → (고칠 행, 더할 행, 지울 id).
+    기간 실적은 고른 날만 빼고 나머지는 남김 (가운데를 빼면 둘로 나뉨)."""
     rm: dict[int, set] = {}
     for it in items:
         try:
-            lid, day = int(it["log"]), dt.date.fromisoformat(it["day"])
+            lid, day = int(it["log"]), dt.date.fromisoformat(str(it["day"]))
         except (KeyError, TypeError, ValueError):
             continue
         rows = per.series_rows(full, lid)
@@ -673,8 +715,6 @@ def _delete(items: list[dict]) -> None:
         if hit.empty:
             continue
         rm.setdefault(int(hit.iloc[0]["id"]), set()).add(day)
-    if not rm:
-        return
     dels, upd, adds = [], {}, []
     for rid, days in rm.items():
         row = full[full["id"] == rid]
@@ -702,6 +742,19 @@ def _delete(items: list[dict]) -> None:
         base = {k: r.get(k) for k in db.LOG_FIELDS if k in r}
         upd[rid] = base | pieces[0]
         adds += [base | p for p in pieces[1:]]
+    return upd, adds, dels
+
+
+def _delete(items: list[dict]) -> None:
+    """고른 칸의 실적을 지움 (엑셀의 Delete). 기간 실적은 고른 날만 빼고 나머지는 남김 (가운데를 빼면 둘로 나뉨)."""
+    logs = db.load_logs()
+    if logs.empty or not items:
+        return
+    full = logs.copy()
+    full["end_date"] = full["end_date"].fillna(full["start_date"])
+    upd, adds, dels = _cut_plan(full, items, db.get_settings().get("alloc_mode", "spread"))
+    if not (upd or adds or dels):
+        return
     db.precheck("usage", upd, dels)  # 일부만 지워지는 일이 없게 먼저 확인
     with db.undo_group(f"칸 지우기 {len(items)}칸"):
         if upd:
@@ -723,10 +776,16 @@ def _on_pick() -> None:
     if not ev:
         return
     if ev.get("t") in ("paste", "del", "undo"):
+        # 2026-12-09 빠르게: 표 부분만 다시 그림. 메뉴의 '되돌리기' 버튼이 생기거나 없어질 때만 화면 전체를 다시 그림
+        had = db.last_undo() is not None
+        st.session_state["eg_done"] = ev.get("n") or 0  # 표가 '바로 그려 둔 칸'을 내려놓는 표시 (실패해도)
         {"paste": _paste, "del": _delete, "undo": _undo}[ev["t"]](ev.get("items") or [])
+        if (db.last_undo() is not None) != had:
+            st.session_state["_eg_full"] = True
         return
     from views import calendar_entry as ce
     ce._clear_sel()
+    st.session_state.pop("cal_delask", None)  # 다른 칸을 누르면 '삭제할까요?'는 접음
     st.session_state.cal_open = True
     # 입력 카드의 장비 구분·사용목적 기본값도 그 구분으로
     lane = {"시험(환경)": "시험", "시험(충방전)": ce.CHARGER_GROUP, "제조(오창)": "제조",
@@ -843,5 +902,6 @@ def render_grid(container, eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, mont
         nd = len(data["days"])
         devw = _dev_width(data["rows"])
         _component()(data={"html": to_html(data, dt.date.today(), sel), "ndays": nd, "sig": f"{g}|{month:%Y-%m}|{hide}",
-                           "minw": 92 + devw + nd * (40 if big else 34) + 96, "devw": devw, "big": big},
+                           "minw": 92 + devw + nd * (40 if big else 34) + 96, "devw": devw, "big": big,
+                           "done": st.session_state.get("eg_done", 0)},
                      key="eg_grid", on_pick_change=_on_pick)
