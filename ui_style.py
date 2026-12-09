@@ -1025,3 +1025,20 @@ def zoom_css(key: str, on: bool) -> None:
         css += ("@media (min-width:641px){.block-container{max-width:none !important;"
                 "padding-left:2rem !important;padding-right:2rem !important}}")
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
+
+
+# 2026-12-09 사용자: "칸을 위아래로 더 키워주세요. 화면도 넓은데 좁게 쓸 이유가 없어요!" (수수료 입력 표)
+# 표 높이를 화면 높이에 맞춰 아래 끝까지 씀. 줄이 적으면 그 줄 수만큼만 (빈 칸 없이).
+# st.data_editor(height="stretch")는 감싼 상자 높이를 따라가므로, 상자 높이를 CSS로 정함.
+# (Streamlit 세로 상자는 flex 0% 라서 height만 주면 무시됨 → flex:0 0 auto 같이 줌)
+def tall_table(key: str, n_rows: int, top: int = 250, phone_top: int = 150):
+    """with tall_table("rec_tbl", len(df)): st.data_editor(..., height="stretch")
+    top = 화면 위쪽에서 표 시작까지 대략의 높이(px). 표 아래 끝이 화면 아래 끝에 닿게."""
+    rows_h = 38 + 35 * max(1, n_rows) + 3
+    st.markdown(
+        f"<style>.st-key-{key}{{height:min({rows_h}px, max(360px, calc(100vh - {top}px))) !important;"
+        f"flex:0 0 auto !important}}"
+        f"@media (max-width:640px){{.st-key-{key}{{height:min({rows_h}px, max(320px, calc(100vh - {phone_top}px))) !important}}}}"
+        f".st-key-{key}>.stElementContainer{{flex:1 1 auto;min-height:0}}</style>",
+        unsafe_allow_html=True)
+    return st.container(key=key, gap=None)

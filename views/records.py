@@ -6,7 +6,7 @@ import streamlit as st
 
 from core import db, report, seed
 from core.calc import period_bounds
-from ui_style import empty_state, page_header
+from ui_style import empty_state, page_header, tall_table
 
 ID = "_id"
 
@@ -121,13 +121,16 @@ def _ledger() -> None:
     view = view.reset_index(drop=True)
     MARK = "🔴 " + report.CHECK  # 표 칸은 글자색을 못 바꿔서 빨간 점으로 표시
     view[RC] = view[RC].replace({report.CHECK: MARK})
-    ed = st.data_editor(view, key=f"fl_tbl_{yr}_{cat}_{q}_{db.data_version()}", hide_index=True, width="stretch", column_order=list(heads.values()),
-                        disabled=[c for c in view.columns if c != RC],
-                        column_config={RC: st.column_config.SelectboxColumn(
-                                           options=[MARK] + report.CATS, required=True, width=120,
-                                           help="장비 KPI 현황 수수료 표의 분류. 바꾸면 바로 저장되고, 같은 업체·같은 발행내역 줄(다음에 올릴 매출장 포함)도 같이 바뀌어요."),
-                                       **{h: st.column_config.NumberColumn(format="localized")
-                                          for h in ("공급가", "합계", "입금(1차)", "입금(2차)", "미수금")}})
+    # 위에 합계 상자가 있어 처음엔 표 아래가 조금 잘림 → 화면을 조금 내리면 표가 화면 가득
+    with tall_table("fl_tbl_box", len(view)):
+        ed = st.data_editor(view, key=f"fl_tbl_{yr}_{cat}_{q}_{db.data_version()}", hide_index=True, width="stretch",
+                            height="stretch", column_order=list(heads.values()),
+                            disabled=[c for c in view.columns if c != RC],
+                            column_config={RC: st.column_config.SelectboxColumn(
+                                               options=[MARK] + report.CATS, required=True, width=120,
+                                               help="장비 KPI 현황 수수료 표의 분류. 바꾸면 바로 저장되고, 같은 업체·같은 발행내역 줄(다음에 올릴 매출장 포함)도 같이 바뀌어요."),
+                                           **{h: st.column_config.NumberColumn(format="localized")
+                                              for h in ("공급가", "합계", "입금(1차)", "입금(2차)", "미수금")}})
     changed = {int(i): (report.CHECK if c == MARK else c) for i, c, o in zip(ed["id"], ed[RC], view[RC]) if c and c != o}
     if changed:
         fl.set_cats(changed)
@@ -202,22 +205,23 @@ def _by_logs() -> None:
 
     # 2026-11-19 사용자: 여기서는 수수료만 넣음 → '선택' 없이 수수료(원) 칸을 바로 고치면 자동 저장
     ed_key = f"records_tbl_{abs(hash((str(rng), tuple(sel_eq), comp_q, writer))) % 10 ** 8}_{db.data_version()}"
-    ed = st.data_editor(
-        view, key=ed_key, hide_index=True, width="stretch", column_order=order,
-        disabled=[c for c in view.columns if c != "수수료"],
-        column_config={
-            "수정자": st.column_config.TextColumn("마지막 수정", help="이 실적을 마지막으로 고친 사람"),
-            "장비": st.column_config.TextColumn(width="large"),
-            "시작일": st.column_config.DateColumn(format="YYYY-MM-DD"),
-            "종료일": st.column_config.DateColumn(format="YYYY-MM-DD"),
-            "사용시간": st.column_config.NumberColumn(format="%d"),
-            "수수료": st.column_config.NumberColumn(
-                "수수료(원) ✎", min_value=0, step=1000, format="localized",
-                help="칸을 두 번 눌러 금액을 넣고 Enter를 누르면 바로 저장돼요. 다른 내용은 '장비 사용 등록'에서 고칩니다."),
-            "시료수": st.column_config.NumberColumn(format="%d"),
-            "세부지원내용": st.column_config.TextColumn(width="large"),
-        },
-    )
+    with tall_table("rec_tbl_box", len(view), top=330):
+        ed = st.data_editor(
+            view, key=ed_key, hide_index=True, width="stretch", height="stretch", column_order=order,
+            disabled=[c for c in view.columns if c != "수수료"],
+            column_config={
+                "수정자": st.column_config.TextColumn("마지막 수정", help="이 실적을 마지막으로 고친 사람"),
+                "장비": st.column_config.TextColumn(width="large"),
+                "시작일": st.column_config.DateColumn(format="YYYY-MM-DD"),
+                "종료일": st.column_config.DateColumn(format="YYYY-MM-DD"),
+                "사용시간": st.column_config.NumberColumn(format="%d"),
+                "수수료": st.column_config.NumberColumn(
+                    "수수료(원) ✎", min_value=0, step=1000, format="localized",
+                    help="칸을 두 번 눌러 금액을 넣고 Enter를 누르면 바로 저장돼요. 다른 내용은 '장비 사용 등록'에서 고칩니다."),
+                "시료수": st.column_config.NumberColumn(format="%d"),
+                "세부지원내용": st.column_config.TextColumn(width="large"),
+            },
+        )
     changed = {int(i): {"fee": int(round(float(n or 0)))}
                for i, n, o in zip(view[ID], ed["수수료"], view["수수료"])
                if (0 if pd.isna(n) else float(n)) != (0 if pd.isna(o) else float(o))}
