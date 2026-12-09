@@ -147,8 +147,15 @@ div[class*="st-key-ep_act_"] [data-testid="stButtonGroup"] button[aria-checked="
 .st-key-ep_top .st-key-ep_del button p {color: #C84B31 !important; font-weight: 700;}
 .st-key-ep_asnew button {height: 46px; border-radius: 13px; font-weight: 800;}
 .st-key-ep_save button {height: 46px; border-radius: 13px; font-weight: 800; box-shadow: 0 4px 12px rgba(217,119,87, .3); border: none;}
-.st-key-ep_del button {height: 46px; border-radius: 13px; color: #C84B31; background: rgba(200,75,49,0.16); border: none; padding: 0 18px;}
-.st-key-ep_del button:hover {background: rgba(200,75,49,0.16); color: #B03E27;}
+.st-key-ep_del button {height: 46px; border-radius: 13px; color: #C84B31; background: rgba(200,75,49,0.14) !important; border: none !important; padding: 0 18px; font-weight: 800;}
+.st-key-ep_del button p {color: #C84B31 !important; font-weight: 800;}
+.st-key-ep_btns > div {flex: 1 1 0 !important; min-width: 0;}
+.st-key-ep_save button p {font-weight: 800 !important;}
+.st-key-ep_del_yes button, .st-key-ep_del_no button {height: 40px !important; border-radius: 13px; border: none !important;}
+.st-key-ep_del_yes button {background: #C84B31 !important;} .st-key-ep_del_yes button p {color: #fff !important; font-weight: 800;}
+.st-key-ep_del_no button {background: #F3EFE7 !important;} .st-key-ep_del_no button p {color: #55514A !important; font-weight: 700;}
+.ep-delq {text-align: center; font-weight: 700; color: #C84B31; font-size: .9rem; margin: 2px 0 -4px;}
+.st-key-ep_del button:hover {background: rgba(200,75,49,0.22) !important; color: #B03E27;}
 /* 날짜 칸 */
 .st-key-calgrid div[class*="st-key-cell_"] {min-height: 230px; padding: 32px 6px 8px; overflow: visible; gap: 5px; border-radius: 10px;
   position: relative; cursor: pointer;}
@@ -1958,15 +1965,6 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
                 # 2026-11-10 있는 실적을 열면 신규 / 수정 / 삭제를 고르고 맨 아래 '저장' (신규 = 열어 둔 실적은 그대로 두고 새로 넣음)
                 if cur is not None:
                     mode = st.segmented_control("할 일", ["신규", "수정"], key=f"ep_act_{k}", label_visibility="collapsed")
-                    if st.button("삭제", icon=":material/delete:", key="ep_del", type="tertiary"):
-                        if is_series:
-                            a_, b_ = per.series_span(series)
-                            st.session_state.cal_delask = {
-                                "kind": "ids", "ids": [int(i) for i in series["id"]],
-                                "text": f"{a_:%m/%d}~{b_:%m/%d} 기간 실적({_cut(short_of.get(cur['equip_id'], ''), 16)})을 삭제할까요?"}
-                        else:
-                            _ask_delete()
-                        st.rerun()
             if len(groups) > 2:  # 시험·제조·분석 중 하나만 골라 목록을 짧게
                 with st.container(key="ep_grp"):
                     g = st.segmented_control("장비 구분", groups, default=want, key=f"ep_grp_{k}_{lane}",
@@ -2109,7 +2107,33 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
             v_ov = st.text_input("지원개요", ov, placeholder="예: 전극 코팅", key=f"ep_ov_{k}")
             v_ct, v_etc = content, (db.to_str(cur["etc"]) if cur is not None else "")  # 지원내용·기타 칸은 없앰 (2026-11-10)
 
-            pressed = st.button("저장", icon=":material/check:", type="primary", key="ep_save", width="stretch")
+            # 2026-12-09 사용자: 삭제는 맨 위가 아니라 저장 옆에, 두 버튼 같은 크기
+            ask = st.session_state.get("cal_delask")
+            if cur is not None and ask and st.session_state.get("cal_view_last") == "표":
+                # 장비표에는 달력의 '삭제할까요?' 띠가 없어서 카드 안에서 한 번 더 물음
+                pressed = False
+                st.markdown(f"<div class='ep-delq'>{html.escape(ask['text'])}</div>", unsafe_allow_html=True)
+                with st.container(horizontal=True, gap="small", key="ep_btns"):
+                    st.button("취소", key="ep_del_no", width="stretch", on_click=_cancel_delete)
+                    yes = st.button("삭제", icon=":material/delete:", key="ep_del_yes", width="stretch")
+                if yes:  # 지운 뒤 표도 새로 그리게 화면 전체를 다시 그림
+                    _do_pending_delete()
+                    st.rerun()
+            elif cur is not None:
+                with st.container(horizontal=True, gap="small", key="ep_btns"):
+                    del_pressed = st.button("삭제", icon=":material/delete:", key="ep_del", width="stretch")
+                    pressed = st.button("저장", icon=":material/check:", type="primary", key="ep_save", width="stretch")
+                if del_pressed:
+                    if is_series:
+                        a_, b_ = per.series_span(series)
+                        st.session_state.cal_delask = {
+                            "kind": "ids", "ids": [int(i) for i in series["id"]],
+                            "text": f"{a_:%m/%d}~{b_:%m/%d} 기간 실적({_cut(short_of.get(cur['equip_id'], ''), 16)})을 삭제할까요?"}
+                    else:
+                        _ask_delete()
+                    st.rerun()
+            else:
+                pressed = st.button("저장", icon=":material/check:", type="primary", key="ep_save", width="stretch")
         as_new = pressed and (cur is None or mode == "신규")
         save = pressed and cur is not None and mode == "수정"
         if pressed and cur is not None and mode is None:
