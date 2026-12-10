@@ -31,26 +31,32 @@ CSS = """<style>
 
 /* 목표 대비 지금 */
 .kh {display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 6px 0 12px;}
-.kc {background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 22px 28px 20px; text-align: center;
-  font-variant-numeric: tabular-nums;}
-.kc .lb {font-size: 17px; font-weight: 700; color: var(--ink);}
-.kc .num {font-size: 54px; font-weight: 800; letter-spacing: -.03em; line-height: 1.05; color: var(--c); margin: 8px 0 30px;}
-.kc .num small {font-size: 28px; font-weight: 700; margin-left: 2px;}
-.bat {position: relative; display: flex; align-items: center; max-width: 560px; margin: 0 auto;}
-.bat .cell {position: relative; flex: 1; height: 34px; border: 2px solid color-mix(in srgb, var(--c) 55%, var(--line));
-  border-radius: 10px; padding: 3px; box-sizing: border-box;}
-.bat .fill {height: 100%; border-radius: 6px; background: var(--c);
+/* 2026-12-10 사용자: 다른 칸에 비해 너무 커서 줄임 + 달성률을 큰 숫자 옆에 같은 크기로 + 제목은 왼쪽 칸으로 (아래 줄 첫 칸과 같은 모양·너비) */
+.kc {display: grid; grid-template-columns: var(--lw) 1fr; background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  overflow: hidden; text-align: center; font-variant-numeric: tabular-nums;}
+.kc .lb {display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: var(--cb);
+  border-right: 1px solid var(--line); padding: 10px 6px; font-size: 13px; font-weight: 700; color: var(--muted);}
+.kc .lb b {font-size: 19px; font-weight: 800; color: var(--c); letter-spacing: -.01em;}
+.kc .bd {padding: 12px 22px 16px; min-width: 0;}
+.kc .row {display: flex; justify-content: center; align-items: baseline; gap: 18px; margin: 0 0 24px; flex-wrap: wrap;}
+.kc .num {font-size: 36px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; color: var(--c);}
+.kc .num small {font-size: 19px; font-weight: 700; margin-left: 2px;}
+.kc .num.rt {color: var(--ink); padding-left: 18px; border-left: 1px solid var(--line);}
+.kc .num.rt.hit {color: var(--c);}
+.kc .num.rt i {font-style: normal; font-size: 14px; font-weight: 700; color: var(--muted); letter-spacing: 0; margin-right: 8px;
+  vertical-align: 5px;}
+.bat {position: relative; display: flex; align-items: center; max-width: 480px; margin: 0 auto;}
+.bat .cell {position: relative; flex: 1; height: 22px; border: 2px solid color-mix(in srgb, var(--c) 55%, var(--line));
+  border-radius: 8px; padding: 3px; box-sizing: border-box;}
+.bat .fill {height: 100%; border-radius: 4px; background: var(--c);
   -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 3px), transparent calc(10% - 3px) 10%);
           mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 3px), transparent calc(10% - 3px) 10%);
   mask-size: var(--ms) 100%; -webkit-mask-size: var(--ms) 100%;}
-.bat .cap {width: 6px; height: 14px; margin-left: 3px; border-radius: 0 4px 4px 0;
+.bat .cap {width: 5px; height: 10px; margin-left: 3px; border-radius: 0 3px 3px 0;
   background: color-mix(in srgb, var(--c) 55%, var(--line));}
-.bat .goal {position: absolute; background: none; border-radius: 0; padding: 0; margin: 0; box-shadow: none; top: -9px; bottom: -9px; width: 0; border-left: 2px dashed #55514A; opacity: .9;}
-.bat .goal em {font-style: normal; position: absolute; top: -20px; left: 0; transform: translateX(-50%); font-size: 12px; font-weight: 700;
+.bat .goal {position: absolute; background: none; border-radius: 0; padding: 0; margin: 0; box-shadow: none; top: -6px; bottom: -6px; width: 0; border-left: 2px dashed #55514A; opacity: .9;}
+.bat .goal em {font-style: normal; position: absolute; top: -18px; left: 0; transform: translateX(-50%); font-size: 11.5px; font-weight: 700;
   color: #55514A; white-space: nowrap;}
-.kc .meta {display: flex; justify-content: center; gap: 28px; margin-top: 18px; font-size: 15px; color: var(--muted);}
-.kc .meta b {display: block; font-size: 22px; color: var(--ink); font-weight: 800; margin-top: 2px;}
-.kc .meta b.hit {color: var(--c);}
 
 /* 보조 정보 한 줄: 같은 크기 칸으로 나눔 (2026-11-23 사용자 B안) */
 .ks {display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 0 0 18px;}
@@ -68,10 +74,10 @@ CSS = """<style>
 .ks .s {font-size: 12px; color: var(--muted); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
 @media (max-width: 900px) {.kh, .ks {grid-template-columns: 1fr; gap: 10px;}}
 @media (max-width: 640px) {
-  .kc {padding: 12px 14px 12px; border-radius: 14px;} .kc .lb {font-size: 14px;} .kc .num {font-size: 34px; margin: 2px 0 20px;}
-  .kc .num small {font-size: 18px;} .bat .cell {height: 22px; border-radius: 8px;} .bat .fill {border-radius: 4px;}
-  .kc .meta {gap: 6px; font-size: 13px; margin-top: 10px;} .kc .meta > div {display: flex; gap: 5px; align-items: baseline;}
-  .kc .meta b {display: inline; font-size: 15px; margin: 0;} 
+  .kc .lb {font-size: 12px; padding: 8px 4px;} .kc .lb b {font-size: 16px;}
+  .kc .bd {padding: 10px 12px 14px;} .kc .row {gap: 10px; margin: 0 0 22px;}
+  .kc .num {font-size: 28px;} .kc .num small {font-size: 15px;} .kc .num.rt {padding-left: 10px;} .kc .num.rt i {font-size: 12.5px; margin-right: 6px; vertical-align: 4px;}
+  .bat .cell {height: 18px; border-radius: 7px;} .bat .fill {border-radius: 3px;} 
   .ks > div {min-height: 76px;} .ks .cl {padding: 8px 3px;} .ks .t {font-size: 12px; letter-spacing: -.02em;} .ks .v {font-size: 17px;}
   .ks .cl:first-child .v {font-size: 19px;} .ks .v small {font-size: 12px; margin: 0 1px;} .ks .v.d {font-size: 14px;} .ks .s {font-size: 11.5px;}
   .ks .cn .t {font-size: 11.5px; letter-spacing: -.03em;}}
@@ -89,6 +95,12 @@ def _gauge(color: str, value: float, goal: float, scale: float, goal_label: str)
             f'<div class="cap"></div></div>')
 
 
+def _rate(r) -> str:
+    """달성률: 큰 숫자 옆에 같은 크기로 (2026-12-10 사용자)."""
+    v = f"{r:.1f}<small>%</small>" if r is not None else "–"
+    return f'<div class="num rt{" hit" if r and r >= 100 else ""}"><i>달성률</i>{v}</div>'
+
+
 def _two_lines(name: str) -> str:
     """2026-11-24 사용자: 센터는 정식 이름으로. 칸이 좁아 뜻이 끊기지 않는 곳에서 두 줄로 나눔."""
     for cut in ("안전성", "지원센터"):
@@ -104,16 +116,12 @@ def top(year: int, y_tot: dict, kpi: dict, fee: float, eok, won_short) -> None:
     u = float(y_tot["util"] or 0)
     ur = u / gu * 100 if gu else None
     fr = fee / gf * 100 if gf else None
-    c1 = (f'<div class="kc" style="--c:#D97757"><div class="lb">{E(w(f"{year}년 가동률"))}</div>'
-          f'<div class="num">{u:.1f}<small>%</small></div>'
-          + _gauge("#D97757", u, gu, 100, f"목표 {gu:.0f}%")
-          + f'<div class="meta"><div>달성률<b class="{"hit" if ur and ur >= 100 else ""}">'
-          f'{f"{ur:.1f}%" if ur is not None else "–"}</b></div></div></div>')
-    c2 = (f'<div class="kc" style="--c:#4A6B5D"><div class="lb">{year}년 수수료</div>'
-          f'<div class="num">{won_short(fee)}</div>'
-          + _gauge("#4A6B5D", fee, gf, max(gf * 1.25, fee * 1.04, 1), f"목표 {eok(gf)}")
-          + f'<div class="meta"><div>달성률<b class="{"hit" if fr and fr >= 100 else ""}">'
-          f'{f"{fr:.1f}%" if fr is not None else "–"}</b></div></div></div>')
+    c1 = (f'<div class="kc" style="--c:#D97757;--cb:#FDF2EE;--lw:25%"><div class="lb">{year}년<b>{E(w("가동률"))}</b></div>'
+          f'<div class="bd"><div class="row"><div class="num">{u:.1f}<small>%</small></div>{_rate(ur)}</div>'
+          + _gauge("#D97757", u, gu, 100, f"목표 {gu:.0f}%") + '</div></div>')
+    c2 = (f'<div class="kc" style="--c:#4A6B5D;--cb:#EBF2EE;--lw:20%"><div class="lb">{year}년<b>수수료</b></div>'
+          f'<div class="bd"><div class="row"><div class="num">{won_short(fee)}</div>{_rate(fr)}</div>'
+          + _gauge("#4A6B5D", fee, gf, max(gf * 1.25, fee * 1.04, 1), f"목표 {eok(gf)}") + '</div></div>')
     eq = db.load_equipment(full=True)
     names = dict(zip(eq["id"].astype(int), eq["name"]))
     mt = db.load_maint()  # 연도 최근부터 · 같은 해는 등록 순서
