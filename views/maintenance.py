@@ -15,7 +15,7 @@ import streamlit as st
 
 from core import db, maint_export
 from ui_style import page_header
-from views.common import center_pick, in_center, pick_done, pick_table, search_box
+from views.common import center_pick, in_center, pick_done, pick_table
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 COLS = {"id": "id", "date": "date", "year": "연도", "equip": "장비", "sub": "세부장비", "fail_date": "고장일",
@@ -35,6 +35,13 @@ CSS = """<style>
 .mt-sum .p.a b {color:var(--accent);}
 .mt-sum .p.g {background:var(--ok-bg); border-color:color-mix(in srgb, var(--ok) 25%, transparent);}
 .mt-sum .p.g b {color:var(--ok);}
+.st-key-mt_tools {align-items: center; gap: .5rem; flex-wrap: wrap;}
+.st-key-mt_tools .st-key-mt_add, .st-key-mt_tools .st-key-maint_xlsx {margin-left: 12px;}
+.st-key-mt_tools .st-key-maint_xlsx button {height: 40px; border-radius: 12px; font-weight: 700;}
+.st-key-mt_tools .st-key-mt_add button {width: 168px; height: 40px; background: var(--accent); color: #fff; border: none;
+  border-radius: 12px; font-weight: 700; box-shadow: 0 3px 10px rgba(217, 119, 87, .25);}
+.st-key-mt_tools .st-key-mt_add button p, .st-key-mt_tools .st-key-mt_add button span {color: #fff !important; font-weight: 700;}
+.st-key-mt_tools .st-key-mt_add button:hover {filter: brightness(.96);}
 </style>"""
 
 
@@ -98,7 +105,7 @@ def render() -> None:
         center = center_pick("maint_center")
         st.space("stretch")
         year = st.selectbox("연도", years, index=years.index(this_year), key="maint_year",
-                            label_visibility="collapsed", format_func=lambda y: f"{y}년", width=110)
+                            label_visibility="collapsed", format_func=lambda y: f"{y}년", width=130)
         mode = st.segmented_control("보기", ["기록", "장비별"], default="기록", key="maint_mode",
                                     label_visibility="collapsed") or "기록"
     _summary(df, year)
@@ -119,15 +126,18 @@ def render() -> None:
     for c in ("고장일", "수리일"):
         view[c] = pd.to_datetime(view[c]).dt.date
 
-    with st.container(horizontal=True, vertical_alignment="center"):
-        q = search_box("maint_q", "장비 · 고장 · 수리내용 · 업체 · 담당자 · 기안문", "검색")
-        add_at = st.container(width="content")
+    # 2026-12-10 사용자: 찾기 칸은 짧게, '기록 추가'는 칸 안에 크게, 옆에 같은 크기 '엑셀로 내려받기' (CS·교육 활동과 같은 줄)
+    with st.container(key="mt_tools", horizontal=True, vertical_alignment="center"):
+        st.space("stretch")
+        q = st.text_input("검색", placeholder="장비·고장·수리내용·업체로 찾기", key="maint_q",
+                          label_visibility="collapsed", icon=":material/search:", width=300)
+        add_at = st.container(key="mt_add", width="content")
         cur = df[df["year"] == year]  # 2026-12-10 사용자: 그 해 기록 전부 (무상·진행 중 포함)
         st.download_button(
-            "", lambda cur=cur: maint_export.to_excel(cur.sort_values("id"), db.load_equipment(full=True), db.load_staff()),
+            "엑셀로 내려받기", lambda cur=cur: maint_export.to_excel(cur.sort_values("id"), db.load_equipment(full=True), db.load_staff()),
             file_name=f"{year} 유지보수 현황.xlsx", mime=XLSX, icon=":material/download:", key="maint_xlsx",
             help=f"{year}년 기록 {len(cur)}건을 기관 '유지보수 현황' 엑셀 양식 그대로 내려받기",
-            disabled=cur.empty)
+            disabled=cur.empty, width=168)
 
     mask = view["연도"] == year
     if q:
@@ -141,8 +151,9 @@ def render() -> None:
     staff = db.staff_names(include=list(df["staff"]))
     equip_opts = list(label_of.values()) + sorted({v for v in view["장비"].dropna() if v and v not in id_of})
     purposes = sorted({p for p in df["purpose"] if p})
+    edit_at = st.container()  # 2026-12-10 사용자: 입력 칸은 기록 표 위에
     action, out, gone = pick_table(
-        view, "maint_tbl", table="maint", mask=mask, name_col="장비", add_label="기록 추가", add_at=add_at,
+        view, "maint_tbl", table="maint", mask=mask, name_col="장비", add_label="기록 추가", add_at=add_at, edit_at=edit_at,
         column_order=SHOW,
         column_config={
             "연도": st.column_config.NumberColumn(min_value=2000, max_value=2100, step=1, format="%d", default=year,
