@@ -156,7 +156,7 @@ CSS = """<style>
 .dct {margin: 8px 0 4px !important;}
 .drep {font-size: 13.5px !important;}
 .drep th {font-size: 13px !important; padding: 4px 8px !important;}
-.drep td {padding: 3px 8px !important;}
+.drep td {padding: 5px 8px !important;}  /* 2026-12-10 두 줄 배치: 아래 빈칸 반쯤 채우게 조금 넉넉히 */
 .drep tr.sum td, .drep tr.goal td, .drep tr.rate td {font-size: 14px !important;}
 .drep .gl {display: inline !important; margin-left: 6px;}
 /* 2026-11-19 사용자: 가동률 표와 수수료 표의 칸 위치를 똑같이 (구분 31% + 나머지 같은 폭) */
@@ -232,7 +232,7 @@ def _bars(values: list, labels: list[str], cur: int | None, color: tuple, fmt, k
                       yaxis=dict(visible=False, range=[0, top], fixedrange=True),
                       xaxis=dict(type="category", showgrid=False, fixedrange=True,
                                  tickfont=dict(size=12, color=T["muted"])))
-    chart_layout(fig, 140, legend=False).update_layout(margin=dict(l=8, r=8, t=22, b=4))  # 2026-11-19 높이 반으로
+    chart_layout(fig, 190, legend=False).update_layout(margin=dict(l=8, r=8, t=22, b=4))  # 2026-11-19 높이 반으로 → 2026-12-10 두 줄 배치라 조금 높게
     return st.plotly_chart(fig, width="stretch", config=CFG, key=key,
                            **({"on_select": "rerun", "selection_mode": "points"} if custom is not None else {}))
 
