@@ -179,19 +179,122 @@ def stats(df: pd.DataFrame, today: dt.date | None = None) -> dict:
     }
 
 
+# ── 엑셀 내려받기 (2026-12-10 사용자: 양식을 예쁘게) ────────────────────────
+# 팀 엑셀처럼 CS / 교육·투어를 시트로 나누고, 제목·요약·합계 줄을 넣은 보고서 모양. 앱의 따뜻한 색(테라코타·세이지).
+X_FONT, X_ACC, X_SAGE, X_INK, X_MUTED = "맑은 고딕", "D97757", "4A6B5D", "2B2A27", "8A857C"
+X_HEAD_BG, X_ZEBRA, X_LINE, X_TOTAL_BG = "FBEDE7", "FCFBF8", "E4DED4", "EEF3F0"
+
+
+def _period(s, e) -> str:
+    if pd.isna(s):
+        return ""
+    if pd.isna(e):
+        return f"{s:%Y-%m-%d}"
+    return f"{s:%Y-%m-%d} ~ " + (f"{e:%m-%d}" if e.year == s.year else f"{e:%Y-%m-%d}")
+
+
+def _sheet(wb, name: str, title: str, note: str, heads: list[str], rows: list[list], widths: dict[str, tuple],
+           total: list | None = None) -> None:
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    from openpyxl.utils import get_column_letter
+    from core.sheet_io import _text_width
+    ws = wb.create_sheet(name)
+    ws.sheet_view.showGridLines = False
+    n = len(heads)
+    last = get_column_letter(n)
+    thin = Side(style="thin", color=X_LINE)
+    box = Border(left=thin, right=thin, top=thin, bottom=thin)
+    mid = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    # 1행 제목 · 2행 요약
+    ws.merge_cells(f"A1:{last}1")
+    ws["A1"] = title
+    ws["A1"].font = Font(name=X_FONT, size=16, bold=True, color=X_INK)
+    ws["A1"].alignment = Alignment(horizontal="center", vertical="center")
+    ws.row_dimensions[1].height = 34
+    ws.merge_cells(f"A2:{last}2")
+    ws["A2"] = note
+    ws["A2"].font = Font(name=X_FONT, size=10, color=X_MUTED)
+    ws["A2"].alignment = Alignment(horizontal="center", vertical="center")
+    ws.row_dimensions[2].height = 20
+    for c in range(1, n + 1):  # 제목 아래 굵은 선
+        ws.cell(2, c).border = Border(bottom=Side(style="medium", color=X_ACC))
+    hr = 4
+    for c, h in enumerate(heads, 1):
+        cell = ws.cell(hr, c, h)
+        cell.font = Font(name=X_FONT, size=10.5, bold=True, color="8F4A33")
+        cell.fill = PatternFill("solid", fgColor=X_HEAD_BG)
+        cell.alignment, cell.border = mid, box
+    ws.row_dimensions[hr].height = 26
+    for i, row in enumerate(rows):
+        r = hr + 1 + i
+        for c, v in enumerate(row, 1):
+            cell = ws.cell(r, c, v if v not in ("", None) else None)
+            cell.font = Font(name=X_FONT, size=10, color=X_INK)
+            cell.alignment, cell.border = mid, box
+            if i % 2:
+                cell.fill = PatternFill("solid", fgColor=X_ZEBRA)
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                cell.number_format = "#,##0"
+            elif isinstance(v, dt.date):
+                cell.number_format = "yyyy-mm-dd"
+        ws.row_dimensions[r].height = 22
+    end = hr + len(rows)
+    if total:
+        end += 1
+        for c, v in enumerate(total, 1):
+            cell = ws.cell(end, c, v if v not in ("", None) else None)
+            cell.font = Font(name=X_FONT, size=10.5, bold=True, color=X_SAGE)
+            cell.fill = PatternFill("solid", fgColor=X_TOTAL_BG)
+            cell.alignment, cell.border = mid, box
+            if isinstance(v, (int, float)):
+                cell.number_format = "#,##0"
+        ws.row_dimensions[end].height = 24
+    # 열 너비: 내용에 맞추되 (최소, 최대) 안에서 — 긴 글은 줄바꿈
+    for c, h in enumerate(heads, 1):
+        lo, hi = widths.get(h, (8, 30))
+        vals = [h] + [row[c - 1] for row in rows]
+        want = max(_text_width(f"{v:%Y-%m-%d}" if isinstance(v, dt.date) else v) for v in vals) + 3
+        ws.column_dimensions[get_column_letter(c)].width = max(lo, min(hi, want))
+    ws.freeze_panes = ws.cell(hr + 1, 1)
+    if rows:
+        ws.auto_filter.ref = f"A{hr}:{last}{hr + len(rows)}"
+    ws.print_title_rows = f"{hr}:{hr}"
+    ws.page_setup.orientation = "landscape"
+    ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.print_options.horizontalCentered = True
+
+
 def to_excel(df: pd.DataFrame) -> bytes:
     import io
-    view = pd.DataFrame({
-        "구분": df["category"], "활동일": df["date"].dt.date, "종료일": df["end_date"].dt.date,
-        "기관·업체": df["company"], "제목": df["title"], "인원": df["people_n"].where(df["people_n"] > 0),
-        "업체 담당자": df["contact"], "연락처": df["phone"], "이메일": df["email"],
-        "TP담당자": df["staff"], "관련 장비": df["equip_ref"], "내용": df["content"],
-    })
+    from openpyxl import Workbook
+    df = df.sort_values(["date", "created_at"], na_position="last")  # 팀 엑셀처럼 오래된 것부터 1, 2, 3…
+    years = sorted({int(y) for y in df["date"].dt.year.dropna()})
+    span = f"{years[0]}" if len(years) == 1 else (f"{years[0]}~{years[-1]}" if years else "")
+    ask, edu = df[df["category"] == "CS"], df[df["category"] == "교육/투어"]
+    people = int(edu["people_n"].sum())
+    today = f"{dt.date.today():%Y-%m-%d} 내려받음"
+    wb = Workbook()
+    wb.remove(wb.active)
+    eq = lambda v: v if v else ""  # noqa: E731
+    if not ask.empty or edu.empty:
+        rows = [[i, r["date"].date() if pd.notna(r["date"]) else "", r["company"], r["title"], r["contact"],
+                 r["phone"], r["email"], r["staff"], eq(r["equip_ref"]), r["content"]]
+                for i, r in enumerate(ask.to_dict("records"), 1)]
+        _sheet(wb, "CS", f"{span} CS 활동".strip(), f"CS {len(ask)}건 · {ask['company'].replace('', pd.NA).nunique()}곳  |  {today}",
+               ["순번", "날짜", "기관·업체", "지원 내용", "업체 담당자", "연락처", "이메일", "TP담당자", "관련 장비", "비고"],
+               rows, {"순번": (6, 6), "날짜": (12, 12), "기관·업체": (14, 34), "지원 내용": (24, 46),
+                      "업체 담당자": (11, 16), "연락처": (14, 15), "이메일": (12, 34), "TP담당자": (10, 12),
+                      "관련 장비": (10, 30), "비고": (10, 40)})
+    if not edu.empty or ask.empty:
+        rows = [[i, _period(r["date"], r["end_date"]), r["company"], r["title"], r["people_n"] or "", r["staff"],
+                 r["content"]] for i, r in enumerate(edu.to_dict("records"), 1)]
+        _sheet(wb, "교육·투어", f"{span} 교육/투어".strip(),
+               f"교육/투어 {len(edu)}건 · 인원 {people:,}명  |  {today}",
+               ["순번", "지원 날짜", "기관명", "지원 내용", "인원", "TP담당자", "비고"], rows,
+               {"순번": (6, 6), "지원 날짜": (14, 26), "기관명": (14, 30), "지원 내용": (24, 46), "인원": (8, 9),
+                "TP담당자": (10, 12), "비고": (10, 40)},
+               total=["합계", "", f"{len(edu)}건", "", people, "", ""])
     bio = io.BytesIO()
-    with pd.ExcelWriter(bio, engine="openpyxl") as xw:
-        view.to_excel(xw, sheet_name="CS·교육 활동", index=False)
-        ws = xw.sheets["CS·교육 활동"]
-        for col, wdt in zip("ABCDEFGHIJKL", (10, 12, 12, 24, 36, 7, 14, 15, 28, 11, 24, 40)):
-            ws.column_dimensions[col].width = wdt
-        ws.freeze_panes = "A2"
+    wb.save(bio)
     return bio.getvalue()
