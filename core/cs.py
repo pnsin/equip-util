@@ -19,7 +19,10 @@ KIND_COLOR = {
 }
 STATUS_COLOR = {"접수": ("#92400E", "#FBF3E2"), "진행 중": ("#C26344", "#FDF2EE"), "완료": ("#4A6B5D", "#EBF2EE")}
 FIELDS = ("date", "kind", "title", "company", "contact", "staff", "equip_ids", "content", "action", "status",
-          "follow_up")
+          "follow_up", "category", "end_date", "people", "phone", "email")
+# 2026-12-10 사용자: CS활동은 '교육/투어'와 '문의' 두 가지로 나눔 (예전 기록·빈 값 = 문의)
+CATS = ["문의", "교육/투어"]
+DATES = ("date", "follow_up", "end_date")
 
 
 def _ids(v) -> list[int]:
@@ -36,10 +39,13 @@ def load() -> pd.DataFrame:
     df = db._tab(T)
     df = df[df["id"].astype(str).str.strip() != ""].copy()
     for c in db.cols(T):
-        if c not in ("date", "follow_up"):
+        if c not in DATES:
             df[c] = df[c].map(db.to_str)
-    df["date"] = pd.to_datetime(df["date"].map(db.to_date), errors="coerce")
-    df["follow_up"] = pd.to_datetime(df["follow_up"].map(db.to_date), errors="coerce")
+    for c in DATES:
+        df[c] = pd.to_datetime(df[c].map(db.to_date), errors="coerce")
+    df["end_date"] = df["end_date"].where(df["end_date"] > df["date"])  # 하루짜리는 비움
+    df["category"] = df["category"].where(df["category"].isin(CATS), CATS[0])
+    df["people_n"] = df["people"].map(lambda v: int(db.to_num(v, 0) or 0))
     df["equip_list"] = df["equip_ids"].map(_ids)
     names = dict(zip(db.load_equipment(full=True)["id"].astype(int), db.load_equipment(full=True)["name"]))
     df["equip_ref"] = [", ".join(names[i] for i in ids if i in names) or ref
@@ -58,8 +64,11 @@ def _clean(rec: dict) -> dict:
         if k not in rec:
             continue
         v = rec[k]
-        if k in ("date", "follow_up"):
+        if k in DATES:
             out[k] = db.to_date(v)
+        elif k == "people":
+            n = db.to_num(v)
+            out[k] = str(int(n)) if n else ""
         elif k == "equip_ids":
             ids = v if isinstance(v, (list, tuple)) else _ids(v)
             out[k] = ",".join(str(int(i)) for i in ids)
@@ -67,6 +76,10 @@ def _clean(rec: dict) -> dict:
             out[k] = db.to_str(v)
     if "kind" in out and out["kind"] not in KINDS:
         out["kind"] = out["kind"] or KINDS[0]
+    if "category" in out and out["category"] not in CATS:
+        out["category"] = CATS[0]
+    if out.get("end_date") and out.get("date") and out["end_date"] <= out["date"]:
+        out["end_date"] = None  # 하루짜리
     if "status" in out and out["status"] not in STATUSES:
         out["status"] = "접수"
     if "equip_ids" in out:
@@ -79,6 +92,8 @@ def check(rec: dict) -> list[str]:
     errs = []
     if not db.to_date(rec.get("date")):
         errs.append("활동일을 넣어 주세요.")
+    elif db.to_date(rec.get("end_date")) and db.to_date(rec.get("end_date")) < db.to_date(rec.get("date")):
+        errs.append("끝나는 날이 시작일보다 앞이에요.")
     if not (db.to_str(rec.get("title")) or db.to_str(rec.get("content"))):
         errs.append("제목이나 내용 중 하나는 적어 주세요.")
     return errs
@@ -148,7 +163,13 @@ def stats(df: pd.DataFrame, today: dt.date | None = None) -> dict:
     wk_s = pd.Timestamp(today - dt.timedelta(days=today.weekday()))
     wk_e = wk_s + pd.Timedelta(days=6)
     open_ = df[df["status"] != "완료"]
+    yr = df[df["date"].dt.year == today.year]
+    edu = yr[yr["category"] == "교육/투어"]
     return {
+        "ask": int((yr["category"] == "문의").sum()),
+        "edu": len(edu),
+        "people": int(edu["people_n"].sum()),
+        "orgs": int(edu.loc[edu["company"] != "", "company"].nunique()),
         "month": len(month),
         "year": int((df["date"].dt.year == today.year).sum()),
         "open": len(open_),
@@ -161,15 +182,16 @@ def stats(df: pd.DataFrame, today: dt.date | None = None) -> dict:
 def to_excel(df: pd.DataFrame) -> bytes:
     import io
     view = pd.DataFrame({
-        "활동일": df["date"].dt.date, "제목": df["title"], "업체": df["company"],
-        "업체 담당자": df["contact"], "TP담당자": df["staff"], "관련 장비": df["equip_ref"],
-        "내용": df["content"],
+        "구분": df["category"], "활동일": df["date"].dt.date, "종료일": df["end_date"].dt.date,
+        "기관·업체": df["company"], "제목": df["title"], "인원": df["people_n"].where(df["people_n"] > 0),
+        "업체 담당자": df["contact"], "연락처": df["phone"], "이메일": df["email"],
+        "TP담당자": df["staff"], "관련 장비": df["equip_ref"], "내용": df["content"],
     })
     bio = io.BytesIO()
     with pd.ExcelWriter(bio, engine="openpyxl") as xw:
         view.to_excel(xw, sheet_name="CS활동", index=False)
         ws = xw.sheets["CS활동"]
-        for col, wdt in zip("ABCDEFGHIJK", (12, 11, 30, 22, 14, 11, 24, 50, 40, 9, 12)):
+        for col, wdt in zip("ABCDEFGHIJKL", (10, 12, 12, 24, 36, 7, 14, 15, 28, 11, 24, 40)):
             ws.column_dimensions[col].width = wdt
         ws.freeze_panes = "A2"
     return bio.getvalue()

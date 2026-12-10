@@ -1,5 +1,6 @@
 """핵심 계산·검사·저장 로직 테스트 (구글 시트 없이 CSV 저장소로 실행)."""
 import datetime as dt
+import io
 
 import pandas as pd
 import pytest
@@ -488,6 +489,28 @@ def test_cs_activity_crud_undo_and_trash(store):
     s = cs.stats(cs.load(), D(2026, 11, 5))
     assert s["month"] == 1 and s["open"] == 1 and s["companies"] == 1
     assert cs.to_excel(cs.load())[:2] == b"PK"
+
+
+def test_cs_category_edu_range_and_people(store):
+    from core import cs
+    cs.insert([
+        {"date": D(2026, 7, 20), "end_date": D(2026, 8, 14), "category": "교육/투어", "title": "현장실습 교육",
+         "company": "가나 대학", "people": "40"},
+        {"date": D(2026, 3, 13), "end_date": D(2026, 3, 13), "category": "교육/투어", "title": "방문 투어",
+         "company": "다라 기관", "people": 5},
+        {"date": D(2026, 1, 26), "category": "", "title": "장비 문의", "company": "마바",
+         "phone": "010-1234-5678", "email": "a@b.kr"},
+    ])
+    df = cs.load().set_index("title")
+    assert df.loc["현장실습 교육", "end_date"] == pd.Timestamp(2026, 8, 14)
+    assert pd.isna(df.loc["방문 투어", "end_date"])  # 하루짜리는 끝 날짜 비움
+    assert df.loc["장비 문의", "category"] == "문의" and df.loc["장비 문의", "phone"] == "010-1234-5678"
+    s = cs.stats(cs.load(), D(2026, 12, 10))
+    assert (s["ask"], s["edu"], s["people"], s["orgs"]) == (1, 2, 45, 2)
+    assert cs.check({"date": D(2026, 5, 2), "end_date": D(2026, 5, 1), "title": "x"})
+    x = pd.read_excel(io.BytesIO(cs.to_excel(cs.load())))
+    assert list(x.columns[:6]) == ["구분", "활동일", "종료일", "기관·업체", "제목", "인원"]
+    assert x["인원"].sum() == 45
 
 
 def _same(a, b):
