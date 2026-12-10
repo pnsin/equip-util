@@ -770,8 +770,9 @@ PH_CSS = """<style>
 </style>"""
 
 
-def page_header(title: str, eyebrow: str = "", chip: str = "", desc: str = "", accent: str | None = None):
-    """쪽 맨 위 제목 줄: 메뉴 묶음 색 아이콘 타일 + 묶음 알약 + 제목."""
+def page_header(title: str, eyebrow: str = "", chip: str = "", desc: str = "", accent: str | None = None,
+                right_html: str = ""):
+    """쪽 맨 위 제목 줄: 메뉴 묶음 색 아이콘 타일 + 묶음 알약 + 제목. right_html = 제목 줄 오른쪽 끝 (호출 쪽에서 escape)."""
     e = html.escape
     c, c2 = PH_COLORS.get(eyebrow, (accent or "#D97757", "#E8A288"))
     icon = PH_ICONS.get(title, "description")
@@ -779,7 +780,8 @@ def page_header(title: str, eyebrow: str = "", chip: str = "", desc: str = "", a
         PH_CSS + f'<div class="ph2" style="--c:{c};--c2:{c2}"><div class="ic"><span>{icon}</span></div><div>'
         + (f'<div class="eb2">{e(eyebrow)}</div>' if eyebrow else "")
         + f'<div class="t2">{e(title)}{f"<span class=chip>{e(chip)}</span>" if chip else ""}</div></div>'
-        + (f'<div class="desc">{e(desc)}</div>' if desc else "") + "</div>", unsafe_allow_html=True)
+        + (f'<div class="desc">{e(desc)}</div>' if desc else "")
+        + (f'<div style="margin-left:auto">{right_html}</div>' if right_html else "") + "</div>", unsafe_allow_html=True)
 
 
 def section_bar(title: str, no: int | None = None, sub: str = "", first: bool = False):
