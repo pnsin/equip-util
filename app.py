@@ -33,6 +33,7 @@ from core import cs as cs_core  # noqa: E402
 from views import cs as cs_view  # noqa: E402
 from core import health  # noqa: E402
 from views import health as health_view  # noqa: E402
+from views import dashboard_v2  # noqa: E402
 from core.terms import w  # noqa: E402
 
 # 새 코드가 배포된 직후 Streamlit Cloud가 일부 파일만 새로 읽고 나머지는 옛 버전을 쓰는 일이 있어
@@ -40,7 +41,7 @@ from core.terms import w  # noqa: E402
 # core 를 먼저, 그것을 쓰는 views 를 나중에 읽어야 views 가 새 core 함수를 가리킴.
 for _m in (ui_style, seed, db, photos, calc, period, chargers, status, rules, itube, perf_export, quote_doc, quotes, cs_core, health, common,
            calendar_entry, charger_board, equip_status,
-           coming_soon, entry, input_page, maintenance, quote, companies, dashboard,
+           coming_soon, entry, input_page, maintenance, quote, companies, dashboard_v2, dashboard,
            equip_detail, equip_info, cs_view,
            equipment, export, records, settings, staff, trash, health_view):
     _mt = os.path.getmtime(_m.__file__)
