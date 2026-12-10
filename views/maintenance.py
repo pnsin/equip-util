@@ -8,7 +8,6 @@
 - 평소엔 표가 잠겨 있고, '선택'한 줄만 아래에서 고쳐 [저장] / [삭제] (2026-11-10).
 """
 import datetime as dt
-import html
 
 import pandas as pd
 import streamlit as st
@@ -27,14 +26,11 @@ SHOW = ["연도", "장비", "세부장비", "고장일", "고장내용", "수리
 TEXT = ["장비", "세부장비", "고장내용", "수리내용", "수리업체", "완료", "담당자", "구입용도", "기안문", "비고"]
 
 CSS = """<style>
-.mt-sum {display:flex; flex-wrap:wrap; gap:.5rem; margin:-.2rem 0 1rem;}
-.mt-sum .p {display:flex; align-items:baseline; gap:.45rem; padding:.45rem .95rem; border-radius:999px;
-  background:var(--panel); border:1px solid var(--line); box-shadow:var(--card-shadow); font-size:.85rem; color:var(--muted);}
-.mt-sum .p b {font-size:1.05rem; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums;}
-.mt-sum .p.a {background:var(--accent-bg); border-color:color-mix(in srgb, var(--accent) 25%, transparent);}
-.mt-sum .p.a b {color:var(--accent);}
-.mt-sum .p.g {background:var(--ok-bg); border-color:color-mix(in srgb, var(--ok) 25%, transparent);}
-.mt-sum .p.g b {color:var(--ok);}
+.st-key-mt_head {position: relative; border-bottom: 1px solid #DCD8CE; margin-bottom: 18px; padding-bottom: 12px;}
+.st-key-mt_head .ph2 {border-bottom: none; margin-bottom: 0;}
+.st-key-mt_head .ph2::after {display: none;}
+.st-key-mt_head::after {content: ''; position: absolute; left: 0; bottom: -1px; width: 120px; height: 2px;
+  border-radius: 2px; background: linear-gradient(90deg, #4A6B5D, transparent);}
 .st-key-mt_tools {align-items: center; gap: .5rem; flex-wrap: wrap;}
 .st-key-mt_tools .st-key-mt_add, .st-key-mt_tools .st-key-maint_xlsx {margin-left: 12px;}
 .st-key-mt_tools .st-key-maint_xlsx button {height: 40px; border-radius: 12px; font-weight: 700;}
@@ -45,50 +41,7 @@ CSS = """<style>
 </style>"""
 
 
-def _k(v: float) -> str:
-    return f"{v:,.0f}" if float(v).is_integer() else f"{v:,.1f}"
-
-
-def _summary(df: pd.DataFrame, year: int) -> None:
-    yr = df[df["year"] == year]
-    cost = float(yr["cost_k"].fillna(0).sum())
-    todo = int(((df["done"] != "") & (df["done"] != "완료")).sum())
-    pills = [("a", f"{year}년", f"{len(yr):,}건"), ("g", f"{year}년 비용", f"{_k(cost)}천원"), ("", "전체", f"{len(df):,}건")]
-    if todo:
-        pills.append(("a", "수리 안 끝남", f"{todo:,}건"))
-    st.markdown("<div class='mt-sum'>" + "".join(
-        f"<div class='p {c}'>{html.escape(t)}<b>{n}</b></div>" for c, t, n in pills) + "</div>",
-        unsafe_allow_html=True)
-
-
-def _by_equipment(df: pd.DataFrame, eq: pd.DataFrame, center: str | None, year: int) -> None:
-    """주장비 아래 세부장비까지 한 줄씩: 그 해 횟수 · 비용 · 최근 수리내용 (빠진 장비가 없게)."""
-    if center:
-        cen = db.equip_centers(eq)
-        eq = eq[in_center(eq["id"].astype(int).map(cen), center)]
-    cnt, cost, last = {}, {}, {}
-    for e, y, c, k in zip(df["equip_id"], df["year"], df["cost_k"], df["content"]):
-        if pd.isna(e) or y != year:
-            continue
-        e = int(e)
-        cnt[e] = cnt.get(e, 0) + 1
-        cost[e] = cost.get(e, 0) + (float(c) if pd.notna(c) else 0)
-        if k:
-            last[e] = k
-    ids = eq["id"].astype(int)
-    tbl = pd.DataFrame({
-        "장비": ["■ " + n if d <= 0 else "　" * (d - 1) + "└ " + n for n, d in zip(eq["name"], eq["depth"])],
-        f"{year}년 횟수": [cnt.get(i, 0) for i in ids],
-        f"{year}년 비용(천원)": [cost.get(i, 0) for i in ids],
-        "최근 수리내용": [last.get(i, "") for i in ids],
-    })
-    st.dataframe(tbl, hide_index=True, width="stretch", height=min(700, 38 + 35 * (len(tbl) + 1)),
-                 column_config={f"{year}년 비용(천원)": st.column_config.NumberColumn(format="localized")})
-    st.caption(f"전체 {len(tbl)}대 · {year}년 유지보수 장비 {sum(1 for i in ids if i in cnt)}대")
-
-
 def render() -> None:
-    page_header("유지보수", "장비")
     st.markdown(CSS, unsafe_allow_html=True)
     msg = st.session_state.pop("maint_saved", None)
     if msg:
@@ -101,17 +54,15 @@ def render() -> None:
 
     this_year = dt.date.today().year
     years = sorted({int(y) for y in df["year"].dropna()} | {this_year}, reverse=True)
-    with st.container(horizontal=True, vertical_alignment="center"):  # 기록/장비별은 오른쪽 끝 (표 끝과 맞춤)
-        center = center_pick("maint_center")
-        st.space("stretch")
-        year = st.selectbox("연도", years, index=years.index(this_year), key="maint_year",
-                            label_visibility="collapsed", format_func=lambda y: f"{y}년", width=130)
-        mode = st.segmented_control("보기", ["기록", "장비별"], default="기록", key="maint_mode",
-                                    label_visibility="collapsed") or "기록"
-    _summary(df, year)
-    if mode == "장비별":
-        _by_equipment(df, eq, center, year)
-        return
+    # 2026-12-10 사용자: 요약 알약 줄·'기록|장비별' 없앰, 연도는 제목 줄 맨 오른쪽 (CS·교육 활동과 같은 모양)
+    with st.container(key="mt_head"):
+        hl, hr = st.columns([1, 1], vertical_alignment="center")
+        with hl:
+            page_header("유지보수", "장비")
+        with hr, st.container(horizontal=True, horizontal_alignment="right", vertical_alignment="center"):
+            year = st.selectbox("연도", years, index=years.index(this_year), key="maint_year",
+                                label_visibility="collapsed", format_func=lambda y: f"{y}년", width=130)
+    center = center_pick("maint_center")
 
     view = pd.DataFrame({
         "id": df["id"].astype("Int64"),
