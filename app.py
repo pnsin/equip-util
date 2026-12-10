@@ -134,7 +134,7 @@ PAGES = {
         st.Page(maintenance.render, title="유지보수", url_path="maintenance"),
     ],
     "업체": [
-        st.Page(cs_view.render, title="CS활동", url_path="cs"),
+        st.Page(cs_view.render, title="CS·교육 활동", url_path="cs"),
         st.Page(quote.render_new, title="견적서 작성", url_path="quote"),
         st.Page(quote.render_ledger, title="견적서 발급대장", url_path="quote-ledger"),
     ],
@@ -174,7 +174,7 @@ NAV_ICONS = {
     "장비 KPI 현황": ":material/space_dashboard:", "장비별 가동률": ":material/speed:", "장비 가동 현황": ":material/monitor_heart:",
     "장비 사용 등록": ":material/edit_calendar:", "수수료 입력": ":material/payments:", "i-Tube 제출": ":material/upload_file:",
     "장비 정보": ":material/precision_manufacturing:", "유지보수": ":material/build:",
-    "CS활동": ":material/handshake:", "견적서 작성": ":material/request_quote:", "업체 목록": ":material/apartment:",
+    "CS·교육 활동": ":material/handshake:", "견적서 작성": ":material/request_quote:", "업체 목록": ":material/apartment:",
     "장비 목록": ":material/inventory_2:", "수수료 단가": ":material/sell:", "담당자": ":material/group:",
     "설정": ":material/settings:", "가져오기 · 백업": ":material/cloud_sync:", "휴지통 · 기록": ":material/delete:", "데이터 점검": ":material/fact_check:",
 }
