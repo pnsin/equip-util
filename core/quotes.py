@@ -293,6 +293,18 @@ def apply_extra_edits(prev: list[dict], edited: list[dict]) -> list[dict]:
     return out
 
 
+def has_content(data) -> bool:
+    """발급대장 줄에 앱에서 만든 견적서 내용(견적 줄)이 있는지. 엑셀 발급대장에서 옮겨온 줄은 없음 (2026-12-10)."""
+    import json
+    from core.quote_doc import is_blank_line
+    try:
+        d = json.loads(_s(data) or "{}")
+    except (ValueError, TypeError):
+        return False
+    lines = d.get("lines") if isinstance(d, dict) else None
+    return any(isinstance(ln, dict) and not is_blank_line(ln) for ln in lines or [])
+
+
 # ── 번호 · 발급대장 칸 ──────────────────────────────────────────
 
 def seq_of(no: str) -> str:
