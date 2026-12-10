@@ -19,6 +19,7 @@ import pandas as pd
 FIELDS = {"issued_on": "발급일자", "company": "업체명", "equip_text": "기기명", "model": "모델명", "requester": "의뢰자",
           "region": "광역/도", "amount": "계(VAT별도)", "amount_vat": "계(부가세 포함)", "status": "진행여부",
           "writer": "발행자", "note": "비고"}
+LABELS = {"no": "견적번호", **FIELDS}  # 미리보기에서 바뀌는 칸 이름
 MONEY = ("amount", "amount_vat")
 APP_MADE_OK = ("status",)  # 앱에서 발급한 견적서도 엑셀 값으로 바꾸는 칸 (나머지는 앱에서 빈 칸만 채움)
 
@@ -210,6 +211,11 @@ def plan(existing: pd.DataFrame, rows: list[dict]) -> dict:
     for rec in rows:
         no = rec["no"]
         cur = by_no.get(no) if no else by_seq.get((rec["seq"], norm_company(rec["company"])))
+        fill_no = False
+        if cur is None and no:
+            # 2026-12-10: 앞서 번호·날짜 없이 올라간 줄(엑셀에 월을 안 적은 줄)에 나중에 번호가 생기면 새 줄이 아니라 그 줄을 채움
+            cur = by_seq.pop((rec["seq"], norm_company(rec["company"])), None)
+            fill_no = cur is not None
         key = no or ("seq", rec["seq"], norm_company(rec["company"]))
         if key in used:
             dup.append(no or f"No.{rec['seq']} {rec['company']}")
@@ -222,7 +228,7 @@ def plan(existing: pd.DataFrame, rows: list[dict]) -> dict:
             conflict.append((rec, cur))
             continue
         app_made = bool(_s(cur.get("data")))
-        diff = {}
+        diff = {"no": no} if fill_no else {}
         for f in FIELDS:
             new, old = rec[f], _norm(f, cur.get(f))
             if not new or new == old:
