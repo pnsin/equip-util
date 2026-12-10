@@ -437,8 +437,10 @@ def test_maint_save_load_and_delete(store):
     ])
     assert db.save_maint(rows) == 2
     df = db.load_maint()
-    assert list(df["content"]) == ["보드 교체", "분기 점검"]  # 최근 날짜부터
-    assert df.loc[1, "equip_ref"] == "장비A" and df.loc[0, "equip_ref"] == "옛 장비"
+    # 2026-12-10: 연도(비면 날짜의 해) 최근부터, 같은 해는 등록 순서 (기관 엑셀과 같은 순서)
+    assert list(df["content"]) == ["분기 점검", "보드 교체"]
+    assert df.loc[0, "equip_ref"] == "장비A" and df.loc[1, "equip_ref"] == "옛 장비"
+    assert list(df["year"]) == [2026, 2026]
     db.save_maint(df[df["content"] == "분기 점검"])
     assert list(db.load_maint()["content"]) == ["분기 점검"]
     assert list(store.read("trash")["table"]) == ["maint"]

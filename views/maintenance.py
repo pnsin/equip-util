@@ -1,6 +1,10 @@
-"""장비 정보 › 유지보수: 언제 · 누가 · 어떤 장비에 · 어떤 유지보수를 했는지 적는 단순 기록 표.
+"""장비 정보 › 유지보수: 기관 '유지보수 현황' 엑셀에 실제로 채워 쓰는 칸만 입력하는 표.
 
-- 장비는 장비 목록(정보 › 장비)에서 고릅니다. 세부장비는 '세부장비 · 소속 장비' 로 보입니다.
+- 2026-12-10 사용자: 입력은 엑셀에 내용이 들어가는 칸만 (연도 · 장비 · 담당자 · 구입용도 · 비용(천원) · 유지보수 유형 · 기안문),
+  같은 날 팀 '유지보수' 관리 시트(세부장비·고장일·고장내용·수리일·수리업체·완료·비고)도 넣어 달라고 해서 칸 추가.
+  내려받으면 기관 시트와 똑같은 엑셀 (나머지 칸은 장비 목록·담당자 표에서 채움, core/maint_export.py).
+  종류 칩(점검·수리·교정…)은 1년에 몇 건 안 돼서 뺌.
+- 장비는 장비 목록에서 고릅니다. 담당자·구입용도는 비우면 장비 담당자 · 그 장비의 지난 구입용도로 채움.
 - 평소엔 표가 잠겨 있고, '선택'한 줄만 아래에서 고쳐 [저장] / [삭제] (2026-11-10).
 """
 import datetime as dt
@@ -9,13 +13,18 @@ import html
 import pandas as pd
 import streamlit as st
 
-from core import db
+from core import db, maint_export
 from ui_style import page_header
 from views.common import center_pick, in_center, pick_done, pick_table, search_box
 
-COLS = {"id": "id", "date": "날짜", "equip": "장비", "kind": "종류", "content": "내용", "staff": "담당자",
-        "cost": "비용(원)", "note": "비고"}
-SHOW = ["날짜", "장비", "종류", "내용", "비용(원)", "담당자", "비고"]
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+COLS = {"id": "id", "date": "date", "year": "연도", "equip": "장비", "sub": "세부장비", "fail_date": "고장일",
+        "fail": "고장내용", "fix_date": "수리일", "content": "수리내용", "vendor": "수리업체", "cost_k": "비용(천원)",
+        "done": "완료", "staff": "담당자", "purpose": "구입용도", "doc": "기안문", "note": "비고"}
+# 2026-12-10: 팀 유지보수 관리 시트(고장·수리 이력) 칸도 함께. 기관 엑셀로 나가는 칸 = 연도·장비·담당자·구입용도·비용·수리내용·기안문
+SHOW = ["연도", "장비", "세부장비", "고장일", "고장내용", "수리일", "수리내용", "수리업체", "비용(천원)", "완료",
+        "담당자", "구입용도", "기안문", "비고"]
+TEXT = ["장비", "세부장비", "고장내용", "수리내용", "수리업체", "완료", "담당자", "구입용도", "기안문", "비고"]
 
 CSS = """<style>
 .mt-sum {display:flex; flex-wrap:wrap; gap:.5rem; margin:-.2rem 0 1rem;}
@@ -29,47 +38,46 @@ CSS = """<style>
 </style>"""
 
 
-def _summary(df: pd.DataFrame) -> None:
-    today = dt.date.today()
-    dates = [d for d in df["date"] if d]
-    month = sum(1 for d in dates if d.year == today.year and d.month == today.month)
-    year = sum(1 for d in dates if d.year == today.year)
-    cost = int(sum(int(c) for d, c in zip(df["date"], df["cost"]) if d and d.year == today.year and pd.notna(c)))
-    pills = [("a", "이번 달", f"{month:,}"), ("g", "올해", f"{year:,}"), ("", "전체", f"{len(df):,}"),
-             ("", "올해 비용", f"{cost:,}원")]
+def _k(v: float) -> str:
+    return f"{v:,.0f}" if float(v).is_integer() else f"{v:,.1f}"
+
+
+def _summary(df: pd.DataFrame, year: int) -> None:
+    yr = df[df["year"] == year]
+    cost = float(yr["cost_k"].fillna(0).sum())
+    todo = int(((df["done"] != "") & (df["done"] != "완료")).sum())
+    pills = [("a", f"{year}년", f"{len(yr):,}건"), ("g", f"{year}년 비용", f"{_k(cost)}천원"), ("", "전체", f"{len(df):,}건")]
+    if todo:
+        pills.append(("a", "수리 안 끝남", f"{todo:,}건"))
     st.markdown("<div class='mt-sum'>" + "".join(
         f"<div class='p {c}'>{html.escape(t)}<b>{n}</b></div>" for c, t, n in pills) + "</div>",
         unsafe_allow_html=True)
 
 
-def _by_equipment(df: pd.DataFrame, eq: pd.DataFrame, center: str | None) -> None:
-    """주장비 아래 세부장비까지 한 줄씩: 마지막 유지보수 · 올해 횟수 · 올해 비용 (빠진 장비가 없게)."""
-    year = dt.date.today().year
+def _by_equipment(df: pd.DataFrame, eq: pd.DataFrame, center: str | None, year: int) -> None:
+    """주장비 아래 세부장비까지 한 줄씩: 그 해 횟수 · 비용 · 최근 수리내용 (빠진 장비가 없게)."""
     if center:
         cen = db.equip_centers(eq)
         eq = eq[in_center(eq["id"].astype(int).map(cen), center)]
-    last, cnt, cost = {}, {}, {}
-    for e, d, c in zip(df["equip_id"], df["date"], df["cost"]):
-        if pd.isna(e):
+    cnt, cost, last = {}, {}, {}
+    for e, y, c, k in zip(df["equip_id"], df["year"], df["cost_k"], df["content"]):
+        if pd.isna(e) or y != year:
             continue
         e = int(e)
-        if d and (e not in last or d > last[e]):
-            last[e] = d
-        if d and d.year == year:
-            cnt[e] = cnt.get(e, 0) + 1
-            cost[e] = cost.get(e, 0) + (int(c) if pd.notna(c) else 0)
+        cnt[e] = cnt.get(e, 0) + 1
+        cost[e] = cost.get(e, 0) + (float(c) if pd.notna(c) else 0)
+        if k:
+            last[e] = k
     ids = eq["id"].astype(int)
     tbl = pd.DataFrame({
         "장비": ["■ " + n if d <= 0 else "　" * (d - 1) + "└ " + n for n, d in zip(eq["name"], eq["depth"])],
-        "마지막 유지보수": [last.get(i) for i in ids],
         f"{year}년 횟수": [cnt.get(i, 0) for i in ids],
-        f"{year}년 비용(원)": [cost.get(i, 0) for i in ids],
+        f"{year}년 비용(천원)": [cost.get(i, 0) for i in ids],
+        "최근 수리내용": [last.get(i, "") for i in ids],
     })
-    none = int(sum(1 for i in ids if i not in last))
     st.dataframe(tbl, hide_index=True, width="stretch", height=min(700, 38 + 35 * (len(tbl) + 1)),
-                 column_config={"마지막 유지보수": st.column_config.DateColumn(format="YYYY-MM-DD"),
-                                f"{year}년 비용(원)": st.column_config.NumberColumn(format="localized")})
-    st.caption(f"전체 {len(tbl)}대 · 유지보수 기록이 한 번도 없는 장비 {none}대")
+                 column_config={f"{year}년 비용(천원)": st.column_config.NumberColumn(format="localized")})
+    st.caption(f"전체 {len(tbl)}대 · {year}년 유지보수 장비 {sum(1 for i in ids if i in cnt)}대")
 
 
 def render() -> None:
@@ -83,57 +91,76 @@ def render() -> None:
     eq = db.load_equipment()
     label_of = dict(zip(eq["id"].astype(int), eq["label"]))
     id_of = {v: k for k, v in label_of.items()}
-    _summary(df)
 
-    view = pd.DataFrame({
-        "id": df["id"].astype("Int64"),
-        "날짜": df["date"],
-        "장비": [label_of.get(int(e), r or "") if pd.notna(e) else (r or "") for e, r in zip(df["equip_id"], df["equip_ref"])],
-        "종류": df["kind"], "내용": df["content"], "비용(원)": df["cost"], "담당자": df["staff"], "비고": df["note"],
-    })
-    view = view.astype({c: "string" for c in ("장비", "종류", "내용", "담당자", "비고")})
-    view["날짜"] = pd.to_datetime(view["날짜"]).dt.date
-
+    this_year = dt.date.today().year
+    years = sorted({int(y) for y in df["year"].dropna()} | {this_year}, reverse=True)
     with st.container(horizontal=True, vertical_alignment="center"):  # 기록/장비별은 오른쪽 끝 (표 끝과 맞춤)
         center = center_pick("maint_center")
         st.space("stretch")
+        year = st.selectbox("연도", years, index=years.index(this_year), key="maint_year",
+                            label_visibility="collapsed", format_func=lambda y: f"{y}년", width=110)
         mode = st.segmented_control("보기", ["기록", "장비별"], default="기록", key="maint_mode",
                                     label_visibility="collapsed") or "기록"
+    _summary(df, year)
     if mode == "장비별":
-        _by_equipment(df, eq, center)
+        _by_equipment(df, eq, center, year)
         return
-    c1, c2, c3 = st.columns([2.2, 2.4, 0.6], vertical_alignment="center")
-    with c1:
-        q = search_box("maint_q", "장비 · 내용 · 담당자")
-    kinds = list(dict.fromkeys(db.MAINT_KINDS + [k for k in df["kind"] if k]))
-    with c2:
-        pick = st.pills("종류", kinds, selection_mode="multi", key="maint_kinds", label_visibility="collapsed")
-    add_at = c3.container(horizontal_alignment="right")
 
-    mask = pd.Series(True, index=view.index)
+    view = pd.DataFrame({
+        "id": df["id"].astype("Int64"),
+        "date": df["date"],
+        "연도": df["year"],
+        "장비": [label_of.get(int(e), r or "") if pd.notna(e) else (r or "") for e, r in zip(df["equip_id"], df["equip_ref"])],
+        "세부장비": df["sub"], "고장일": df["fail_date"], "고장내용": df["fail"], "수리일": df["fix_date"],
+        "수리내용": df["content"], "수리업체": df["vendor"], "비용(천원)": df["cost_k"], "완료": df["done"],
+        "담당자": df["staff"], "구입용도": df["purpose"], "기안문": df["doc"], "비고": df["note"],
+    })
+    view = view.astype({c: "string" for c in TEXT})
+    for c in ("고장일", "수리일"):
+        view[c] = pd.to_datetime(view[c]).dt.date
+
+    with st.container(horizontal=True, vertical_alignment="center"):
+        q = search_box("maint_q", "장비 · 고장 · 수리내용 · 업체 · 담당자 · 기안문", "검색")
+        add_at = st.container(width="content")
+        cur = df[df["year"] == year]  # 2026-12-10 사용자: 그 해 기록 전부 (무상·진행 중 포함)
+        st.download_button(
+            "", lambda cur=cur: maint_export.to_excel(cur.sort_values("id"), db.load_equipment(full=True), db.load_staff()),
+            file_name=f"{year} 유지보수 현황.xlsx", mime=XLSX, icon=":material/download:", key="maint_xlsx",
+            help=f"{year}년 기록 {len(cur)}건을 기관 '유지보수 현황' 엑셀 양식 그대로 내려받기",
+            disabled=cur.empty)
+
+    mask = view["연도"] == year
     if q:
-        hay = view[["장비", "종류", "내용", "담당자", "비고"]].fillna("").astype(str).agg(" ".join, axis=1)
+        hay = view[TEXT].fillna("").astype(str).agg(" ".join, axis=1)
         mask &= hay.str.contains(q, case=False, regex=False)
-    if pick:
-        mask &= view["종류"].isin(pick)
     if center:
         cen = db.equip_centers(eq)
         mask &= in_center(pd.Series([cen.get(id_of.get(e)) or "" for e in view["장비"]], index=view.index), center)
-    filtered = bool(q or pick or center)
+    mask = mask.fillna(False)
 
     staff = db.staff_names(include=list(df["staff"]))
     equip_opts = list(label_of.values()) + sorted({v for v in view["장비"].dropna() if v and v not in id_of})
+    purposes = sorted({p for p in df["purpose"] if p})
     action, out, gone = pick_table(
-        view, "maint_tbl", table="maint", mask=mask if filtered else None, name_col="내용", add_label="기록 추가", add_at=add_at,
+        view, "maint_tbl", table="maint", mask=mask, name_col="장비", add_label="기록 추가", add_at=add_at,
         column_order=SHOW,
         column_config={
-            "날짜": st.column_config.DateColumn(format="YYYY-MM-DD", default=dt.date.today(), width=110),
-            "장비": st.column_config.SelectboxColumn(options=equip_opts, width="medium"),
-            "종류": st.column_config.SelectboxColumn(options=kinds, width="small"),
-            "내용": st.column_config.TextColumn(width="large"),
-            "비용(원)": st.column_config.NumberColumn(min_value=0, step=1000, format="localized", width="small"),
-            "담당자": st.column_config.SelectboxColumn(options=staff, width="small"),
-            "비고": st.column_config.TextColumn(width="small"),
+            "연도": st.column_config.NumberColumn(min_value=2000, max_value=2100, step=1, format="%d", default=year,
+                                                width=62, help="비우면 수리일(없으면 고장일)의 해"),
+            "장비": st.column_config.SelectboxColumn(options=equip_opts, width=250),
+            "세부장비": st.column_config.TextColumn(width=120, help="예: 양극코터, 칠러(시설)"),
+            "고장일": st.column_config.DateColumn(format="YY.MM.DD", width=82),
+            "고장내용": st.column_config.TextColumn(width=190),
+            "수리일": st.column_config.DateColumn(format="YY.MM.DD", width=82),
+            "수리내용": st.column_config.TextColumn(width=190, help="기관 엑셀의 '유지보수 유형' 칸으로 나가요"),
+            "수리업체": st.column_config.TextColumn(width=100),
+            "비용(천원)": st.column_config.NumberColumn(min_value=0, step=1, format="localized", width=88),
+            "완료": st.column_config.SelectboxColumn(options=db.MAINT_DONE, width=82),
+            "담당자": st.column_config.SelectboxColumn(options=staff, width=72, help="비우면 장비 목록의 담당자"),
+            "구입용도": st.column_config.TextColumn(width=150, help="비우면 그 장비의 지난 구입용도"
+                                                  + (f" (예: {', '.join(purposes[:3])})" if purposes else "")),
+            "기안문": st.column_config.TextColumn(width=170, help="예: 차세대에너지센터-1890"),
+            "비고": st.column_config.TextColumn(width=180),
         })
     if action:
         o = out.rename(columns={v: k for k, v in COLS.items()})
