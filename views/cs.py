@@ -43,6 +43,8 @@ CSS = """<style>
 .st-key-cs_head {border-bottom: 1px solid #DCD8CE; margin-bottom: 18px;}
 .st-key-cs_head .ph2 {border-bottom: none; margin-bottom: 0;}
 .st-key-cs_head {position: relative;}
+/* 찾기 · 실적 등록 · 엑셀 사이 숨 쉴 틈 (사용자 2026-12-10) */
+.st-key-cs_tools .st-key-cs_new, .st-key-cs_tools .st-key-cs_xlsx {margin-left: 12px;}
 .st-key-cs_head .ph2::after {display: none;}
 .st-key-cs_head::after {content: ''; position: absolute; left: 0; bottom: -1px; width: 120px; height: 2px;
   border-radius: 2px; background: linear-gradient(90deg, #C9963F, transparent);}
@@ -50,7 +52,7 @@ CSS = """<style>
 .st-key-cs_head [data-testid="stMarkdownContainer"] p {margin: 0;}
 .st-key-cs_head .cs-pill {line-height: 22px;}
 .st-key-cs_head [data-testid="stElementContainer"]:has(.cs-pills) {width: auto !important;}
-.st-key-cs_head [data-baseweb="select"] > div {border-radius: 999px !important; background: #F2EFE9 !important;
+.st-key-cs_head [data-testid="stSelectbox"] [role="group"] {border-radius: 999px !important; background: #F2EFE9 !important;
   border-color: var(--line) !important; font-weight: 800; min-height: 36px;}
 /* 입력 창 맨 위: 구분 · 파트 · 센터를 연한 띠 하나에 */
 .st-key-cs_top {background: #F6F3EE; border-radius: 14px; padding: 7px 10px; margin-top: -1.6rem; flex-wrap: wrap;}
@@ -138,7 +140,7 @@ def _filter(df: pd.DataFrame, q: str, label_of: dict) -> pd.DataFrame:
 def _grid(view: pd.DataFrame, label_of: dict) -> None:
     """엑셀처럼 모든 칸이 보이는 표. 줄을 누르면 고치기 창이 열려요."""
     if view.empty:
-        empty_state("아직 기록이 없어요", "'입력하기'를 눌러 첫 기록을 남겨 보세요.", "🤝")
+        empty_state("아직 기록이 없어요", "'실적 등록'를 눌러 첫 기록을 남겨 보세요.", "🤝")
         return
     t = pd.DataFrame({
         "구분": view["category"],
@@ -401,7 +403,7 @@ def render() -> None:
         q = st.text_input("검색", placeholder="기관·업체·담당자·내용으로 찾기", key="cs_q", label_visibility="collapsed",
                           icon=":material/search:", width=300)
         view = _filter(df if cat == "전체" else df[df["category"] == cat], q.strip(), label_of)
-        st.button("입력하기", icon=":material/edit_square:", key="cs_new", on_click=_new, width=168)
+        st.button("실적 등록", icon=":material/edit_square:", key="cs_new", on_click=_new, width=168)
         st.download_button("엑셀로 내려받기", lambda view=view: cs.to_excel(view),
                            file_name=f"CS·교육활동_{dt.date.today():%y%m%d}.xlsx", icon=":material/download:",
                            key="cs_xlsx", help="보이는 목록을 엑셀로 내려받기", disabled=view.empty, width=168)
