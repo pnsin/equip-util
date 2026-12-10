@@ -146,7 +146,7 @@ def render() -> None:
         column_order=SHOW,
         column_config={
             "연도": st.column_config.NumberColumn(min_value=2000, max_value=2100, step=1, format="%d", default=year,
-                                                width=62, help="비우면 수리일(없으면 고장일)의 해"),
+                                                width=70, help="비우면 수리일(없으면 고장일)의 해"),
             "장비": st.column_config.SelectboxColumn(options=equip_opts, width=250),
             "세부장비": st.column_config.TextColumn(width=120, help="예: 양극코터, 칠러(시설)"),
             "고장일": st.column_config.DateColumn(format="YY.MM.DD", width=82),
