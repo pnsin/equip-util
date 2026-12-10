@@ -52,8 +52,6 @@ CSS = """<style>
 .st-key-cs_head [data-testid="stMarkdownContainer"] p {margin: 0;}
 .st-key-cs_head .cs-pill {line-height: 22px;}
 .st-key-cs_head [data-testid="stElementContainer"]:has(.cs-pills) {width: auto !important;}
-.st-key-cs_head [data-testid="stSelectbox"] [role="group"] {border-radius: 999px !important; background: #F2EFE9 !important;
-  border-color: var(--line) !important; font-weight: 800; min-height: 36px;}
 /* 입력 창 맨 위: 구분 · 파트 · 센터를 연한 띠 하나에 */
 .st-key-cs_top {background: #F6F3EE; border-radius: 14px; padding: 7px 10px; margin-top: -1.6rem; flex-wrap: wrap;}
 .st-key-cs_top [data-testid="stElementContainer"]:has(.cs-sep) {width: auto !important;}
@@ -165,9 +163,10 @@ def _grid(view: pd.DataFrame, label_of: dict) -> None:
   height: 100% !important; display: block; }}
 </style>""")
     c = {k: st.column_config.TextColumn(width=w) for k, w in (
-        ("구분", 80), ("날짜", 150), ("기관·업체", "medium"), ("제목", "large"), ("업체 담당자", 100),
-        ("연락처", 115), ("이메일", "medium"), ("TP담당자", 80), ("관련 장비", "medium"), ("내용", "medium"))}
-    c["인원"] = st.column_config.TextColumn(width=60)
+        # 2026-12-11 사용자: 넓은 화면에서 옆으로 밀지 않아도 끝 열까지 보이게 (글이 길면 … 로, 누르면 전체)
+        ("구분", 70), ("날짜", 140), ("기관·업체", 150), ("제목", 210), ("업체 담당자", 90),
+        ("연락처", 110), ("이메일", 140), ("TP담당자", 70), ("관련 장비", 140), ("내용", 140))}
+    c["인원"] = st.column_config.TextColumn(width=50)
     ev = st.container(key="cs_box").dataframe(
         styled, hide_index=True, width="stretch", height="stretch", on_select="rerun", selection_mode="single-cell",
         key=f"cs_tbl_{ver}", column_config=c)
@@ -383,10 +382,12 @@ def render() -> None:
         with hl:
             page_header("CS·교육 활동", "업체")
         with hr, st.container(horizontal=True, horizontal_alignment="right", vertical_alignment="center", gap="small"):
+            # 2026-12-11 사용자: 연도는 다른 메뉴처럼 맨 오른쪽, 흰 바탕 (숫자 알약은 그 왼쪽)
+            stats = st.empty()
             this = dt.date.today().year
             year = st.selectbox("연도", years, index=years.index(this), key="cs_year", label_visibility="collapsed",
-                                format_func=lambda y: f"{y}년", width=118)
-            st.markdown(_stats_html(df, year), unsafe_allow_html=True)
+                                format_func=lambda y: f"{y}년", width=130)
+            stats.markdown(_stats_html(df, year), unsafe_allow_html=True)
     df = df[df["date"].dt.year == year]
     eq = db.load_equipment()
     label_of = dict(zip(eq["id"].astype(int), eq["label"]))

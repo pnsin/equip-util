@@ -65,7 +65,7 @@ def _summary(eq: pd.DataFrame) -> str:
     unreg = top[(top["code"] == "") & ~top["id"].astype(int).isin(coded)]
     # 2026-11-19: 줄 수(장비 37·세부장비 85) 대신 종·대수 (종합 현황·엑셀 요약과 같은 세는 법)
     tot = dict(count_summary(eq)[0])["센터별"].iloc[-1]
-    pills = [("a", "종", int(tot["종"])), ("a", "대수", int(tot["대수"])), ("w", "ITUBE번호 없음", len(unreg))]
+    pills = [("a", "종", int(tot["종"])), ("a", "대수", int(tot["대수"])), ("w", "i-Tube 번호 없음", len(unreg))]
     # 2026-12-10 사용자: 종·대수 알약은 제목 줄 맨 오른쪽에
     return "<div class='eq-sum'>" + "".join(
         f"<div class='p {c}'>{html.escape(t)}<b>{n:,}</b></div>" for c, t, n in pills) + "</div>"
@@ -176,11 +176,13 @@ def _devices(eq: pd.DataFrame, cfg: dict) -> None:
                              "maker", "vendor", "asset_no", "nfec", "system", "annual_hours", "acquired_on")} | {
         v: v for v in RATE.values()} | {"note": COLS["note"]}
     assert set(xl_heads) >= set(COLS) - {"id", "retired_on", "in_kpi"}
-    with st.container(horizontal=True, vertical_alignment="center"):
+    # 2026-12-11 사용자: 찾기 칸도 도구 줄 안에 작게 (유지보수와 같은 줄: 센터 · 찾기 · 추가 · 엑셀)
+    with st.container(key="tb_equip", horizontal=True, vertical_alignment="center"):
         center = center_pick("equip_center")
         st.space("stretch")
-        sub = st.toggle("세부장비도 보기", key="equip_subs")
-        add_at = st.container(width="content")
+        sub = st.toggle("세부장비", key="equip_subs", help="세부장비도 표에 보이기")
+        q = search_box("equip_q", "장비명·ITUBE번호·관리자·자산번호·비고·장비구분", "장비명·i-Tube번호로 찾기", width=170)
+        add_at = st.container(key="tb_add_equip", width="content")
         excel_box("equip_xl", xl_eq, xl_heads, "장비", lambda m: _apply_excel(m, rates, extras_now),
                   extra_sheet=[("불용", _retired_sheet(rates)),
                                ("시험·기타 항목(참고용)", extras_now[["장비명(한글)"] + list(RATE.values()) + ["비고"]])],
@@ -202,7 +204,6 @@ def _devices(eq: pd.DataFrame, cfg: dict) -> None:
             if i in open_ids:
                 return True
         return False
-    q = search_box("equip_q", "장비명·ITUBE번호·관리자·자산번호·비고·장비구분", "장비명·ITUBE번호·관리자로 찾기")
     mask = pd.Series(True, index=view.index)
     if q:
         hay = view[["장비명(한글)", "ITUBE번호", "관리자", "자산번호", "주장비(종)", "모델명", "비고", "장비구분"]].fillna("").astype(str).agg(" ".join, axis=1)
@@ -224,7 +225,7 @@ def _devices(eq: pd.DataFrame, cfg: dict) -> None:
                                                                           "불용일", KPI_COL, "비고"],
         column_config={
             TREE: st.column_config.TextColumn(TREE, width=36, disabled=True),
-            "장비명(한글)": st.column_config.TextColumn(required=True, width=280),
+            "장비명(한글)": st.column_config.TextColumn(required=True, width=240),  # 2026-12-11 조금 좁게
             PARENT: st.column_config.SelectboxColumn(
                 options=[NO_PARENT] + list(label_of.values()), width="medium", default=NO_PARENT,
                 help="고르면 그 장비의 세부장비가 되고, 사용시간이 그 장비로 합산됩니다."),

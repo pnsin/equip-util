@@ -6,6 +6,7 @@ import streamlit as st
 
 from core import db, report, seed
 from core.calc import period_bounds
+import ui_style
 from ui_style import empty_state, page_header, tall_table
 
 ID = "_id"
@@ -202,6 +203,9 @@ def _by_logs() -> None:
     view.insert(0, ID, view.index.astype("int64"))  # 저장·삭제·복제는 ID로 (화면엔 안 보임)
     view = view.reset_index(drop=True)
     order = DEFAULT_COLS  # 2026-11-17 보이는 열 고르기 없앰
+    phone = ui_style.is_phone()
+    if phone:  # 2026-12-11 사용자: 휴대폰에서 장비 열만 보이던 것 → 날짜·업체·수수료를 먼저, 장비 칸은 좁게
+        order = ["시작일", "업체", "수수료", "장비"] + [c for c in DEFAULT_COLS if c not in ("시작일", "업체", "수수료", "장비")]
 
     # 2026-11-19 사용자: 여기서는 수수료만 넣음 → '선택' 없이 수수료(원) 칸을 바로 고치면 자동 저장
     ed_key = f"records_tbl_{abs(hash((str(rng), tuple(sel_eq), comp_q, writer))) % 10 ** 8}_{db.data_version()}"
@@ -210,16 +214,21 @@ def _by_logs() -> None:
             view, key=ed_key, hide_index=True, width="stretch", height="stretch", column_order=order,
             disabled=[c for c in view.columns if c != "수수료"],
             column_config={
-                "수정자": st.column_config.TextColumn("마지막 수정", help="이 실적을 마지막으로 고친 사람"),
-                "장비": st.column_config.TextColumn(width="large"),
-                "시작일": st.column_config.DateColumn(format="YYYY-MM-DD"),
-                "종료일": st.column_config.DateColumn(format="YYYY-MM-DD"),
-                "사용시간": st.column_config.NumberColumn(format="%d"),
+                "수정자": st.column_config.TextColumn("마지막 수정", help="이 실적을 마지막으로 고친 사람", width=72),
+                # 2026-12-11 사용자: 넓은 화면에서 옆으로 밀지 않아도 끝 열까지 보이게
+                "장비": st.column_config.TextColumn(width=150 if phone else 260),
+                "업체": st.column_config.TextColumn(width=110 if phone else 170),
+                "사용목적": st.column_config.TextColumn(width=66),
+                "활용유형": st.column_config.TextColumn(width=66),
+                "담당자": st.column_config.TextColumn(width=62),
+                "시작일": st.column_config.DateColumn(format="YYYY-MM-DD", width=92),
+                "종료일": st.column_config.DateColumn(format="YYYY-MM-DD", width=92),
+                "사용시간": st.column_config.NumberColumn(format="%d", width=66),
                 "수수료": st.column_config.NumberColumn(
-                    "수수료(원) ✎", min_value=0, step=1000, format="localized",
+                    "수수료(원) ✎", min_value=0, step=1000, format="localized", width=100,
                     help="칸을 두 번 눌러 금액을 넣고 Enter를 누르면 바로 저장돼요. 다른 내용은 '장비 사용 등록'에서 고칩니다."),
-                "시료수": st.column_config.NumberColumn(format="%d"),
-                "세부지원내용": st.column_config.TextColumn(width="large"),
+                "시료수": st.column_config.NumberColumn(format="%d", width=56),
+                "세부지원내용": st.column_config.TextColumn(width=180),
             },
         )
     changed = {int(i): {"fee": int(round(float(n or 0)))}

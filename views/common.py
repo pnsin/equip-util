@@ -15,20 +15,22 @@ LAST_ROW = None  # period_picker 가 만든 줄 (뒤에서 같은 줄에 위젯�
 
 def period_picker(key: str, kinds: list[str], default_kind: str, completed: bool = False,
                   years: list[int] | None = None, extra=None, align: str = "left",
-                  date_width: int | str = 150) -> tuple[dt.date, dt.date, str, str]:
+                  date_width: int | str = 150, labels: bool = True) -> tuple[dt.date, dt.date, str, str]:
     """기간 단위와 기간을 한 줄에 나란히 고르고 (시작일, 종료일, 이름, 단위)를 돌려줍니다.
 
     completed=True 면 기본값이 '직전에 끝난 기간'(예: 11월이면 3분기)입니다.
     align="right" 면 줄을 오른쪽 끝에 붙임 (2026-11-10). 같은 줄에 더 붙이려면 LAST_ROW 를 씀.
     date_width="stretch" 면 시작일·종료일 칸이 남는 폭을 나눠 가짐 (i-Tube 제출, 2026-12-10).
+    labels=False 면 '기간 단위'·'연도' 같은 칸 이름을 숨김 (제목 줄 안에 둘 때, 2026-12-11 사용자).
     """
     global LAST_ROW
     today = dt.date.today()
-    row = st.container(horizontal=True, horizontal_alignment=align, vertical_alignment="bottom", gap="small",
-                       key=f"{key}_pp")
+    lv = "visible" if labels else "collapsed"
+    row = st.container(horizontal=True, horizontal_alignment=align, vertical_alignment="bottom" if labels else "center",
+                       gap="small", key=f"{key}_pp")
     LAST_ROW = row
     with row:
-        kind = st.segmented_control("기간 단위", kinds, default=default_kind, key=f"{key}_kind") or default_kind
+        kind = st.segmented_control("기간 단위", kinds, default=default_kind, key=f"{key}_kind", label_visibility=lv) or default_kind
         if extra:
             extra()
         ref = today
@@ -36,31 +38,31 @@ def period_picker(key: str, kinds: list[str], default_kind: str, completed: bool
             ref = period_bounds(kind, today)[0] - dt.timedelta(days=1)
 
         if kind == "직접 지정":  # 시작일과 종료일을 따로 고름 (기본: 이번 달 1일 ~ 오늘)
-            s = st.date_input("시작일", value=today.replace(day=1), format="YYYY-MM-DD", key=f"{key}_from", width=date_width)
-            e = st.date_input("종료일", value=today, format="YYYY-MM-DD", key=f"{key}_to", width=date_width)
+            s = st.date_input("시작일", value=today.replace(day=1), format="YYYY-MM-DD", key=f"{key}_from", width=date_width, label_visibility=lv)
+            e = st.date_input("종료일", value=today, format="YYYY-MM-DD", key=f"{key}_to", width=date_width, label_visibility=lv)
             s, e = s or today.replace(day=1), e or today
             if e < s:
                 s, e = e, s
             return s, e, f"{s:%Y-%m-%d} ~ {e:%Y-%m-%d}", kind
         if kind == "주":
-            d = st.date_input("기준일", value=today, format="YYYY-MM-DD", key=f"{key}_week", width=150,
+            d = st.date_input("기준일", value=today, format="YYYY-MM-DD", key=f"{key}_week", width=150, label_visibility=lv,
                               help="고른 날이 속한 주(월~일)를 봅니다.")
             s, e, label = period_bounds("주", d)
             return s, e, label, kind
 
         years = sorted(set((years or []) + [today.year, ref.year]), reverse=True)
         year = st.selectbox("연도", years, index=years.index(ref.year), key=f"{key}_year",
-                            format_func=lambda v: f"{v}년", width=130)
+                            format_func=lambda v: f"{v}년", width=130, label_visibility=lv)
         if kind == "월":
             m = st.selectbox("월", list(range(1, 13)), index=ref.month - 1, format_func=lambda v: f"{v}월",
-                             key=f"{key}_month", width=110)
+                             key=f"{key}_month", width=110, label_visibility=lv)
             d = dt.date(year, m, 1)
         elif kind == "분기":
             q = st.selectbox("분기", [1, 2, 3, 4], index=(ref.month - 1) // 3, format_func=lambda v: f"{v}분기",
-                             key=f"{key}_q", width=110)
+                             key=f"{key}_q", width=110, label_visibility=lv)
             d = dt.date(year, (q - 1) * 3 + 1, 1)
         elif kind == "반기":
-            h = st.selectbox("반기", HALF, index=0 if ref.month <= 6 else 1, key=f"{key}_h", width=120)
+            h = st.selectbox("반기", HALF, index=0 if ref.month <= 6 else 1, key=f"{key}_h", width=120, label_visibility=lv)
             d = dt.date(year, 1 if h == "상반기" else 7, 1)
         else:
             d = dt.date(year, 1, 1)
@@ -195,8 +197,10 @@ def excel_box(key: str, df, heads: dict, sheet: str, apply, extra_sheet: tuple |
     finish(bytes) → bytes: 요약 시트 같은 것을 더 붙일 때.
     """
     from core import sheet_io
-    # 2026-11-19 사용자 요청: '엑셀로 한번에 고치기' → '<목록> 내려받기&올리기' (장비·업체·담당자 같은 이름 꼴)
-    with st.popover(f"{sheet} 목록 내려받기&올리기", icon=":material/table_view:"):
+    # 2026-11-19 '<목록> 내려받기&올리기' → 2026-12-11 '엑셀 받기·올리기' (모든 목록 같은 이름)
+    # 2026-12-11 사용자: 모든 메뉴의 엑셀 버튼을 같은 이름·크기로 ('기록 추가' 옆 '엑셀로 내려받기'와 같은 162px)
+    with st.container(key=f"tb_xl_{key}", width="content"), \
+            st.popover("엑셀 받기·올리기", icon=":material/download:", width=162):
         def data(df=df, extra_sheet=extra_sheet):  # 엑셀 파일은 '엑셀 받기'를 누를 때만 만듦 (화면이 다시 그려질 때마다 만들지 않음)
             out = sheet_io.to_xlsx(df, heads, sheet, levels=levels, money=money, id_last=id_last)
             extras = extra_sheet if isinstance(extra_sheet, list) else [extra_sheet] if extra_sheet else []
@@ -234,13 +238,14 @@ def excel_box(key: str, df, heads: dict, sheet: str, apply, extra_sheet: tuple |
                 st.rerun()
 
 
-def search_box(key: str, placeholder: str, short: str = "") -> str:
-    """검색 칸. 휴대폰에서는 안내 글이 잘리지 않게 짧은 글(short)을 씀 (2026-11-20)."""
+def search_box(key: str, placeholder: str, short: str = "", width: int | str = "stretch") -> str:
+    """검색 칸. 휴대폰에서는 안내 글이 잘리지 않게 짧은 글(short)을 씀 (2026-11-20).
+    2026-12-11 사용자: 도구 줄 안에 작게 (유지보수처럼 width=200, 넓은 안내 글은 short 로)."""
     import ui_style
-    if short and ui_style.is_phone():
+    if short and (ui_style.is_phone() or width != "stretch"):
         placeholder = short
     return st.text_input("검색", placeholder=placeholder, key=key, label_visibility="collapsed",
-                         icon=":material/search:")
+                         icon=":material/search:", width=width)
 
 
 def filtered_editor(view, mask, **kwargs):
@@ -454,6 +459,8 @@ def pick_table(view: pd.DataFrame, key: str, *, column_config: dict, column_orde
     shown = view if mask is None else view[pd.Series(mask, index=view.index).fillna(False).astype(bool)]
     table = shown.copy()
     table.insert(0, PICK, False)
+    # 2026-12-11 사용자: 줄을 고르면 뜨는 고치는 칸은 모든 메뉴에서 표 위에 (유지보수와 같은 자리)
+    edit_at = edit_at if edit_at is not None else st.container()
     order = [PICK] + [c for c in column_order if c in table.columns]
     locked = st.data_editor(
         table, key=f"{key}_lock_{ver}", hide_index=True, width="stretch", column_order=order,
@@ -502,7 +509,10 @@ def pick_table(view: pd.DataFrame, key: str, *, column_config: dict, column_orde
         elif action:
             out = view.loc[sel]
     if can_add and not (sel or n_new):
-        if (add_at or st).button(add_label, icon=":material/add:", key=f"{key}_add_{ver}", type="tertiary"):
+        # 2026-12-11 사용자: 도구 줄의 추가 버튼은 모든 메뉴에서 채운 버튼 (유지보수 '기록 추가'와 같은 크기)
+        if (add_at.button(add_label, icon=":material/add:", key=f"{key}_add_{ver}", type="primary", width=132)
+                if add_at is not None else
+                st.button(add_label, icon=":material/add:", key=f"{key}_add_{ver}", type="tertiary")):
             ss[f"{key}_new_{ver}"] = 1
             st.rerun()
     return action, out, gone

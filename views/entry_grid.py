@@ -325,10 +325,11 @@ def to_html(data: dict, today: dt.date, sel: dict | None) -> str:
             if li == 0 and r["sec"] not in seen:
                 seen.add(r["sec"])
                 sec_txt = e(r["sec"])
-                for tail in ("안전성평가센터", "지원센터"):  # 긴 센터 이름은 두 줄로
-                    if sec_txt.endswith(tail) and len(sec_txt) > len(tail) + 1:
-                        sec_txt = sec_txt[: -len(tail)] + "<br>" + tail
-                        break
+                # 긴 센터 이름은 낱말마다 줄바꿈 (2026-12-11 사용자: 칸 밖으로 넘치지 않게)
+                for part in ("안전성", "평가센터", "제조검증", "지원센터"):
+                    k = sec_txt.find(part)
+                    if k > 0:
+                        sec_txt = sec_txt[:k] + "<br>" + sec_txt[k:]
                 h.append(f"<td class='sec' rowspan='{sec_rows[r['sec']]}'><span>{sec_txt}</span></td>")
             if li == 0:
                 if idx in grp_span:

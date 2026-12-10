@@ -2,7 +2,7 @@
 
 - 맨 위: '목표 대비 지금' 두 칸 (가동률 · 수수료). 배터리 모양 게이지 + 목표 눈금 + 달성률.
 - 그 아래 얇은 한 줄: 유지보수 · 장비 종·대수 (보조 정보).
-- 쪽 제목과 영역 제목의 장식(아이콘 타일 · 꼬리표 · 그라데이션 밑줄)은 이 화면에서 뺌.
+- 영역 제목의 장식은 뺌. 쪽 제목은 2026-12-11부터 다른 메뉴와 같은 아이콘 제목.
 """
 import datetime as dt
 import html
@@ -17,9 +17,7 @@ from core.terms import w
 E = html.escape
 
 CSS = """<style>
-/* 제목 장식 줄이기 */
-.ph2 .ic, .ph2 .eb2, .ph2::after {display: none !important;}
-.ph2 {padding-bottom: 6px !important; margin-bottom: 6px !important; border-bottom: 0 !important;}
+/* 영역 제목 장식 줄이기 (쪽 제목은 2026-12-11 사용자: 다른 메뉴처럼 아이콘 제목) */
 .dh .ic {display: none !important;}
 .dh .tt {font-size: 19px !important;}
 .dh .tt::before {content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--sc);

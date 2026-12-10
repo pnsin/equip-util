@@ -384,6 +384,8 @@ def render_new() -> None:
         _reset(nd)
         st.rerun()
 
+    st.markdown("<style>.st-key-q_head [data-testid='stWidgetLabel']{justify-content:center;width:100%}"
+                ".st-key-q_head [data-testid='stWidgetLabel'] p{text-align:center}</style>", unsafe_allow_html=True)
     left, right = st.columns([1.75, 1], gap="large")
     with left:
         with st.container(border=True, key="q_head"):
@@ -394,9 +396,8 @@ def render_new() -> None:
             def _grp(label: str, spec, first: bool = False):
                 spec = [spec] * 1 if isinstance(spec, int) else list(spec)
                 spec = [1] * spec[0] if len(spec) == 1 else spec
-                cols = st.columns([sum(spec) * 0.035] + spec, vertical_alignment="center", gap="small")  # 이름표 칸 너비는 줄마다 같게
-                cols[0].markdown(f'<div class="q-grp">{label}</div>', unsafe_allow_html=True)
-                return cols[1:]
+                # 2026-12-11 사용자: 왼쪽 세로 이름표(견적정보·업체정보·TP담당)는 잘 안 읽혀서 뺌, 칸 이름은 가운데
+                return st.columns(spec, vertical_alignment="center", gap="small")
             # 순서: 견적 정보 → 업체 정보 → TP 담당자 정보 (2026-12-01 노신)
             r1 = _grp("견적정보", [1, 1, 1], first=True)  # 번호·일자·제목 (세 줄 모두 같은 칸 너비, 2026-12-01)
             r3 = _grp("업체정보", [1, 1, 1])  # 업체명·담당자·전화번호 (지역·진행여부·직급 칸은 뺌, 자동으로 채움 2026-12-01)
@@ -629,7 +630,6 @@ def render_new() -> None:
 
 def render_ledger() -> None:
     """업체 › 견적서 발급대장 (2026-11-10 견적서 작성과 따로 메뉴)."""
-    page_header("견적서 발급대장", "업체")
     _ledger()
 
 
@@ -693,23 +693,35 @@ def _year_of(df: pd.DataFrame) -> pd.Series:
 def _ledger() -> None:
     """견적서 발급대장: 발급한 견적서 목록을 보고 엑셀로 내려받기 (2026-11-10)."""
     df = db.load_quotes()
+    this_year = dt.date.today().year
+    years = sorted({int(y) for y in _year_of(df).dropna()} | {this_year}, reverse=True) if not df.empty else [this_year]
+    # 2026-12-11 사용자: 연도는 다른 메뉴처럼 제목 줄 맨 오른쪽 (유지보수·CS·교육 활동과 같은 모양)
+    with st.container(key="ql_head"):
+        hl, hr = st.columns([1, 1], vertical_alignment="center")
+        with hl:
+            page_header("견적서 발급대장", "업체")
+        with hr, st.container(key="tb_ledger", horizontal=True, horizontal_alignment="right", vertical_alignment="center"):
+            # 엑셀 버튼 두 개 + 연도 (연도는 맨 오른쪽). 버튼은 연도를 고른 뒤 채움
+            b_dl, b_up = st.empty(), st.empty()
+            # 2026-12-07 사용자: 연도는 드롭다운, 기본값은 올해
+            year = st.selectbox("연도", years, index=years.index(this_year), key="q_led_year", label_visibility="collapsed",
+                                format_func=lambda y: f"{y}년", width=130)
+    st.markdown("<style>.st-key-ql_head{position:relative;border-bottom:1px solid #DCD8CE;margin-bottom:18px;padding-bottom:12px}"
+                ".st-key-ql_head .ph2{border-bottom:none;margin-bottom:0}.st-key-ql_head .ph2::after{display:none}"
+                ".st-key-ql_head::after{content:'';position:absolute;left:0;bottom:-1px;width:120px;height:2px;border-radius:2px;"
+                "background:linear-gradient(90deg,#C9963F,transparent)}</style>", unsafe_allow_html=True)
     if df.empty:
         st.caption("아직 발급한 견적서가 없어요.")
         return
-    years = sorted({int(y) for y in _year_of(df).dropna()}, reverse=True) or [dt.date.today().year]
-    with st.container(horizontal=True, vertical_alignment="center"):
-        # 2026-12-07 사용자: 연도는 드롭다운, 기본값은 올해
-        this_year = dt.date.today().year
-        years = sorted(set(years) | {this_year}, reverse=True)
-        year = st.selectbox("연도", years, index=years.index(this_year), key="q_led_year", label_visibility="collapsed",
-                            format_func=lambda y: f"{y}년", width=130)
-        st.space("stretch")
-        cur = df[_year_of(df) == year]
-        st.download_button("발급대장 엑셀", lambda cur=cur, year=year: _ledger_xlsx(cur, year), file_name=f"견적서_발급대장_{year}.xlsx",
-                           icon=":material/download:", key="q_led_dl",
-                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    # 2026-12-11 사용자: 엑셀 버튼은 다른 메뉴와 같은 이름·크기 ('엑셀로 내려받기' · '엑셀 올리기' 162px), 제목 줄 안에
+    cur = df[_year_of(df) == year]
+    with b_dl.container(key="tb_xl_ql_dl", width="content"):
+        st.download_button("엑셀로 내려받기", lambda cur=cur, year=year: _ledger_xlsx(cur, year),
+                           file_name=f"견적서_발급대장_{year}.xlsx", icon=":material/download:", key="q_led_dl",
+                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", width=162)
+    with b_up.container(key="tb_xl_ql_up", width="content"):
         # 2026-12-08 사용자: 앱과 오프라인 엑셀을 같이 쓰는 동안, 팀원이 엑셀에 적은 견적서를 올려서 합침
-        if st.button("엑셀 올리기", icon=":material/upload:", key="q_led_up_btn"):
+        if st.button("엑셀 올리기", icon=":material/upload:", key="q_led_up_btn", width=162):
             st.session_state.q_led_upv = st.session_state.get("q_led_upv", 0) + 1
             st.dialog("발급대장 엑셀 올리기", width="large", on_dismiss="rerun")(_ledger_upload)()
     view = cur[list(LEDGER)].rename(columns=LEDGER).reset_index(drop=True)
