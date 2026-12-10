@@ -515,9 +515,12 @@ def test_cs_category_edu_range_and_people(store):
     s = cs.stats(cs.load(), D(2026, 12, 10))
     assert (s["ask"], s["edu"], s["people"], s["orgs"]) == (1, 2, 45, 2)
     assert cs.check({"date": D(2026, 5, 2), "end_date": D(2026, 5, 1), "title": "x"})
-    x = pd.read_excel(io.BytesIO(cs.to_excel(cs.load())))
-    assert list(x.columns[:6]) == ["구분", "활동일", "종료일", "기관·업체", "제목", "인원"]
-    assert x["인원"].sum() == 45
+    xs = pd.read_excel(io.BytesIO(cs.to_excel(cs.load())), sheet_name=None, header=3)
+    assert list(xs) == ["CS", "교육·투어"]
+    assert list(xs["CS"].columns[:4]) == ["순번", "날짜", "기관·업체", "지원 내용"] and len(xs["CS"]) == 1
+    e = xs["교육·투어"]
+    assert e["지원 날짜"].tolist()[:2] == ["2026-03-13", "2026-07-20 ~ 08-14"]  # 오래된 것부터, 기간은 ~
+    assert e.iloc[-1]["순번"] == "합계" and e.iloc[-1]["인원"] == 45
 
 
 def _same(a, b):
