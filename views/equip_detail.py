@@ -6,7 +6,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from core import calc, db, report
+from core import calc, db, report, seed
 from core.terms import w
 from ui_style import CHART_CONFIG, T, chart_layout, nice_step, empty_state, page_header, section_bar
 from views.common import period_picker
@@ -187,11 +187,12 @@ def render() -> None:
     if st.session_state.get("detail_sel") not in ids:
         st.session_state.detail_sel = ids[0]
     years = sorted({d.year for d in logs_all["start_date"].dropna()}) if not logs_all.empty else []
-    h1, h2, h3 = st.columns([0.9, 1.1, 1.2], vertical_alignment="bottom")  # 2026-12-10 사용자: 장비 칸은 제목줄 가운데, 알맞은 폭
+    h1, h2, h3 = st.columns([0.9, 1.1, 1.2], vertical_alignment="center")  # 2026-12-10 사용자: 장비 칸은 제목줄 가운데, 알맞은 폭
     with h1:
         page_header("장비별 가동률", "현황")
     with h3:
-        s, e, label, kind = period_picker("detail", ["월", "분기", "연"], "연", years=years, align="right")  # 2026-11-19 사용자: 월·분기·연만
+        s, e, label, kind = period_picker("detail", ["월", "분기", "연"], "연", years=years, align="right",
+                                       labels=False)  # 2026-12-11 사용자: 제목 줄에는 칸 이름 없이  # 2026-11-19 사용자: 월·분기·연만
     with h2:
         eid = st.selectbox("장비", ids, format_func=label_of.get, key="detail_sel", label_visibility="collapsed",
                            placeholder="장비 검색")
@@ -300,6 +301,7 @@ def render() -> None:
         if rows.empty:
             st.caption("이 기간에 실적이 없습니다.")
         else:
+            rows = rows.assign(purpose=rows["purpose"].map(seed.purpose_label))  # 2026-12-11 사용자: 저장값 '생산' → 화면은 '제조'
             st.dataframe(rows[["start_date", "end_date", "company", "purpose", "hours", "fee", "created_by"]].rename(
                 columns={"start_date": "시작일", "end_date": "종료일", "company": "업체", "purpose": "목적",
                          "hours": "시간(h)", "fee": "수수료", "created_by": "담당자"}),

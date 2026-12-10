@@ -103,14 +103,15 @@ CSS = """<style>
 .ic .bd {padding: .7rem .85rem .8rem;}
 .ic .nm {font-weight: 700; font-size: .95rem; line-height: 1.3; color: var(--ink); display: -webkit-box;
   -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.5em;}
-.ic .cd {display: flex; align-items: center; gap: .4rem; margin-top: .3rem; font-size: .82rem; font-variant-numeric: tabular-nums;}
+.ic .bd {text-align: center;}  /* 2026-12-11 사용자: 카드 안 글은 모두 가운데 */
+.ic .cd {display: flex; align-items: center; justify-content: center; gap: .4rem; margin-top: .3rem; font-size: .82rem; font-variant-numeric: tabular-nums;}
 /* 2026-11-18 사용자 요청: 이 번호가 아이튜브 번호인 걸 알 수 있게 'i-Tube No.' 이름표 + 더 밝은 글자색 */
 .it {flex: none; font-size: .68rem; font-weight: 700; padding: .08rem .45rem; border-radius: 6px; letter-spacing: .02em;
   background: #F2EFE9; color: #3A3833;}  /* 2026-11-23 지시서: 사진 카드 배지는 #F2EFE9 바탕 · #3A3833 글자 */
 .itn {font-weight: 700; letter-spacing: .03em; color: var(--ink);}
 .itn.no {font-weight: 500; color: var(--muted);}
 .ic .wh {font-size: .75rem; color: var(--muted); margin-top: .3rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
-.ic .bs {display: flex; gap: .3rem; margin-top: .55rem; flex-wrap: wrap; min-height: 1.36rem;}  /* 2026-11-19 배지 없는 카드도 같은 높이 */
+.ic .bs {display: flex; justify-content: center; gap: .3rem; margin-top: .55rem; flex-wrap: wrap; min-height: 1.36rem;}  /* 2026-11-19 배지 없는 카드도 같은 높이 */
 .bdg {font-size: .7rem; padding: .12rem .55rem; border-radius: 999px; background: #F2EFE9; color: #3A3833;}
 .bdg.e {background: var(--warn-bg); color: var(--warn);}
 .bdg.k {background: var(--accent-bg); color: var(--accent);}
@@ -232,12 +233,14 @@ def _gallery(eq: pd.DataFrame, info: dict) -> None:
         return
 
     units = _unit_codes(eq)
+    cen_of = db.equip_centers(eq)  # 2026-12-11 사용자: 센터는 정식 이름으로 (문백·오창 같은 줄임말 대신)
     if view == "목록":
         tbl = pd.DataFrame({
             "id": df["id"].astype(int),
             "장비명": df["name"], "i-Tube No.": [c or (f"호기별 {units[int(i)]}개" if int(i) in units else "")
                                                 for c, i in zip(df["code"], df["id"])], "대분류": df["group"],
-            "위치": df["location"].map(_short_loc), "관리자": df["manager"],
+            "센터": df["id"].map(lambda i: cen_of.get(int(i)) or _short_loc(db.to_str(df.loc[df["id"] == i, "location"].iloc[0]))),
+            "관리자": df["manager"],
             "사진": df["id"].map(lambda i: cnt["equip_photos"].get(int(i), 0)),
             "사양": df["id"].map(lambda i: cnt["equip_specs"].get(int(i), 0)),
             "자료": df["id"].map(lambda i: cnt["equip_docs"].get(int(i), 0)),
@@ -274,7 +277,7 @@ def _gallery(eq: pd.DataFrame, info: dict) -> None:
                 bs += f"<span class='bdg k'>세부 {len(kids_of[eid])}</span>"
             if not (n_doc or n_spec or img):
                 bs = "<span class='bdg e'>아직 비어 있어요</span>" + bs
-            who = " · ".join(x for x in (_short_loc(r.location), r.manager) if x)
+            who = " · ".join(x for x in (cen_of.get(eid) or _short_loc(r.location), r.manager) if x)
             code = f"<div class='cd'>{_itube(r.code, units.get(eid, 0))}</div>"
             with col, st.container(key=f"iccard_{eid}"):
                 st.markdown(f"<div class='ic'><div class='icph'>{ph}</div><div class='bd'><div class='nm' title='{e(r.name)}'>"

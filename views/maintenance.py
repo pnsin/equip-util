@@ -111,24 +111,24 @@ def render() -> None:
     edit_at = st.container()  # 2026-12-10 사용자: 입력 칸은 기록 표 위에
     action, out, gone = pick_table(
         view, "maint_tbl", table="maint", mask=mask, name_col="장비", add_label="기록 추가", add_at=add_at, edit_at=edit_at,
-        column_order=SHOW,
+        column_order=SHOW,  # 2026-12-11 사용자: 열 너비를 줄여 넓은 화면에서 옆으로 밀지 않아도 끝까지 보이게
         column_config={
             "연도": st.column_config.NumberColumn(min_value=2000, max_value=2100, step=1, format="%d", default=year,
-                                                width=70, help="비우면 수리일(없으면 고장일)의 해"),
-            "장비": st.column_config.SelectboxColumn(options=equip_opts, width=250),
-            "세부장비": st.column_config.TextColumn(width=120, help="예: 양극코터, 칠러(시설)"),
-            "고장일": st.column_config.DateColumn(format="YY.MM.DD", width=82),
-            "고장내용": st.column_config.TextColumn(width=190),
-            "수리일": st.column_config.DateColumn(format="YY.MM.DD", width=82),
-            "수리내용": st.column_config.TextColumn(width=190, help="기관 엑셀의 '유지보수 유형' 칸으로 나가요"),
-            "수리업체": st.column_config.TextColumn(width=100),
-            "비용(천원)": st.column_config.NumberColumn(min_value=0, step=1, format="localized", width=88),
-            "완료": st.column_config.SelectboxColumn(options=db.MAINT_DONE, width=82),
-            "담당자": st.column_config.SelectboxColumn(options=staff, width=72, help="비우면 장비 목록의 담당자"),
-            "구입용도": st.column_config.TextColumn(width=150, help="비우면 그 장비의 지난 구입용도"
+                                                width=56, help="비우면 수리일(없으면 고장일)의 해"),
+            "장비": st.column_config.SelectboxColumn(options=equip_opts, width=170),
+            "세부장비": st.column_config.TextColumn(width=72, help="예: 양극코터, 칠러(시설)"),
+            "고장일": st.column_config.DateColumn(format="YY.MM.DD", width=74),
+            "고장내용": st.column_config.TextColumn(width=115),
+            "수리일": st.column_config.DateColumn(format="YY.MM.DD", width=74),
+            "수리내용": st.column_config.TextColumn(width=115, help="기관 엑셀의 '유지보수 유형' 칸으로 나가요"),
+            "수리업체": st.column_config.TextColumn(width=80),
+            "비용(천원)": st.column_config.NumberColumn(min_value=0, step=1, format="localized", width=72),
+            "완료": st.column_config.SelectboxColumn(options=db.MAINT_DONE, width=64),
+            "담당자": st.column_config.SelectboxColumn(options=staff, width=60, help="비우면 장비 목록의 담당자"),
+            "구입용도": st.column_config.TextColumn(width=80, help="비우면 그 장비의 지난 구입용도"
                                                   + (f" (예: {', '.join(purposes[:3])})" if purposes else "")),
-            "기안문": st.column_config.TextColumn(width=170, help="예: 차세대에너지센터-1890"),
-            "비고": st.column_config.TextColumn(width=180),
+            "기안문": st.column_config.TextColumn(width=96, help="예: 차세대에너지센터-1890"),
+            "비고": st.column_config.TextColumn(width=70),
         })
     if action:
         o = out.rename(columns={v: k for k, v in COLS.items()})

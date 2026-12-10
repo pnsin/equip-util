@@ -320,10 +320,17 @@ def _download_body(key: str) -> None:
     if sel.empty and no_code.empty:
         empty_state("이 기간에는 실적이 없어요", f"{s:%Y-%m-%d} ~ {e:%Y-%m-%d}", icon="🗓️")
         return
-    m1, m2, m3 = st.columns(3)
-    m1.metric("실적", f"{len(sel):,}건")
-    m2.metric("사용시간", f"{sel['hours'].sum():,.0f} h")
-    m3.metric("장비", f"{sel['equip_code'].nunique():,}대")
+    # 2026-12-11 사용자: 요약 숫자 칸을 다른 화면(장비별 가동률 아래 칸)과 같은 모양으로 (굵은 숫자 + 작은 단위)
+    tiles = [("실적", f"{len(sel):,}", "건"), ("사용시간", f"{sel['hours'].sum():,.0f}", "h"),
+             ("장비", f"{sel['equip_code'].nunique():,}", "대")]
+    st.markdown(
+        "<style>.itt{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:2px 0 6px}"
+        ".itt>div{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:.9rem .6rem;text-align:center}"
+        ".itt .l{font-size:.8rem;color:var(--muted)}.itt .v{font-size:1.6rem;font-weight:700;color:var(--ink);"
+        "font-variant-numeric:tabular-nums;white-space:nowrap}.itt .v small{font-size:.95rem;font-weight:600;color:var(--muted);"
+        "margin-left:3px}@media (max-width:640px){.itt{gap:8px}.itt .v{font-size:1.25rem}.itt .v small{font-size:.8rem}}</style>"
+        "<div class='itt'>" + "".join(f"<div><div class='l'>{lb}</div><div class='v'>{v}<small>{u}</small></div></div>"
+                                      for lb, v, u in tiles) + "</div>", unsafe_allow_html=True)
     if not no_code.empty:
         names = ", ".join(sorted(set(no_code["equip_name"])))
         st.caption(f"ITUBE번호가 없는 장비 실적 {len(no_code)}건은 장비번호 '-'로 들어가요: {names}")

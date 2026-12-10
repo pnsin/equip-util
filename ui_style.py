@@ -677,8 +677,41 @@ _SLATE_CSS = """<style>
 </style>"""
 
 
+# 2026-12-11 사용자: 모든 메뉴의 도구 줄(센터 · 찾기 · ○○ 추가 · 엑셀)을 유지보수와 같은 모양으로.
+# 키 이름 tb_<화면> = 도구 줄, tb_add_<화면> = 추가 버튼 자리, tb_xl_<키> = 엑셀 받기·올리기 (views.common.excel_box)
+# 휴대폰에서는 추가·엑셀 두 버튼이 한 줄에 반씩 (유지보수 · CS·교육 활동도 같이)
+_TOOLS_CSS = """<style>
+[class*="st-key-tb_"]:not([class*="st-key-tb_add_"]):not([class*="st-key-tb_xl_"]) {align-items: center; gap: .5rem; flex-wrap: wrap;}
+[class*="st-key-tb_add_"], [class*="st-key-tb_xl_"] {margin-left: 6px;}
+[class*="st-key-tb_add_"] button, [class*="st-key-tb_xl_"] button {height: 40px; min-height: 40px; border-radius: 12px; font-weight: 700;
+  white-space: nowrap; padding: 0 12px;}
+[class*="st-key-tb_add_"] button p, [class*="st-key-tb_xl_"] button p {font-weight: 700;}
+[class*="st-key-tb_xl_"] button {width: 162px; justify-content: center;}
+@media (min-width: 641px) {  /* 센터 버튼은 유지보수처럼 조금 작게 (한 줄에 다 들어가게) */
+  [class*="st-key-tb_"] [class*="st-key-cpk_"] [data-testid="stButtonGroup"] button {padding: 0 11px !important; min-height: 36px; height: 36px;}
+  [class*="st-key-tb_"] [class*="st-key-cpk_"] [data-testid="stButtonGroup"] button p {font-size: .84rem;}
+}
+@media (max-width: 640px) {
+  [class*="st-key-tb_add_"], [class*="st-key-tb_xl_"],
+  .st-key-mt_tools .st-key-mt_add, .st-key-mt_tools .st-key-maint_xlsx,
+  .st-key-cs_tools .st-key-cs_new, .st-key-cs_tools .st-key-cs_xlsx {
+    flex: 1 1 calc(50% - .3rem) !important; width: auto !important; min-width: 0 !important; margin-left: 0 !important;}
+  [class*="st-key-tb_add_"] button, [class*="st-key-tb_xl_"] button,
+  .st-key-mt_tools .st-key-mt_add button, .st-key-mt_tools .st-key-maint_xlsx button,
+  .st-key-cs_tools .st-key-cs_new button, .st-key-cs_tools .st-key-cs_xlsx button {width: 100% !important;}
+  [class*="st-key-tb_add_"] [data-testid="stElementContainer"], [class*="st-key-tb_add_"] .stButton {width: 100% !important;}
+  [class*="st-key-tb_"] [data-testid="stTextInputRootElement"], .st-key-mt_tools [data-testid="stTextInputRootElement"],
+  .st-key-cs_tools [data-testid="stTextInputRootElement"] {width: 100% !important;}
+  [class*="st-key-tb_"] [data-testid="stElementContainer"]:has([data-testid="stTextInput"]),
+  .st-key-mt_tools [data-testid="stElementContainer"]:has([data-testid="stTextInput"]),
+  .st-key-cs_tools [data-testid="stElementContainer"]:has([data-testid="stTextInput"]) {flex: 1 1 100% !important; width: 100% !important;}
+}
+</style>"""
+
+
 def apply_style():
     st.markdown(_CSS, unsafe_allow_html=True)
+    st.markdown(_TOOLS_CSS, unsafe_allow_html=True)
     if THEME_NAME.startswith("clean") or THEME_NAME in ("slate", "paper"):
         st.markdown(_CLEAN_CSS, unsafe_allow_html=True)
     if THEME_NAME in ("slate", "paper"):
