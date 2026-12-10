@@ -26,7 +26,7 @@ import sys  # noqa: E402
 
 from core import calc, chargers, db, status, photos, itube, perf_export, period, quote_doc, quotes, rules, seed  # noqa: E402
 from views import (calendar_entry, charger_board, coming_soon, companies, common, dashboard, entry, equip_detail,  # noqa: E402
-                   equip_info, equip_status, equipment, export,
+                   entry_grid, equip_info, equip_status, equipment, export,
                    input_page, maintenance, quote,
                    records, settings, staff, trash)
 from core import cs as cs_core  # noqa: E402
@@ -40,7 +40,7 @@ from core.terms import w  # noqa: E402
 # (예: "module 'core.db' has no attribute 'load_companies'"), 파일이 바뀐 모듈은 다시 읽어 옴.
 # core 를 먼저, 그것을 쓰는 views 를 나중에 읽어야 views 가 새 core 함수를 가리킴.
 for _m in (ui_style, seed, db, photos, calc, period, chargers, status, rules, itube, perf_export, quote_doc, quotes, cs_core, health, common,
-           calendar_entry, charger_board, equip_status,
+           calendar_entry, entry_grid, charger_board, equip_status,
            coming_soon, entry, input_page, maintenance, quote, companies, dashboard_v2, dashboard,
            equip_detail, equip_info, cs_view,
            equipment, export, records, settings, staff, trash, health_view):
