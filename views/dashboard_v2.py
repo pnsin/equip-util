@@ -116,17 +116,20 @@ def top(year: int, y_tot: dict, kpi: dict, fee: float, eok, won_short) -> None:
           f'{f"{fr:.1f}%" if fr is not None else "–"}</b></div></div></div>')
     eq = db.load_equipment(full=True)
     names = dict(zip(eq["id"].astype(int), eq["name"]))
-    mt = db.load_maint()  # 최근 날짜부터
+    mt = db.load_maint()  # 연도 최근부터 · 같은 해는 등록 순서
+    # 2026-12-10: 기관 양식에는 날짜 칸이 없음 → 올해 건수 = 유지보수 연도, 달별 건수 = 앱 등록일 (엑셀에서 옮긴 줄은 등록일 없음)
+    yr_all = mt[mt["year"] == year] if not mt.empty else mt
     mt = mt[mt["date"].map(bool)] if not mt.empty else mt
     today = dt.date.today()
     rm = today.month if year == today.year else 12  # 기준 달 (지난 해를 보면 12월)
     pm_y, pm = (year, rm - 1) if rm > 1 else (year - 1, 12)
     n_of = (lambda y, m: int(mt["date"].map(lambda d: d.year == y and d.month == m).sum())) if not mt.empty else (lambda y, m: 0)
-    yr = mt[mt["date"].map(lambda d: d.year == year)] if not mt.empty else mt
+    yr = yr_all
     if len(yr):
-        r0 = yr.iloc[0]
+        r0 = yr.iloc[-1]  # 가장 최근에 등록한 기록
         eid = r0["equip_id"]
-        last = (f'<div class="v d">{r0["date"]:%m.%d}</div>'
+        top_line = f'{r0["date"]:%m.%d}' if r0["date"] else E(r0["content"] or "—")
+        last = (f'<div class="v d">{top_line}</div>'
                 f'<div class="s">{E(names.get(int(eid), "") if pd.notna(eid) else (r0["equip_ref"] or ""))}</div>')
     else:
         last = '<div class="v d">—</div><div class="s">아직 없어요</div>'
