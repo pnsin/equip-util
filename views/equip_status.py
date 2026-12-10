@@ -270,8 +270,9 @@ def _frame(w0: dt.date, w1: dt.date, md: int, today: dt.date) -> tuple[set, floa
         e = min(wm + dt.timedelta(days=6), w1)
         n = (e - d).days + 1
         if d.weekday() == 0 or (d == w0 and n >= 3):
-            # 기간 끝에서 잘린 주는 오른쪽 끝, 기간 첫날부터 잘린 주는 왼쪽 끝에 붙여 글자가 안 잘리게 (휴대폰)
-            pos = "r" if (n < 7 and e == w1) or n < 3 else ("l" if d.weekday() else "c")
+            # 주 이름은 언제나 그 주 날짜들 가운데 (2026-12-10 사용자: 달 처음·끝의 잘린 주도).
+            # 2일 이하로 짧게 잘린 끝 주만 글자가 잘리지 않게 오른쪽 끝에 붙임
+            pos = "c" if n >= 3 else "r"
             tw = " tw" if wm == mon else ""
             hd.append(f"<div class='wk {pos}{tw}' style='left:{pc(d):.3f}%;width:{n / span * 100:.3f}%'><span>{d.month}월 {d.day}일<em> ({week_no(wm)}주차)</em></span></div>")
         if span <= 35:  # 날짜 줄 (1주는 요일도)
