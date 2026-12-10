@@ -92,6 +92,9 @@ TABLES = {
         ("cost", "비용(원)"),  # 2026-11-05 추가
         # 2026-12-10 기관 '유지보수 현황' 엑셀 양식에 맞춤 (date 는 이제 화면에 없는 등록일, kind·note·cost 는 안 씀)
         ("year", "유지보수연도"), ("purpose", "구입용도"), ("doc", "기안문"), ("cost_k", "유지보수비용(천원)"),
+        # 2026-12-10 팀 유지보수 관리 시트 칸 (고장·수리 이력). content = 수리내용(= 기관 양식 '유지보수 유형'), note = 비고
+        ("sub", "세부장비"), ("fail_date", "고장발생일"), ("fail", "고장내용"), ("fix_date", "수리일자"),
+        ("vendor", "수리업체"), ("done", "완료여부"),
     ]),
     # 2026-11-04 CS활동 (업체 대상 문의·방문·기술지원 등). 관련 장비는 장비ID를 쉼표로 이어 저장
     "cs": ("CS활동", [
@@ -2186,7 +2189,8 @@ def _count_channels(text: str) -> int | str:
 
 # ── 유지보수 ────────────────────────────────────────────────────
 
-MAINT_TEXT = ("kind", "content", "staff", "note", "purpose", "doc")
+MAINT_TEXT = ("kind", "content", "staff", "note", "purpose", "doc", "sub", "fail", "vendor", "done")
+MAINT_DONE = ["완료", "일부 완료", "미완료"]
 
 
 def load_maint() -> pd.DataFrame:
@@ -2196,7 +2200,8 @@ def load_maint() -> pd.DataFrame:
     df["id"] = pd.to_numeric(df["id"], errors="coerce")
     df = df.dropna(subset=["id"])
     df["id"] = df["id"].astype("int64")
-    df["date"] = df["date"].map(to_date)
+    for c in ("date", "fail_date", "fix_date"):
+        df[c] = df[c].map(to_date)
     df["equip_id"] = pd.to_numeric(df["equip_id"], errors="coerce").astype("Int64")
     for c in MAINT_TEXT + ("equip_ref",):
         df[c] = df[c].map(to_str)
@@ -2205,7 +2210,8 @@ def load_maint() -> pd.DataFrame:
     old = df["cost"].astype("Float64") / 1000  # 옛 '비용(원)' 만 있는 줄
     df["cost_k"] = k.where(k.notna(), old).astype("Float64")
     y = pd.to_numeric(df["year"], errors="coerce")
-    df["year"] = y.where(y.notna(), df["date"].map(lambda d: d.year if d else None)).astype("Int64")
+    guess = [(f or g or d).year if (f or g or d) else None for f, g, d in zip(df["fix_date"], df["fail_date"], df["date"])]
+    df["year"] = y.where(y.notna(), pd.Series(guess, index=df.index, dtype="Float64")).astype("Int64")
     df["_y"] = df["year"].fillna(10 ** 5)  # 연도 없는 줄은 맨 위
     return df.sort_values(["_y", "id"], ascending=[False, True]).drop(columns="_y").reset_index(drop=True)
 
@@ -2239,8 +2245,10 @@ def save_maint(edited: pd.DataFrame) -> int:
         eid = to_num(r.get("equip_id"))
         rec["equip_id"] = int(eid) if eid is not None else ""
         rec["equip_ref"] = names.get(int(eid), "") if eid is not None else to_str(r.get("equip_ref"))
-        if not (rec["equip_id"] != "" or rec["equip_ref"] or rec["content"] or rec["doc"] or rec["kind"]):
+        if not (rec["equip_id"] != "" or rec["equip_ref"] or rec["content"] or rec["doc"] or rec["kind"] or rec["fail"]):
             continue
+        rec["fail_date"] = to_date(r.get("fail_date")) or ""
+        rec["fix_date"] = to_date(r.get("fix_date")) or ""
         rid = to_num(r.get("id"))
         is_new = not (rid is not None and int(rid) in old_ids)
         d = to_date(r.get("date"))
@@ -2250,7 +2258,8 @@ def save_maint(edited: pd.DataFrame) -> int:
         k = to_num(r.get("cost_k"))
         rec["cost_k"] = (int(k) if float(k).is_integer() else float(k)) if k is not None else ""
         y = to_num(r.get("year"))
-        rec["year"] = int(y) if y is not None else (today.year if is_new else "")
+        when = rec["fix_date"] or rec["fail_date"]
+        rec["year"] = int(y) if y is not None else (when.year if when else (today.year if is_new else ""))
         if eid is not None:
             chain, cur = [], int(eid)  # 세부장비면 소속 장비의 기본값도 봄
             while cur is not None and cur not in chain:
