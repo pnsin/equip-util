@@ -43,6 +43,8 @@ CSS = """<style>
 .st-key-cs_head {border-bottom: 1px solid #DCD8CE; margin-bottom: 18px;}
 .st-key-cs_head .ph2 {border-bottom: none; margin-bottom: 0;}
 .st-key-cs_head {position: relative;}
+/* 찾기 · 실적 등록 · 엑셀 사이 숨 쉴 틈 (사용자 2026-12-10) */
+.st-key-cs_tools .st-key-cs_new, .st-key-cs_tools .st-key-cs_xlsx {margin-left: 12px;}
 .st-key-cs_head .ph2::after {display: none;}
 .st-key-cs_head::after {content: ''; position: absolute; left: 0; bottom: -1px; width: 120px; height: 2px;
   border-radius: 2px; background: linear-gradient(90deg, #C9963F, transparent);}
@@ -50,7 +52,7 @@ CSS = """<style>
 .st-key-cs_head [data-testid="stMarkdownContainer"] p {margin: 0;}
 .st-key-cs_head .cs-pill {line-height: 22px;}
 .st-key-cs_head [data-testid="stElementContainer"]:has(.cs-pills) {width: auto !important;}
-.st-key-cs_head [data-baseweb="select"] > div {border-radius: 999px !important; background: #F2EFE9 !important;
+.st-key-cs_head [data-testid="stSelectbox"] [role="group"] {border-radius: 999px !important; background: #F2EFE9 !important;
   border-color: var(--line) !important; font-weight: 800; min-height: 36px;}
 /* 입력 창 맨 위: 구분 · 파트 · 센터를 연한 띠 하나에 */
 .st-key-cs_top {background: #F6F3EE; border-radius: 14px; padding: 7px 10px; margin-top: -1.6rem; flex-wrap: wrap;}

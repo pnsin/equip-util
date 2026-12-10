@@ -288,6 +288,9 @@ _CSS = """
   [data-testid="stSidebar"] hr { border-color: var(--side-line); }
   [data-testid="stSidebar"] .stButton button:hover, [data-testid="stSidebar"] .stButton button:hover p { color: var(--side-ink); border-color: var(--side-dim); }
 
+  /* ---------- 연도 고르는 칸: 글자는 가운데 (사용자 2026-12-10) ---------- */
+  [class*="st-key-"][class*="_year"] [data-testid="stSelectbox"] input { text-align: center; padding-left: 1.6rem; }
+
   /* ---------- 되돌리기 띠 ---------- */
   .st-key-undo_bar { background: var(--accent-bg); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
         border-radius: 6px; padding: .35rem .5rem .35rem .9rem; margin: 0 0 .8rem 0; }
