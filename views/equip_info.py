@@ -641,7 +641,7 @@ def _unit(eid: int, eq: pd.DataFrame, info: dict, in_list: bool = False) -> None
 
 
 def render() -> None:
-    page_header("장비 정보", GROUP)
+    page_header("장비 카드", GROUP)
     st.markdown(CSS, unsafe_allow_html=True)
     eq = db.load_equipment()
     if eq.empty:

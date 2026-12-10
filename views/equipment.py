@@ -37,6 +37,9 @@ RATE = {"spec": "견적 용량", "unit": "단위", "price_req": "의뢰 단가",
 
 CSS = """<style>
 .eq-sum {display:flex; flex-wrap:wrap; gap:.5rem; margin:-.2rem 0 1rem;}
+.ph2 .eq-sum {margin:0; justify-content:flex-end;}
+@media (max-width:640px) {.ph2:has(.eq-sum) {flex-wrap:wrap;} .ph2 > div:has(> .eq-sum) {margin-left:0 !important; flex-basis:100%;}
+  .ph2 .eq-sum {justify-content:flex-start;}}
 .eq-sum .p {display:flex; align-items:baseline; gap:.45rem; padding:.45rem .95rem; border-radius:999px;
   background:var(--panel); border:1px solid var(--line); box-shadow:var(--card-shadow); font-size:.85rem; color:var(--muted);}
 .eq-sum .p b {font-size:1.05rem; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums;}
@@ -54,7 +57,7 @@ def _tree_mark(depth: int) -> str:
     return "" if depth <= 0 else "　" * (depth - 1) + "└"
 
 
-def _summary(eq: pd.DataFrame) -> None:
+def _summary(eq: pd.DataFrame) -> str:
     top = eq[eq["depth"] == 0]
     sub = eq[eq["depth"] > 0]
     # 2026-11-19: 번호 없는 시스템이라도 안의 장비가 i-Tube 번호를 가지면 (예: 방폭챔버 4대 묶음) '번호 없음'에서 뺌
@@ -63,9 +66,9 @@ def _summary(eq: pd.DataFrame) -> None:
     # 2026-11-19: 줄 수(장비 37·세부장비 85) 대신 종·대수 (종합 현황·엑셀 요약과 같은 세는 법)
     tot = dict(count_summary(eq)[0])["센터별"].iloc[-1]
     pills = [("a", "종", int(tot["종"])), ("a", "대수", int(tot["대수"])), ("w", "ITUBE번호 없음", len(unreg))]
-    st.markdown("<div class='eq-sum'>" + "".join(
-        f"<div class='p {c}'>{html.escape(t)}<b>{n:,}</b></div>" for c, t, n in pills) + "</div>",
-        unsafe_allow_html=True)
+    # 2026-12-10 사용자: 종·대수 알약은 제목 줄 맨 오른쪽에
+    return "<div class='eq-sum'>" + "".join(
+        f"<div class='p {c}'>{html.escape(t)}<b>{n:,}</b></div>" for c, t, n in pills) + "</div>"
 
 
 def count_summary(eq: pd.DataFrame) -> tuple[list[tuple[str, pd.DataFrame]], list[str]]:
@@ -110,17 +113,18 @@ def count_summary(eq: pd.DataFrame) -> tuple[list[tuple[str, pd.DataFrame]], lis
 
 
 def _page(title: str) -> tuple[pd.DataFrame, dict]:
-    page_header(title, "정보")
+    eq = db.load_equipment(full=True)
     st.markdown(CSS, unsafe_allow_html=True)
+    page_header(title, "정보", right_html=_summary(eq))
     msg = st.session_state.pop("equip_saved", None)
     if msg:
         st.toast(msg, icon=":material/check_circle:")
-    return db.load_equipment(full=True), db.get_settings()
+    return eq, db.get_settings()
 
 
 def render() -> None:
     """정보 › 장비 목록 (2026-11-10 수수료 단가는 따로 메뉴)."""
-    eq, cfg = _page("장비 목록")
+    eq, cfg = _page("장비 정보")
     _devices(eq, cfg)
 
 
@@ -131,7 +135,6 @@ def render_prices() -> None:
 
 def _devices(eq: pd.DataFrame, cfg: dict) -> None:
     """① 장비 목록: 평소엔 잠겨 있고 '선택'한 줄만 고쳐 저장 / 삭제 (2026-11-10)."""
-    _summary(eq)
     label_of = dict(zip(eq["id"].astype(int), eq["label"]))
     view = eq[list(COLS)].rename(columns=COLS)
     view.insert(1, TREE, [_tree_mark(d) for d in eq["depth"]])

@@ -64,7 +64,7 @@ def _brn_box(found: list[dict]) -> None:
     if bad:
         st.error("사업자등록번호는 숫자 10자리예요: " + ", ".join(bad))
     with st.container(horizontal=True, horizontal_alignment="center"):
-        if st.button(f"업체 목록에 저장 ({len(typed)})" if typed else "업체 목록에 저장", type="primary",
+        if st.button(f"업체 정보에 저장 ({len(typed)})" if typed else "업체 정보에 저장", type="primary",
                      icon=":material/save:", key=f"hc_brn_go_{_ver()}", disabled=not typed or bool(bad)):
             db.set_company_brn(typed)
             _done()

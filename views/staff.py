@@ -13,7 +13,7 @@ TEXT = ("부서", "팀", "이름", "직급", "내선번호", "담당업무", "�
 
 
 def render() -> None:
-    page_header("담당자", "정보")
+    page_header("팀원 정보", "정보")
     msg = st.session_state.pop("staff_saved", None)
     if msg:
         st.toast(msg, icon=":material/check_circle:")
@@ -29,7 +29,7 @@ def render() -> None:
     top.space("stretch")
     add_at = top.container(width="content")
     with top:
-        excel_box("staff_xl", staff, {k: v for k, v in COLS.items() if k != "id"}, "담당자", _apply_xl)
+        excel_box("staff_xl", staff, {k: v for k, v in COLS.items() if k != "id"}, "팀원", _apply_xl)
     view = staff[list(COLS)].rename(columns=COLS)
     # 빈 목록이면 열 형식을 알 수 없어 편집기가 오류를 내므로 형식을 고정
     view = view.astype({c: "string" for c in TEXT} | {"id": "Int64"})
