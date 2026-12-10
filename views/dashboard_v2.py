@@ -30,7 +30,7 @@ CSS = """<style>
 .dct {border-left: 0 !important; padding-left: 0 !important; color: var(--muted) !important; font-weight: 700 !important;}
 
 /* 목표 대비 지금 */
-.kh {display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 6px 0 12px;}
+.kh {margin: 6px 0 12px;}
 /* 2026-12-10 사용자: 다른 칸에 비해 너무 커서 줄임 + 달성률을 큰 숫자 옆에 같은 크기로 + 제목은 왼쪽 칸으로 (아래 줄 첫 칸과 같은 모양·너비) */
 .kc {display: grid; grid-template-columns: var(--lw) 1fr; background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
   overflow: hidden; text-align: center; font-variant-numeric: tabular-nums;}
@@ -59,7 +59,8 @@ CSS = """<style>
   color: #55514A; white-space: nowrap;}
 
 /* 보조 정보 한 줄: 같은 크기 칸으로 나눔 (2026-11-23 사용자 B안) */
-.ks {display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 0 0 18px;}
+.ks {margin: 0 0 14px;}
+.ks > div {height: 100%;}
 .ks > div {display: grid; grid-template-columns: repeat(var(--n), 1fr); background: var(--panel); border: 1px solid var(--line);
   border-radius: 14px; overflow: hidden; font-variant-numeric: tabular-nums; min-height: 92px;}
 .ks .cl {display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 10px 6px;
@@ -72,7 +73,6 @@ CSS = """<style>
 .ks .cl:first-child .v, .ks .cl:first-child .v small {color: var(--c);} .ks .cl:first-child .v {font-size: 28px;}
 .ks .v.d {font-size: 17px;}
 .ks .s {font-size: 12px; color: var(--muted); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
-@media (max-width: 900px) {.kh, .ks {grid-template-columns: 1fr; gap: 10px;}}
 @media (max-width: 640px) {
   .kc .lb {font-size: 12px; padding: 8px 4px;} .kc .lb b {font-size: 16px;}
   .kc .bd {padding: 10px 12px 14px;} .kc .row {gap: 10px; margin: 0 0 22px;}
@@ -110,7 +110,8 @@ def _two_lines(name: str) -> str:
     return E(name)
 
 
-def top(year: int, y_tot: dict, kpi: dict, fee: float, eok, won_short) -> None:
+def top(year: int, y_tot: dict, kpi: dict, fee: float, eok, won_short, left, right) -> None:
+    """2026-12-10 사용자: 두 줄 배치. 왼쪽 = 가동률 칸 · 유지보수 줄 (아래에 장비 가동률), 오른쪽 = 수수료 칸 · 종·대수 줄."""
     from views.equipment import count_summary
     gu, gf = float(kpi["util_total"] or 0), float(kpi["fee"] or 0)
     u = float(y_tot["util"] or 0)
@@ -160,4 +161,6 @@ def top(year: int, y_tot: dict, kpi: dict, fee: float, eok, won_short) -> None:
     cs = [r for r in rows if r["센터"] != "합계"]
     s2 = (f'<div style="--c:#4A6B5D;--cb:#EBF2EE;--n:{len(cs) + 1}">' + cell("장비 전체", jd(tot["종"], tot["대수"]))
           + "".join(cell(_two_lines(r["센터"]), jd(r["종"], r["대수"]), "cn") for r in cs) + '</div>')
-    st.markdown(CSS + f'<div class="kh">{c1}{c2}</div><div class="ks">{s1}{s2}</div>', unsafe_allow_html=True)
+    st.markdown(CSS, unsafe_allow_html=True)
+    left.markdown(f'<div class="kh">{c1}</div><div class="ks">{s1}</div>', unsafe_allow_html=True)
+    right.markdown(f'<div class="kh">{c2}</div><div class="ks">{s2}</div>', unsafe_allow_html=True)
