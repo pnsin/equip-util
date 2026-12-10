@@ -11,80 +11,33 @@ import streamlit as st
 
 from core import cs, db
 from ui_style import empty_state, page_header
-from views.common import new_company_dialog, pin_table, unpin
+from views.common import pin_table, unpin
 
 E = html.escape
 WD = "월화수목금토일"
-PAGE = 30
 
 CSS = """<style>
-.cs-stats {display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; margin: .2rem 0 1rem;}
-/* 2026-11-10 넓은 칸에 글자·숫자를 한 줄로 */
-.cs-stat {display: flex; align-items: center; justify-content: center; gap: 18px; background: var(--panel); border-radius: 18px;
-  padding: 16px 28px; min-width: 260px;
-  box-shadow: 0 4px 16px rgba(25, 25, 24, .04); border: 1px solid var(--line); transition: all 0.25s ease;}
-@media (max-width: 640px) {.cs-stats {display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;}
-  .cs-stat {min-width: 0; padding: 10px 6px; gap: 2px; border-radius: 14px; flex-direction: column;}
-  .cs-stat span {white-space: nowrap;}}
-.cs-stat:hover {transform: translateY(-2px); box-shadow: 0 12px 24px rgba(25, 25, 24, .08); border-color: color-mix(in srgb, var(--accent) 30%, var(--line));}
-.cs-stat b {display: block; order: 2; font-size: 2rem; font-weight: 800; line-height: 1.15; color: var(--ink);
-  font-variant-numeric: tabular-nums;}
-.cs-stat span {order: 1; font-size: 1.15rem; font-weight: 700; color: #3A3833;}
-.cs-stat b small {font-size: .9rem; font-weight: 700; margin-left: 2px; color: var(--muted);}
-@media (max-width: 640px) {.cs-stats .cs-stat span {font-size: .74rem;} .cs-stats .cs-stat b {font-size: 1.35rem;}
-  .cs-stats .cs-stat b small {font-size: .7rem;}}
-.cs-stat em {font-style: normal; font-size: .72rem; font-weight: 700; color: #C26344; margin-left: 6px;}
+/* 2026-12-10 사용자: 숫자는 제목 줄 오른쪽에 작게 — 2026년 · CS 활동 n건 · 교육/투어 n건 (n명) */
+.cs-pills {display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end;}
+.cs-pill {background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px;
+  font-size: .86rem; font-weight: 600; color: #55514A; white-space: nowrap;}
+.cs-pill b {font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums;}
+.cs-pill.y {background: #F2EFE9; font-weight: 800; color: var(--ink);}
+.cs-pill.c b {color: #2E7FB0;} .cs-pill.e b {color: #B9761A;}
+@media (max-width: 640px) {.cs-pill {padding: 4px 9px; font-size: .74rem;}}
 .st-key-cs_tools {align-items: center; gap: .5rem; flex-wrap: wrap;}
 .st-key-cs_tools [data-testid="stButtonGroup"] button {border-radius: 999px !important; height: 34px; min-height: 0;
   padding: 0 14px; background: var(--panel); border: 1px solid var(--line) !important;}
 .st-key-cs_tools [data-testid="stButtonGroup"] button p {font-size: .84rem; font-weight: 600; color: #55514A;}
 .st-key-cs_tools [data-testid="stButtonGroup"] button[aria-checked="true"] p {color: #fff !important;}
-.st-key-cs_tools .st-key-cs_q {flex: 1 1 200px; min-width: 180px;}
-.st-key-cs_tools .st-key-cs_new button {background: var(--accent); color: #fff; border: none; border-radius: 12px;
+.st-key-cs_tools [data-testid="stButtonGroup"] button {height: 40px; padding: 0 22px; min-width: 76px;}
+.st-key-cs_tools [data-testid="stButtonGroup"] button p {font-size: .95rem; font-weight: 700;}
+.st-key-cs_tools .st-key-cs_xlsx button {height: 40px; border-radius: 12px; font-weight: 700;}
+.st-key-cs_tools .st-key-cs_new button {height: 40px; background: var(--accent); color: #fff; border: none; border-radius: 12px;
   font-weight: 700; box-shadow: 0 3px 10px rgba(217, 119, 87, .25);}
 .st-key-cs_tools .st-key-cs_new button p {color: #fff; font-weight: 700;}
-/* 카드 */
-.st-key-cs_list {gap: 9px !important;}
-div[class*="st-key-cs_card_"] {position: relative; background: var(--panel); border-radius: 16px; padding: 12px 16px 12px 20px;
-  box-shadow: 0 4px 16px rgba(25, 25, 24, .04); border: 1px solid var(--line); transition: all 0.25s ease;}
-div[class*="st-key-cs_card_"]:hover {box-shadow: 0 12px 24px rgba(25, 25, 24, .08); transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 30%, var(--line));}
-div[class*="st-key-cs_card_"]::before {content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 4px;
-  border-radius: 4px; background: var(--kc, #F2EFE9);}
-div[class*="st-key-cs_card_"].sel, div[class*="st-key-cs_card_"]:has(.cs-sel) {box-shadow: inset 0 0 0 2px var(--accent), 0 6px 18px rgba(217, 119, 87, .12);}
-div[class*="st-key-cs_card_"] [data-testid="stMarkdownContainer"] {margin: 0 !important;}
-div[class*="st-key-cs_card_"] div[class*="st-key-cs_open_"] {position: absolute !important; inset: 0; z-index: 2; margin: 0;}
-div[class*="st-key-cs_card_"] div[class*="st-key-cs_open_"] button {width: 100%; height: 100%; opacity: 0; cursor: pointer;}
-.cs-c {display: flex; align-items: center; gap: 16px;}
-.cs-d {width: 46px; text-align: center; color: var(--muted); font-size: .74rem; line-height: 1.2; flex: none;}
-.cs-d b {display: block; font-size: 1.25rem; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums;}
-.cs-b {flex: 1; min-width: 0;}
-.cs-t {font-weight: 700; font-size: .95rem; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
-.cs-m {font-size: .8rem; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
-.cs-tag {display: inline-block; font-size: .72rem; font-weight: 700; padding: 1px 9px; border-radius: 999px; margin-right: 7px;
-  vertical-align: 1px;}
-.cs-tag.edu {background: #FDF2E2; color: #B9761A;} .cs-tag.ask {background: #E6F3FB; color: #2E7FB0;}
-.cs-d i {display: block; font-style: normal; font-size: .7rem; color: var(--muted);}
-.cs-eq {display: inline-block; font-size: .72rem; padding: 0 8px; border-radius: 6px; background: #F2EFE9; color: #55514A; margin-left: 5px;}
-.cs-who {width: 58px; text-align: right; font-size: .78rem; color: var(--muted); flex: none; white-space: nowrap;
-  overflow: hidden; text-overflow: ellipsis;}
-.st-key-cs_more button {border: none; background: transparent; color: var(--accent); font-weight: 700;}
-/* 입력 카드 */
-.st-key-cs_wrap > [data-testid="stHorizontalBlock"] {align-items: flex-start !important;}
-.st-key-cs_panel {position: sticky !important; top: 4.2rem; max-height: calc(100vh - 5.2rem); overflow-y: auto !important;
-  scrollbar-width: thin; background: var(--panel); border-radius: 20px; padding: 16px 16px 14px; gap: .55rem;
-  box-shadow: 0 2px 4px rgba(25, 25, 24, .04), 0 12px 32px rgba(25, 25, 24, .08); animation: csIn .18s ease-out;}
-@keyframes csIn {from {opacity: 0; transform: translateX(10px);} to {opacity: 1; transform: none;}}
-@media (max-width: 1300px) {
-  .st-key-cs_wrap > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.st-key-cs_panel) {
-    position: fixed !important; right: 16px; top: 4.2rem; width: 380px !important; flex: none !important; z-index: 900;}
-  .st-key-cs_wrap > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:not(:has(.st-key-cs_panel)) {
-    width: 100% !important; flex: 1 1 100% !important;}
-  .st-key-cs_panel {box-shadow: 0 18px 48px rgba(25, 25, 24, .14) !important;}
-}
-.st-key-cs_head {align-items: center !important;}
-.cs-ph {font-size: 1.15rem; font-weight: 800; color: var(--ink);} .cs-ph em {font-style: normal; font-size: .85rem; color: #55514A; margin-left: 4px;}
-.st-key-cs_close {width: auto !important;}
-.st-key-cs_close button {height: 36px; width: 36px; padding: 0; border-radius: 12px; border: none; background: #F2EFE9;}
+/* 2026-12-10 사용자: 카드 대신 엑셀처럼 표, 입력 칸은 '추가'를 누를 때만 (창) */
+.st-key-cs_panel {gap: .55rem;}
 .st-key-cs_panel [data-testid="stWidgetLabel"] {margin-bottom: 0; min-height: 0;}
 .st-key-cs_panel [data-testid="stWidgetLabel"] p {font-size: .8rem; font-weight: 700; color: #55514A;}
 .st-key-cs_panel [data-baseweb="select"] > div, .st-key-cs_panel [data-baseweb="input"], .st-key-cs_panel [data-baseweb="textarea"] {
@@ -98,8 +51,6 @@ div[class*="st-key-cs_card_"] div[class*="st-key-cs_open_"] button {width: 100%;
 .st-key-cs_panel [data-testid="stButtonGroup"] button p {font-size: .8rem; font-weight: 600; color: #55514A;}
 .st-key-cs_panel [data-testid="stButtonGroup"] button[aria-checked="true"] {background: var(--accent) !important;}
 .st-key-cs_panel [data-testid="stButtonGroup"] button[aria-checked="true"] p {color: #fff !important;}
-.st-key-cs_newcomp {margin-top: -.5rem;}
-.st-key-cs_newcomp button {min-height: 0; padding: 0; color: var(--accent);} .st-key-cs_newcomp button p {font-size: .76rem; font-weight: 700;}
 .st-key-cs_btns {margin-top: .4rem;}
 .st-key-cs_btns > div {width: auto !important;}
 .st-key-cs_btns .st-key-cs_save {flex: 1 1 auto; width: auto !important;}
@@ -110,14 +61,11 @@ div[class*="st-key-cs_card_"] div[class*="st-key-cs_open_"] button {width: 100%;
 </style>"""
 
 
-def _stats(df: pd.DataFrame) -> None:
+def _stats_html(df: pd.DataFrame) -> str:
     s = cs.stats(df)
-    # 2026-12-10 팀 엑셀 요약(외부대응 n건 · 교육인원 n명)과 같은 숫자
-    tiles = [(s["ask"], "건", "올해 CS", "var(--ink)"), (s["edu"], "건", "올해 교육/투어", "var(--accent)"),
-             (s["people"], "명", "교육/투어 인원", "#4A6B5D")]
-    st.markdown('<div class="cs-stats">' + "".join(
-        f'<div class="cs-stat"><b style="color:{c}">{n:,}<small>{u}</small></b><span>{E(t)}</span></div>'
-        for n, u, t, c in tiles) + "</div>", unsafe_allow_html=True)
+    return (f'<div class="cs-pills"><span class="cs-pill y">{dt.date.today().year}년</span>'
+            f'<span class="cs-pill c">CS 활동 <b>{s["ask"]:,}</b>건</span>'
+            f'<span class="cs-pill e">교육/투어 <b>{s["edu"]:,}</b>건 ({s["people"]:,}명)</span></div>')
 
 
 PARTS = ["제조파트", "시험파트"]
@@ -158,39 +106,46 @@ def _filter(df: pd.DataFrame, q: str, label_of: dict) -> pd.DataFrame:
     return df
 
 
-def _card(r: dict, label_of: dict, sel: bool) -> None:
-    d, e = r["date"], r["end_date"]
-    day = f"<b>{d:%d}</b>{d.month}월" if pd.notna(d) else "<b>-</b>"
-    if pd.notna(d) and pd.notna(e):
-        day += f"<i>~{e.month}.{e.day}</i>" if e.month != d.month else f"<i>~{e.day}일</i>"
-    edu = r["category"] == "교육/투어"
-    fg = "#E39A2D" if edu else "#2E9BD6"
-    ppl = f" · {r['people_n']}명" if edu and r["people_n"] else ""
-    tag = f'<span class="cs-tag {"edu" if edu else "ask"}">{E(r["category"])}{ppl}</span>'
-    meta = [E(x) for x in (r["company"], r["contact"], r["phone"]) if x]
-    eqs = "".join(f'<span class="cs-eq">{E(label_of[i])}</span>' for i in r["equip_list"][:3] if i in label_of)
-    with st.container(key=f"cs_card_{r['id']}"):
-        st.markdown(
-            f'<div class="cs-c{" cs-sel" if sel else ""}" style="--kc:{fg}"><div class="cs-d">{day}</div><div class="cs-b">'
-            f'<div class="cs-t">{tag}'
-            f'{E(r["title"] or r["content"][:40] or "(제목 없음)")}</div>'
-            f'<div class="cs-m">{" · ".join(meta) or "&nbsp;"}{eqs}</div></div>'
-            f'<div class="cs-who">{E(r["staff"])}</div></div>', unsafe_allow_html=True)
-        st.button("열기", key=f"cs_open_{r['id']}", on_click=_open, args=(r["id"],))
-
-
-def _cards(view: pd.DataFrame, label_of: dict) -> None:
+def _grid(view: pd.DataFrame, label_of: dict) -> None:
+    """엑셀처럼 모든 칸이 보이는 표. 줄을 누르면 고치기 창이 열려요."""
     if view.empty:
-        empty_state("아직 기록이 없어요", "오른쪽 칸에 적어 첫 기록을 남겨 보세요.", "🤝")
+        empty_state("아직 기록이 없어요", "'입력하기'를 눌러 첫 기록을 남겨 보세요.", "🤝")
         return
-    limit = st.session_state.get("cs_limit", PAGE)
-    cur = st.session_state.get("cs_open")
-    with st.container(key="cs_list"):
-        for r in view.head(limit).to_dict("records"):
-            _card(r, label_of, r["id"] == cur)
-    if len(view) > limit:
-        st.button(f"더 보기 ({len(view) - limit}건 더)", key="cs_more",
-                  on_click=lambda: st.session_state.update(cs_limit=limit + PAGE))
+    t = pd.DataFrame({
+        "구분": view["category"],
+        "날짜": [cs._period(a, b) for a, b in zip(view["date"], view["end_date"])],
+        "기관·업체": view["company"], "제목": view["title"],
+        "인원": view["people_n"].map(lambda n: str(n) if n else ""),
+        "업체 담당자": view["contact"], "연락처": view["phone"], "이메일": view["email"], "TP담당자": view["staff"],
+        "관련 장비": view["equip_list"].map(lambda ids: ", ".join(label_of[i] for i in ids if i in label_of)),
+        "내용": view["content"],
+    }).reset_index(drop=True)
+    ids = list(view["id"].astype(str))
+    ver = st.session_state.get("cs_tv", 0)
+    styled = t.style.set_properties(**{"text-align": "center"}).map(
+        lambda v: "color: #B9761A; font-weight: 700" if v == "교육/투어" else "color: #2E7FB0; font-weight: 700",
+        subset=["구분"])
+    # 견적서 발급대장처럼 표가 화면 아래까지 (줄이 적으면 줄 수만큼)
+    full = 38 + 35 * (len(t) + 1)
+    st.html(f"""<style>
+.st-key-cs_box {{ flex: none !important; height: min({full}px, max(420px, calc(100dvh - 17rem))) !important; }}
+.st-key-cs_box > [data-testid="stElementContainer"] {{ flex: 1 1 0; min-height: 0; }}
+.st-key-cs_box [data-testid="stFullScreenFrame"], .st-key-cs_box [data-testid="stDataFrame"] {{
+  height: 100% !important; display: block; }}
+</style>""")
+    c = {k: st.column_config.TextColumn(width=w) for k, w in (
+        ("구분", 80), ("날짜", 150), ("기관·업체", "medium"), ("제목", "large"), ("업체 담당자", 100),
+        ("연락처", 115), ("이메일", "medium"), ("TP담당자", 80), ("관련 장비", "medium"), ("내용", "medium"))}
+    c["인원"] = st.column_config.TextColumn(width=60)
+    ev = st.container(key="cs_box").dataframe(
+        styled, hide_index=True, width="stretch", height="stretch", on_select="rerun", selection_mode="single-cell",
+        key=f"cs_tbl_{ver}", column_config=c)
+    cells = (ev.selection or {}).get("cells") or [] if ev else []
+    if cells:
+        row = cells[0][0] if isinstance(cells[0], (list, tuple)) else cells[0].get("row")
+        st.session_state.cs_tv = ver + 1  # 창을 닫은 뒤 같은 줄을 다시 눌러도 열리게
+        if row is not None and 0 <= int(row) < len(ids):
+            _open(ids[int(row)])
 
 
 # ── 표 보기 (엑셀처럼) ─────────────────────────────────────────
@@ -297,29 +252,31 @@ def _panel(df: pd.DataFrame, label_of: dict, id_of: dict, companies: list[str], 
     d0 = pre.get("date")
     d0 = d0.date() if isinstance(d0, pd.Timestamp) and pd.notna(d0) else (d0 if isinstance(d0, dt.date) else dt.date.today())
     with st.container(key="cs_panel"):
-        with st.container(key="cs_head", horizontal=True, vertical_alignment="center"):
-            title = "활동 기록하기" if cur is None else "활동 고치기"
-            st.markdown(f'<div class="cs-ph">{title}</div>', unsafe_allow_html=True)
-            st.space("stretch")
-            if cur is not None:
-                st.button("", icon=":material/close:", key="cs_close", help="닫기", on_click=_close)
         cat0 = pre.get("category") if pre.get("category") in cs.CATS else cs.CATS[0]
-        v_cat = st.segmented_control("구분", cs.CATS, default=cat0, key=f"cs_g_{k}") or cat0
+        part0 = pre.get("kind") if pre.get("kind") in PARTS else None
+        # 2026-12-10 사용자: 구분(CS·교육/투어) 버튼을 파트 버튼 옆에, 글자 없이
+        with st.container(horizontal=True, gap="medium", vertical_alignment="center"):
+            v_cat = st.segmented_control("구분", cs.CATS, default=cat0, key=f"cs_g_{k}",
+                                         label_visibility="collapsed") or cat0
+            v_part = st.segmented_control("파트", PARTS, default=part0, key=f"cs_p_{k}", label_visibility="collapsed")
         edu = v_cat == "교육/투어"
-        e0 = db.to_date(pre.get("end_date"))  # 비어 있으면 NaT → None
         v_end, v_people = None, None
+        ks, ke = f"cs_d_{k}", f"cs_de_{k}"
+        st.session_state.setdefault(ks, d0)
         if edu:  # 교육은 여러 날·인원 (엑셀 '교육/투어' 표와 같은 칸)
-            c1, c2 = st.columns(2)
-            v_date = c1.date_input("시작일", value=d0, format="YYYY-MM-DD", key=f"cs_d_{k}")
-            v_end = c2.date_input("끝나는 날", value=e0, format="YYYY-MM-DD", key=f"cs_de_{k}",
-                                  help="하루면 비워 두세요")
+            st.session_state.setdefault(ke, db.to_date(pre.get("end_date")) or st.session_state[ks])
+
+            def same_day(ks=ks, ke=ke):  # 대부분 하루라서 시작일을 고르면 끝나는 날도 같은 날로
+                st.session_state[ke] = st.session_state[ks]
+
+            c1, c2, c3 = st.columns([1.15, 1.15, .8])
+            v_date = c1.date_input("시작일", format="YYYY-MM-DD", key=ks, on_change=same_day)
+            v_end = c2.date_input("끝나는 날", format="YYYY-MM-DD", key=ke, help="여러 날일 때만 바꾸세요")
             p0 = int(db.to_num(pre.get("people"), 0) or 0)
-            v_people = st.number_input("인원", min_value=0, step=1, value=p0 or None, placeholder="명",
+            v_people = c3.number_input("인원", min_value=0, step=1, value=p0 or None, placeholder="명",
                                        key=f"cs_n_{k}")
         else:
-            v_date = st.date_input("활동일", value=d0, format="YYYY-MM-DD", key=f"cs_d_{k}")
-        part0 = pre.get("kind") if pre.get("kind") in PARTS else None
-        v_part = st.segmented_control("파트", PARTS, default=part0, key=f"cs_p_{k}")
+            v_date = st.date_input("활동일", format="YYYY-MM-DD", key=ks)
         v_title = st.text_input("제목", pre.get("title", ""), key=f"cs_t_{k}",
                                 placeholder="예: 배터리 제조 현장 방문 투어" if edu else "예: 충방전기 장기 시험 일정 문의")
         comp0 = pre.get("company") or None
@@ -327,8 +284,6 @@ def _panel(df: pd.DataFrame, label_of: dict, id_of: dict, companies: list[str], 
         v_comp = st.selectbox("기관·업체", opts, index=opts.index(comp0) if comp0 in opts else None,
                               placeholder="업체 찾기 (목록에 없으면 그냥 써도 돼요)", accept_new_options=True,
                               key=f"cs_c_{k}")
-        if st.button("새 업체 등록", icon=":material/add:", key="cs_newcomp", type="tertiary"):
-            new_company_dialog()
         c1, c2 = st.columns(2)
         v_contact = c1.text_input("업체 담당자", pre.get("contact", ""), placeholder="예: 김OO 과장", key=f"cs_ct_{k}")
         staff0 = pre.get("staff") or st.session_state.get("me") or None
@@ -374,42 +329,36 @@ def _panel(df: pd.DataFrame, label_of: dict, id_of: dict, companies: list[str], 
             if cur is not None:
                 cs.update({rid: rec})
             else:
-                ids = cs.insert([rec])
-                if ids:
-                    st.session_state.pop("cs_prefill", None)
-                    _open(ids[0])
-            st.session_state.cs_ver = st.session_state.get("cs_ver", 0) + 1
-            st.rerun()
+                cs.insert([rec])
+            _close()
+            st.rerun()  # 창 닫힘
 
 
 def render() -> None:
     st.markdown(CSS, unsafe_allow_html=True)
-    page_header("CS·교육 활동", "업체")
     df = cs.load()
+    page_header("CS·교육 활동", "업체", right_html=_stats_html(df))
     eq = db.load_equipment()
     label_of = dict(zip(eq["id"].astype(int), eq["label"]))
     id_of = {v: k for k, v in label_of.items()}
     part_of = dict(zip(eq["id"].astype(int), (_part(u) for u in eq.get("use", pd.Series([""] * len(eq))))))
     companies = list(db.load_companies()["name"])
     staff = db.staff_names()
-    added = st.session_state.pop("company_added", None)
-    if added and st.session_state.get("cs_open"):  # 새 업체 등록 후 바로 골라 둠
-        st.session_state[f"cs_c_{st.session_state['cs_open']}_{st.session_state.get('cs_ver', 0)}"] = added
 
-    _stats(df)
+    # 2026-12-10 사용자: 구분 버튼은 크게, 찾기 칸은 짧게, '입력하기'·'엑셀로 내려받기' 글자 버튼
     with st.container(key="cs_tools", horizontal=True, vertical_alignment="center"):
         cat = st.segmented_control("구분", ["전체"] + cs.CATS, default="전체", key="cs_cat",
                                    label_visibility="collapsed") or "전체"
+        st.space("stretch")
         q = st.text_input("검색", placeholder="기관·업체·담당자·내용으로 찾기", key="cs_q", label_visibility="collapsed",
-                          icon=":material/search:")
+                          icon=":material/search:", width=300)
         view = _filter(df if cat == "전체" else df[df["category"] == cat], q.strip(), label_of)
-        st.download_button("", lambda view=view: cs.to_excel(view), file_name=f"CS·교육활동_{dt.date.today():%y%m%d}.xlsx",
-                           icon=":material/download:", key="cs_xlsx", help="보이는 목록을 엑셀로 내려받기",
-                           disabled=view.empty)
+        st.button("입력하기", icon=":material/edit_square:", key="cs_new", on_click=_new)
+        st.download_button("엑셀로 내려받기", lambda view=view: cs.to_excel(view),
+                           file_name=f"CS·교육활동_{dt.date.today():%y%m%d}.xlsx", icon=":material/download:",
+                           key="cs_xlsx", help="보이는 목록을 엑셀로 내려받기", disabled=view.empty)
 
-    with st.container(key="cs_wrap"):
-        left, right = st.columns([2.3, 1.15], gap="medium")
-        with left:
-            _cards(view, label_of)
-        with right:
-            _panel(df, label_of, id_of, companies, staff, part_of)
+    _grid(view, label_of)
+    rid = st.session_state.get("cs_open")
+    if rid:  # 입력 칸은 '입력하기'나 표의 줄을 누를 때만 창으로
+        st.dialog(" ", width="medium", on_dismiss=_close)(_panel)(df, label_of, id_of, companies, staff, part_of)
