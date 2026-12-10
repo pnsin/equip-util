@@ -113,7 +113,7 @@ div[class*="st-key-cs_card_"] div[class*="st-key-cs_open_"] button {width: 100%;
 def _stats(df: pd.DataFrame) -> None:
     s = cs.stats(df)
     # 2026-12-10 팀 엑셀 요약(외부대응 n건 · 교육인원 n명)과 같은 숫자
-    tiles = [(s["ask"], "건", "올해 문의", "var(--ink)"), (s["edu"], "건", "올해 교육/투어", "var(--accent)"),
+    tiles = [(s["ask"], "건", "올해 CS", "var(--ink)"), (s["edu"], "건", "올해 교육/투어", "var(--accent)"),
              (s["people"], "명", "교육/투어 인원", "#4A6B5D")]
     st.markdown('<div class="cs-stats">' + "".join(
         f'<div class="cs-stat"><b style="color:{c}">{n:,}<small>{u}</small></b><span>{E(t)}</span></div>'
@@ -266,7 +266,7 @@ def _table(view: pd.DataFrame, label_of: dict, id_of: dict, companies: list[str]
                 st.error(e)
         else:
             db.precheck(cs.T, ups, dels, clean=cs._clean)  # 일부만 저장되는 일이 없게 먼저 확인
-            with db.undo_group(f"CS활동 표 저장 (추가 {len(adds)} · 수정 {len(ups)} · 삭제 {len(dels)})"):
+            with db.undo_group(f"CS·교육 활동 표 저장 (추가 {len(adds)} · 수정 {len(ups)} · 삭제 {len(dels)})"):
                 cs.insert(adds)
                 cs.update(ups)
                 cs.delete(dels)
@@ -298,7 +298,7 @@ def _panel(df: pd.DataFrame, label_of: dict, id_of: dict, companies: list[str], 
     d0 = d0.date() if isinstance(d0, pd.Timestamp) and pd.notna(d0) else (d0 if isinstance(d0, dt.date) else dt.date.today())
     with st.container(key="cs_panel"):
         with st.container(key="cs_head", horizontal=True, vertical_alignment="center"):
-            title = "CS활동 기록하기" if cur is None else "활동 고치기"
+            title = "활동 기록하기" if cur is None else "활동 고치기"
             st.markdown(f'<div class="cs-ph">{title}</div>', unsafe_allow_html=True)
             st.space("stretch")
             if cur is not None:
@@ -384,7 +384,7 @@ def _panel(df: pd.DataFrame, label_of: dict, id_of: dict, companies: list[str], 
 
 def render() -> None:
     st.markdown(CSS, unsafe_allow_html=True)
-    page_header("CS활동", "업체")
+    page_header("CS·교육 활동", "업체")
     df = cs.load()
     eq = db.load_equipment()
     label_of = dict(zip(eq["id"].astype(int), eq["label"]))
@@ -403,7 +403,7 @@ def render() -> None:
         q = st.text_input("검색", placeholder="기관·업체·담당자·내용으로 찾기", key="cs_q", label_visibility="collapsed",
                           icon=":material/search:")
         view = _filter(df if cat == "전체" else df[df["category"] == cat], q.strip(), label_of)
-        st.download_button("", lambda view=view: cs.to_excel(view), file_name=f"CS활동_{dt.date.today():%y%m%d}.xlsx",
+        st.download_button("", lambda view=view: cs.to_excel(view), file_name=f"CS·교육활동_{dt.date.today():%y%m%d}.xlsx",
                            icon=":material/download:", key="cs_xlsx", help="보이는 목록을 엑셀로 내려받기",
                            disabled=view.empty)
 

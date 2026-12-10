@@ -1025,7 +1025,7 @@ def _new_ids(n: int) -> list[str]:
 TABLE_NAMES = {"usage": "실적", "equipment": "장비", "companies": "업체", "staff": "담당자", "settings": "설정",
                "channels": "챔버 구성", "rates": "장비 단가", "quotes": "견적서", "maint": "유지보수",
                "equip_specs": "장비 사양", "equip_docs": "장비 자료", "equip_photos": "장비 사진",
-               "equip_notes": "장비 메모", "cs": "CS활동", "fee_ledger": "재무팀 매출장",
+               "equip_notes": "장비 메모", "cs": "CS·교육 활동", "fee_ledger": "재무팀 매출장",
                "equip_history": "장비 히스토리"}
 UNDO_KEEP = 30
 
@@ -2526,7 +2526,7 @@ def backup_bytes() -> bytes:
 
 BACKUP_KO = {"equipment": "장비 목록", "companies": "업체", "staff": "담당자", "usage_log": "가동 실적",
              "maint": "유지보수", "settings": "설정", "rates": "수수료 단가", "quotes": "견적서",
-             "equip_specs": "장비 사양", "equip_docs": "장비 자료", "equip_notes": "장비 메모", "cs": "CS활동"}
+             "equip_specs": "장비 사양", "equip_docs": "장비 자료", "equip_notes": "장비 메모", "cs": "CS·교육 활동"}
 
 
 def restore_bytes(data: bytes) -> dict:

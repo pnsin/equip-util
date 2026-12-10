@@ -20,8 +20,8 @@ KIND_COLOR = {
 STATUS_COLOR = {"접수": ("#92400E", "#FBF3E2"), "진행 중": ("#C26344", "#FDF2EE"), "완료": ("#4A6B5D", "#EBF2EE")}
 FIELDS = ("date", "kind", "title", "company", "contact", "staff", "equip_ids", "content", "action", "status",
           "follow_up", "category", "end_date", "people", "phone", "email")
-# 2026-12-10 사용자: CS활동은 '교육/투어'와 '문의' 두 가지로 나눔 (예전 기록·빈 값 = 문의)
-CATS = ["문의", "교육/투어"]
+# 2026-12-10 사용자: 'CS'와 '교육/투어' 두 가지로 나눔 (빈 값 = CS, 잠깐 쓴 이름 '문의'도 CS)
+CATS = ["CS", "교육/투어"]
 DATES = ("date", "follow_up", "end_date")
 
 
@@ -44,7 +44,7 @@ def load() -> pd.DataFrame:
     for c in DATES:
         df[c] = pd.to_datetime(df[c].map(db.to_date), errors="coerce")
     df["end_date"] = df["end_date"].where(df["end_date"] > df["date"])  # 하루짜리는 비움
-    df["category"] = df["category"].where(df["category"].isin(CATS), CATS[0])
+    df["category"] = df["category"].replace({"문의": "CS"}).where(lambda c: c.isin(CATS), CATS[0])
     df["people_n"] = df["people"].map(lambda v: int(db.to_num(v, 0) or 0))
     df["equip_list"] = df["equip_ids"].map(_ids)
     names = dict(zip(db.load_equipment(full=True)["id"].astype(int), db.load_equipment(full=True)["name"]))
@@ -110,8 +110,8 @@ def insert(records: list[dict]) -> list[str]:
         rows.append(row)
     db.get_store().append(T, db._rows(T, rows))
     ids = [str(r["id"]) for r in rows]
-    db._step(("delete", T, ids), f"CS활동 {len(rows)}건 추가")
-    db.log("추가", "CS활동", f"{len(rows)}건: " + " / ".join(summary(r) for r in rows[:3]))
+    db._step(("delete", T, ids), f"CS·교육 활동 {len(rows)}건 추가")
+    db.log("추가", "CS·교육 활동", f"{len(rows)}건: " + " / ".join(summary(r) for r in rows[:3]))
     load.clear()
     return ids
 
@@ -138,8 +138,8 @@ def update(changes: dict[str, dict]) -> int:
     out = {k: merged[k] for k in out if k in merged}
     n = store.update_rows(T, out)
     if n:
-        db._step(("put", T, before), f"CS활동 {n}건 수정")
-        db.log("수정", "CS활동", f"{n}건: " + " / ".join(
+        db._step(("put", T, before), f"CS·교육 활동 {n}건 수정")
+        db.log("수정", "CS·교육 활동", f"{n}건: " + " / ".join(
             summary(dict(zip(db.cols(T), out[k]))) for k in list(out)[:3]))
     load.clear()
     return n
@@ -151,8 +151,8 @@ def delete(ids: list[str]) -> int:
         return 0
     gone, trash_ids, n = db.trash_and_delete(T, keys)
     if n:
-        db._step(("readd", T, gone.values.tolist(), trash_ids), f"CS활동 {n}건 삭제")
-        db.log("삭제", "CS활동", f"{n}건: " + " / ".join(summary(r) for r in gone.to_dict("records")[:3]))
+        db._step(("readd", T, gone.values.tolist(), trash_ids), f"CS·교육 활동 {n}건 삭제")
+        db.log("삭제", "CS·교육 활동", f"{n}건: " + " / ".join(summary(r) for r in gone.to_dict("records")[:3]))
     load.clear()
     return n
 
@@ -166,7 +166,7 @@ def stats(df: pd.DataFrame, today: dt.date | None = None) -> dict:
     yr = df[df["date"].dt.year == today.year]
     edu = yr[yr["category"] == "교육/투어"]
     return {
-        "ask": int((yr["category"] == "문의").sum()),
+        "ask": int((yr["category"] == "CS").sum()),
         "edu": len(edu),
         "people": int(edu["people_n"].sum()),
         "orgs": int(edu.loc[edu["company"] != "", "company"].nunique()),
@@ -189,8 +189,8 @@ def to_excel(df: pd.DataFrame) -> bytes:
     })
     bio = io.BytesIO()
     with pd.ExcelWriter(bio, engine="openpyxl") as xw:
-        view.to_excel(xw, sheet_name="CS활동", index=False)
-        ws = xw.sheets["CS활동"]
+        view.to_excel(xw, sheet_name="CS·교육 활동", index=False)
+        ws = xw.sheets["CS·교육 활동"]
         for col, wdt in zip("ABCDEFGHIJKL", (10, 12, 12, 24, 36, 7, 14, 15, 28, 11, 24, 40)):
             ws.column_dimensions[col].width = wdt
         ws.freeze_panes = "A2"
