@@ -14,16 +14,45 @@ from views.common import period_picker
 CFG = CHART_CONFIG
 
 
-def _info(r: dict, annual: float, parent: str = "", kids: list[str] | None = None) -> None:
-    items = [("대분류", r.get("group", "")), ("주장비(종)", r.get("species", "")), ("소속 장비", parent),
-             ("센터", r["location"]), ("장비용도", r["use"]), ("장비구분", r["kind"]), ("모델명", r["model"]),
-             ("ITUBE번호", r["code"]), ("국가연구시설장비번호", r["nfec"]), ("관리자", r["manager"]),
-             ("연간기준시간", f"{(r['annual_hours'] if pd.notna(r['annual_hours']) else annual):,.0f} h"),
-             ("제조사", r.get("maker", "")), ("자산번호", r.get("asset_no", "")),
-             ]
-    cells = "".join(f"<div><span>{html.escape(k)}</span><b title='{html.escape(str(v))}'>{html.escape(str(v) or '-')}</b></div>"
-                    for k, v in items if str(v).strip())
-    st.markdown(f"<div class='eq-info'>{cells}</div>", unsafe_allow_html=True)
+_EMPTY = {"", "-", "nan", "none", "모델없음", "없음"}
+
+
+def _val(v) -> str:
+    t = "" if v is None or (isinstance(v, float) and pd.isna(v)) else str(v).strip()
+    return "" if t.lower() in _EMPTY else t
+
+
+_USE_CLS = {"시험": "u-test", "제조": "u-mfg", "분석": "u-ana"}  # 사용목적 색과 같음 (warm light 테마)
+
+
+def _info_html(r: dict, annual: float) -> str:
+    """장비 정보 카드 (2026-12-10 A안): 위에 분류 칩, 아래 3칸 × 2줄 '이름 값'. 빈 값('모델없음' 등)은 숨김."""
+    e = html.escape
+    use = _val(r.get("use"))
+    chips = [("grp", _val(r.get("group"))), ("loc", _val(r.get("location"))), (_USE_CLS.get(use, "loc"), use),
+             ("loc", _val(r.get("kind"))), ("loc", _val(r.get("model")))]
+    sp = _val(r.get("species"))
+    if sp and sp != _val(r.get("name")):
+        chips.insert(1, ("loc", sp))
+    chip_html = "".join(f"<span class='eqc {c}' title='{e(v)}'>{e(v)}</span>" for c, v in chips if v)
+    hours = r.get("annual_hours")
+    cols = [[("관리자", _val(r.get("manager"))),
+             ("연간 기준시간", f"{(hours if pd.notna(hours) else annual):,.0f} h")],
+            [("i-Tube", _val(r.get("code"))), ("국가연구시설장비", _val(r.get("nfec")))],
+            [("자산번호", _val(r.get("asset_no"))), ("제조사", _val(r.get("maker")))]]
+    items = [(k, v) for c in cols for k, v in c if v]  # 빈 칸을 빼고 다시 고르게 나눔 (2줄씩, 최대 3칸)
+    n_col = min(3, max(1, -(-len(items) // 2)))
+    per = -(-len(items) // n_col) if items else 0
+    cols = [items[i:i + per] for i in range(0, len(items), per)] if items else []
+    body = "".join("<div class='eqkv'>" + "".join(f"<span>{e(k)}</span><b title='{e(v)}'>{e(v)}</b>" for k, v in c)
+                   + "</div>" for c in cols)
+    return (f"<div class='eqp-info'>{f'<div class=eqchips>{chip_html}</div>' if chip_html else ''}"
+            f"<div class='eqkvs' style='--n:{max(len(cols), 1)}'>{body}</div></div>")
+
+
+def _ago(d: dt.date, today: dt.date) -> str:
+    n = (today - d).days
+    return "오늘" if n == 0 else (f"{n}일 전" if n > 0 else f"{-n}일 뒤")
 
 
 def _sub_breakdown(eq: pd.DataFrame, family: list[int], daily: pd.DataFrame, s, e, annual: float,
@@ -64,15 +93,59 @@ def _sub_breakdown(eq: pd.DataFrame, family: list[int], daily: pd.DataFrame, s, 
 
 def render() -> None:
     st.markdown("""<style>
-    .eq-info {display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .5rem .9rem;
-      background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: .8rem 1rem; margin: .2rem 0 1rem;}
-    .eq-info div {display: flex; flex-direction: column; gap: .1rem; min-width: 0;}
-    .eq-info span {font-size: .75rem; color: var(--muted);}
-    .eq-info b {font-size: .92rem; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
-    @media (max-width: 640px) {  /* 2026-11-20 휴대폰: 한 줄에 2칸씩, 긴 이름은 줄바꿈 */
-      .eq-info {grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem .6rem; padding: .7rem .6rem;}
-      .eq-info span {font-size: .68rem;}
-      .eq-info b {font-size: .82rem; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.3;}
+    .st-key-detail_sel {max-width: 640px; margin: 0 auto 6px; width: 100%;}
+    .st-key-detail_sel [data-baseweb="select"] > div {font-size: .98rem; font-weight: 600; min-height: 44px;}
+    .eqp {margin: .2rem 0 1rem; container-type: inline-size;}
+    .eqp-row1 {display: grid; grid-template-columns: 2.1fr 1fr; gap: 14px; margin-bottom: 14px;}
+    .eqp-row2 {display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px;}
+    .eqp-info, .eqp-util, .eqt {background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+      box-shadow: var(--card-shadow); min-width: 0;}
+    .eqp-info {padding: 1.1rem 1.4rem; display: flex; flex-direction: column; justify-content: center; gap: 1rem;}
+    .eqchips {display: flex; flex-wrap: wrap; gap: 6px; justify-content: center;}
+    .eqc {padding: 4px 12px; border-radius: 999px; font-size: .8rem; font-weight: 600; background: var(--panel2);
+      color: #3F3D38; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+    .eqc.grp {background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); font-weight: 700;}
+    .eqc.u-test {background: #FDE8E4; color: #9A3412;} .eqc.u-mfg {background: #E6F2EC; color: #1E4D3B;}
+    .eqc.u-ana {background: #EFEBF8; color: #4C3575;}
+    .eqkvs {display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr));}
+    .eqkv {display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: .8rem .8rem; align-items: baseline;
+      padding: .1rem 1rem; border-left: 1px solid var(--line);}
+    .eqkv:first-child {border-left: none;}
+    .eqkv span {text-align: right; font-size: .78rem; color: var(--dim); white-space: nowrap;}
+    .eqkv b {font-size: .9rem; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      font-variant-numeric: tabular-nums;}
+    .eqp-util {padding: 1.1rem 1.5rem; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: .45rem;
+      background: linear-gradient(180deg, var(--panel) 0%, var(--accent-bg) 140%);
+      border-color: color-mix(in srgb, var(--accent) 28%, var(--line));}
+    .eqp-util .l, .eqt .l {font-size: .8rem; color: var(--muted);}
+    .eqp-util .big {font-size: 2.7rem; font-weight: 800; color: var(--accent-hi); letter-spacing: -.02em; line-height: 1.1;
+      font-variant-numeric: tabular-nums;}
+    .eqbar {position: relative; height: 8px; border-radius: 99px; background: var(--panel2); margin-top: .2rem;}
+    .eqbar i {display: block; height: 100%; border-radius: 99px; background: var(--accent);}
+    .eqbar u {position: absolute; top: -4px; width: 2px; height: 16px; margin-left: -1px; border-radius: 2px; background: var(--ink);}
+    .eqgoal {display: flex; justify-content: space-between; font-size: .76rem; color: var(--dim);}
+    .eqgoal b {font-weight: 700;} .eqgoal b.ok {color: var(--ok);} .eqgoal b.ng {color: var(--accent-hi);}
+    .eqcmp {font-size: .74rem; color: var(--dim);}
+    .eqcmp.up {color: var(--ok);} .eqcmp.dn {color: var(--accent-hi);}
+    .eqt {padding: 1rem .8rem; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: .3rem;
+      min-height: 6.6rem; transition: all .25s ease;}
+    .eqt:hover {transform: translateY(-2px); box-shadow: var(--shadow);}
+    .eqt .v {font-size: 1.6rem; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap;}
+    .eqt .v small {font-size: .95rem; font-weight: 600; color: var(--muted); margin-left: 3px;}
+    .eqt .v .none {font-size: 1.1rem; color: var(--dim); font-weight: 600;}
+    .eqt .s {font-size: .76rem; color: var(--dim);}
+    @container (max-width: 1180px) {.eqp-row1 {grid-template-columns: 1fr;} .eqp-util {padding: 1rem 2rem;}}  /* 좁으면 정보 카드를 위아래로 */
+    @media (max-width: 640px) {  /* 휴대폰: 정보는 세로로 묶음마다 선, 지표 카드는 2칸씩 */
+      .st-key-detail_sel {max-width: none;}
+      .eqp-row1, .eqp-row2 {gap: 10px;} .eqp-row1 {margin-bottom: 10px;}
+      .eqp-row2 {grid-template-columns: repeat(2, minmax(0, 1fr));}
+      .eqp-info {padding: .9rem .8rem;}
+      .eqkvs {grid-template-columns: 1fr; gap: .7rem;}
+      .eqkv {border-left: none; border-top: 1px solid var(--line); padding: .7rem 0 0; gap: .6rem .7rem;}
+      .eqkv:first-child {border-top: none; padding-top: 0;}
+      .eqkv b {white-space: normal; overflow-wrap: anywhere; word-break: keep-all; font-size: .85rem;}
+      .eqp-util .big {font-size: 2.3rem;}
+      .eqt {min-height: 5.6rem; padding: .8rem .5rem;} .eqt .v {font-size: 1.25rem;} .eqt .v small {font-size: .8rem;}
     }
     .sb {background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: .5rem .9rem; margin-bottom: .6rem;}
     .sb-r {display: grid; grid-template-columns: minmax(150px, 1.6fr) minmax(90px, 2fr) 64px 76px 48px; gap: .7rem;
@@ -114,18 +187,15 @@ def render() -> None:
     if st.session_state.get("detail_sel") not in ids:
         st.session_state.detail_sel = ids[0]
     years = sorted({d.year for d in logs_all["start_date"].dropna()}) if not logs_all.empty else []
-    h1, h2 = st.columns([1, 1.5], vertical_alignment="bottom")
+    h1, h2, h3 = st.columns([0.9, 1.1, 1.2], vertical_alignment="bottom")  # 2026-12-10 사용자: 장비 칸은 제목줄 가운데, 알맞은 폭
     with h1:
         page_header("장비별 가동률", "현황")
-    with h2:
+    with h3:
         s, e, label, kind = period_picker("detail", ["월", "분기", "연"], "연", years=years, align="right")  # 2026-11-19 사용자: 월·분기·연만
-    eid = st.selectbox("장비", ids, format_func=label_of.get, key="detail_sel", label_visibility="collapsed",
-                       placeholder="장비 검색")
+    with h2:
+        eid = st.selectbox("장비", ids, format_func=label_of.get, key="detail_sel", label_visibility="collapsed",
+                           placeholder="장비 검색")
     r = eq[eq["id"] == eid].iloc[0].to_dict()
-    pid = r.get("parent_id")
-    parent = label_of.get(int(pid), "") if pid is not None and pd.notna(pid) else ""
-    kids = list(eq.loc[eq["parent_id"] == eid, "name"]) if "parent_id" in eq else []
-    _info(r, annual, parent, kids)
 
     cutoff = dt.date.today()
     e_eff = calc.effective_end(s, e, cutoff)
@@ -138,18 +208,56 @@ def render() -> None:
     ps, pe, plabel = calc.compare_period(kind, s, e, e_eff, "직전")
     pv = calc.equipment_summary(daily, one, ps, pe, annual, eq)
     prev_util = float(pv.iloc[0]["가동률"] or 0) if not pv.empty else 0.0
+    prev_n = int(pv.iloc[0]["건수"] or 0) if not pv.empty else 0
 
-    section_bar(label, sub=(f"{e_eff:%m/%d}까지 집계 · " if e_eff < e else "") + f"비교: {plabel}", first=True)
-    m = st.columns(5)
+    # 2026-12-10 A안: 왼쪽 장비 정보 + 오른쪽 가동률(목표 막대), 아래 같은 크기 카드 4개. 숫자는 KPI 계산 그대로.
+    E = html.escape
     util = float(row["가동률"] or 0) if row is not None else 0.0
-    m[0].metric(w("가동률"), f"{util:.1f}%", f"{util - prev_util:+.1f}%p")
-    m[1].metric("사용시간", f"{(row['사용시간'] if row is not None else 0):,.0f} h",
-                help=f"가용시간 {(row['가용시간'] if row is not None else 0):,.0f} h")
-    m[2].metric("수수료", f"{(row['사용료'] if row is not None else 0):,.0f} 원")
-    m[3].metric("실적", f"{(row['건수'] if row is not None else 0):,} 건")
+    used = float(row["사용시간"] or 0) if row is not None else 0.0
+    avail = float(row["가용시간"] or 0) if row is not None else 0.0
+    fee = float(row["사용료"] or 0) if row is not None else 0.0
+    cnt = int(row["건수"] or 0) if row is not None else 0
+    goal = ""
+    if target:
+        gap = util - target
+        msg = f"목표 달성 +{gap:.1f}%p" if gap >= 0 else f"목표까지 {-gap:.1f}%p"
+        goal = (f"<div class='eqbar'><i style='width:{min(util, 100):.1f}%'></i><u style='left:{min(target, 100):.1f}%'></u></div>"
+                f"<div class='eqgoal'><span>목표 {target:g}%</span><b class='{'ok' if gap >= 0 else 'ng'}'>{E(msg)}</b></div>")
+    who = {"연": "작년", "분기": "전 분기", "월": "전월"}.get(kind, "직전 기간")
+    if prev_n == 0:
+        cmp_txt = f"<span class='eqcmp'>{who} 같은 기간 기록 없음</span>"
+    else:
+        d = util - prev_util
+        arrow = "▲" if d > 0 else ("▼" if d < 0 else "")
+        cmp_txt = (f"<span class='eqcmp {'up' if d > 0 else ('dn' if d < 0 else '')}' title='{E(plabel)} {prev_util:.1f}%'>"
+                   f"{who} 같은 기간보다 {arrow} {abs(d):.1f}%p</span>")
+    upto = f" · {e_eff:%m/%d}까지" if e_eff < e else ""
     past = logs[logs["start_date"] <= pd.Timestamp(cutoff)]
     last = past["end_date"].max() if not past.empty else None
-    m[4].metric("최근 사용일", f"{last:%Y-%m-%d}" if last is not None and pd.notna(last) else "기록 없음")
+    if last is not None and pd.notna(last):
+        ld = min(last.date(), cutoff)
+        wd = "월화수목금토일"[ld.weekday()]
+        last_v = (f"{ld.month}.{ld.day}<small>({wd})</small>" if ld.year == cutoff.year
+                  else f"{ld:%Y.%m.%d}")
+        last_s = _ago(ld, cutoff)
+    else:
+        last_v, last_s = "<span class='none'>기록 없음</span>", ""
+
+    def tile(lbl, val, sub=""):
+        return (f"<div class='eqt'><div class='l'>{E(lbl)}</div><div class='v'>{val}</div>"
+                f"<div class='s'>{sub or '&nbsp;'}</div></div>")
+
+    st.markdown(
+        "<div class='eqp'>"
+        f"<div class='eqp-row1'>{_info_html(r, annual)}"
+        f"<div class='eqp-util'><div class='l'>{E(label)} {E(w('가동률'))}{E(upto)}</div>"
+        f"<div class='big'>{util:.1f}%</div>{goal}{cmp_txt}</div></div>"
+        "<div class='eqp-row2'>"
+        + tile("사용시간", f"{used:,.0f}<small>h</small>", f"가용 {avail:,.0f} h 중")
+        + tile("수수료", f"{fee:,.0f}<small>원</small>")
+        + tile("실적", f"{cnt:,}<small>건</small>")
+        + tile("최근 사용일", last_v, last_s)
+        + "</div></div>", unsafe_allow_html=True)
 
     if len(family) > 1:
         _sub_breakdown(eq, family, daily, s, e_eff, annual, target, int(eid))
