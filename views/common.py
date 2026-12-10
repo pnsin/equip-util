@@ -14,11 +14,13 @@ LAST_ROW = None  # period_picker 가 만든 줄 (뒤에서 같은 줄에 위젯�
 
 
 def period_picker(key: str, kinds: list[str], default_kind: str, completed: bool = False,
-                  years: list[int] | None = None, extra=None, align: str = "left") -> tuple[dt.date, dt.date, str, str]:
+                  years: list[int] | None = None, extra=None, align: str = "left",
+                  date_width: int | str = 150) -> tuple[dt.date, dt.date, str, str]:
     """기간 단위와 기간을 한 줄에 나란히 고르고 (시작일, 종료일, 이름, 단위)를 돌려줍니다.
 
     completed=True 면 기본값이 '직전에 끝난 기간'(예: 11월이면 3분기)입니다.
     align="right" 면 줄을 오른쪽 끝에 붙임 (2026-11-10). 같은 줄에 더 붙이려면 LAST_ROW 를 씀.
+    date_width="stretch" 면 시작일·종료일 칸이 남는 폭을 나눠 가짐 (i-Tube 제출, 2026-12-10).
     """
     global LAST_ROW
     today = dt.date.today()
@@ -34,8 +36,8 @@ def period_picker(key: str, kinds: list[str], default_kind: str, completed: bool
             ref = period_bounds(kind, today)[0] - dt.timedelta(days=1)
 
         if kind == "직접 지정":  # 시작일과 종료일을 따로 고름 (기본: 이번 달 1일 ~ 오늘)
-            s = st.date_input("시작일", value=today.replace(day=1), format="YYYY-MM-DD", key=f"{key}_from", width=150)
-            e = st.date_input("종료일", value=today, format="YYYY-MM-DD", key=f"{key}_to", width=150)
+            s = st.date_input("시작일", value=today.replace(day=1), format="YYYY-MM-DD", key=f"{key}_from", width=date_width)
+            e = st.date_input("종료일", value=today, format="YYYY-MM-DD", key=f"{key}_to", width=date_width)
             s, e = s or today.replace(day=1), e or today
             if e < s:
                 s, e = e, s
@@ -434,7 +436,8 @@ def pick_table(view: pd.DataFrame, key: str, *, column_config: dict, column_orde
                mask=None, height: int | None = None, can_add: bool = True, add_label: str = "새로 추가",
                edit_order: list[str] | None = None, disabled: list[str] | None = None,
                extra_actions: list[tuple[str, str, str]] | None = None,
-               extra_ui=None, add_at=None, table: str | None = None) -> tuple[str | None, pd.DataFrame, list[str]]:
+               extra_ui=None, add_at=None, table: str | None = None,
+               edit_at=None) -> tuple[str | None, pd.DataFrame, list[str]]:
     """평소에는 읽기만 되는 표. 맨 앞 '선택'을 체크한 줄만 아래 칸에서 고치고 [저장] / [삭제].
 
     돌려주는 값: (누른 버튼 'save' · 'delete' · extra_actions의 이름 · None, 반영한 전체 표, 지운 줄 이름).
@@ -442,6 +445,7 @@ def pick_table(view: pd.DataFrame, key: str, *, column_config: dict, column_orde
     extra_actions = [(이름, 버튼 글자, 아이콘)]: 고른 줄이 있을 때 [삭제] 옆에 나오는 버튼.
     누르면 반영한 표 자리에 '고른 줄'(view 그대로)을 돌려줍니다. extra_ui()는 그 버튼 줄 바로 위에 그림.
     add_at: '새로 추가' 버튼을 놓을 자리 (표 위 줄에 미리 만든 st.container). 없으면 표 아래.
+    edit_at: 고치는 칸(저장·취소 상자)을 놓을 자리 (예: 표 위에 미리 만든 st.container). 없으면 표 아래.
     """
     ss = st.session_state
     tname = table  # 저장할 탭 이름 (아래 table 은 화면 표)
@@ -466,21 +470,22 @@ def pick_table(view: pd.DataFrame, key: str, *, column_config: dict, column_orde
         blank = pd.DataFrame([{c: None for c in view.columns}] * n_new,
                              index=range(len(view), len(view) + n_new)) if n_new else view.iloc[0:0]
         part = pd.concat([view.loc[sel], blank]) if n_new else view.loc[sel]
-        with st.container(border=True, key=f"{key}_editbox"):
+        with (edit_at or st.container()).container(border=True, key=f"{key}_editbox"):
             ed = st.data_editor(part, key=f"{key}_edit_{ver}_{'_'.join(map(str, sel))}_{n_new}", hide_index=True,
                                 width="stretch", column_order=edit_order or [c for c in column_order if c in part.columns],
                                 column_config=column_config, disabled=disabled or False)
             if sel and extra_ui:
                 extra_ui()
+            # 2026-12-10 사용자: 취소도 저장처럼 칸 안에, 버튼은 좌우로 조금 길게 · 모두 같은 크기
             with st.container(horizontal=True, gap="small"):
-                if st.button("저장", type="primary", icon=":material/save:", key=f"{key}_save_{ver}"):
+                if st.button("저장", type="primary", icon=":material/save:", key=f"{key}_save_{ver}", width=120):
                     action = "save"
-                if sel and st.button("삭제", icon=":material/delete:", key=f"{key}_del_{ver}"):
+                if sel and st.button("삭제", icon=":material/delete:", key=f"{key}_del_{ver}", width=120):
                     action = "delete"
                 for name, label, icon in (extra_actions or []) if sel else []:
                     if st.button(label, icon=icon, key=f"{key}_{name}_{ver}"):
                         action = name
-                if st.button("취소", type="tertiary", key=f"{key}_cancel_{ver}"):
+                if st.button("취소", icon=":material/close:", key=f"{key}_cancel_{ver}", width=120):
                     ss[f"{key}_ver"] = ver + 1
                     st.rerun()
         if action == "save":

@@ -156,7 +156,7 @@ _VARS = ":root { " + " ".join(f"--{k}: {v};" for k, v in TOKENS.items()) + " }"
 
 _CSS = """
 <style>
-  @import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css");
+  @import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css");  /* 조각(dynamic-subset) 말고 전체 파일: config.toml font 참고 */
   __VARS__
   .block-container { padding-top: 3.6rem; padding-bottom: 4rem; max-width: 1600px; }
   .stApp:not(:has(.login-bg, .login-preview-bg)) [data-testid="stMainBlockContainer"] { padding-left: 2.5rem !important; padding-right: 2.5rem !important; }
@@ -287,6 +287,9 @@ _CSS = """
   [data-testid="stSidebar"] .stButton button p { color: var(--side-muted); }
   [data-testid="stSidebar"] hr { border-color: var(--side-line); }
   [data-testid="stSidebar"] .stButton button:hover, [data-testid="stSidebar"] .stButton button:hover p { color: var(--side-ink); border-color: var(--side-dim); }
+
+  /* ---------- 연도 고르는 칸: 글자는 가운데 (사용자 2026-12-10) ---------- */
+  [class*="st-key-"][class*="_year"] [data-testid="stSelectbox"] input { text-align: center; padding-left: 1.6rem; }
 
   /* ---------- 되돌리기 띠 ---------- */
   .st-key-undo_bar { background: var(--accent-bg); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
@@ -744,9 +747,9 @@ def _preload_editors():
 PH_ICONS = {
     "장비 KPI 현황": "space_dashboard", "장비별 가동률": "speed", "장비 가동 현황": "monitor_heart",
     "장비 사용 등록": "edit_calendar", "기간 실적 입력": "date_range", "수수료 입력": "payments", "i-Tube 제출": "upload_file",
-    "장비 정보": "precision_manufacturing", "유지보수": "build", "CS활동": "handshake", "견적서 작성": "request_quote",
-    "견적서 발급대장": "receipt_long", "업체 목록": "apartment", "장비 목록": "inventory_2", "장비 단가": "sell",
-    "수수료 단가": "sell", "담당자": "group", "설정": "settings", "가져오기 · 백업": "cloud_sync", "휴지통 · 기록": "delete", "데이터 점검": "fact_check",
+    "장비 카드": "precision_manufacturing", "유지보수": "build", "CS·교육 활동": "handshake", "견적서 작성": "request_quote",
+    "견적서 발급대장": "receipt_long", "업체 정보": "apartment", "장비 정보": "inventory_2", "장비 단가": "sell",
+    "수수료 단가": "sell", "팀원 정보": "group", "설정": "settings", "가져오기 · 백업": "cloud_sync", "휴지통 · 기록": "delete", "데이터 점검": "fact_check",
 }
 # 2026-11-23 따뜻한 종이 테마: 묶음 색도 테라코타 · 세이지 · 웜골드 계열로
 PH_COLORS = {"현황": ("#D97757", "#E8A288"), "실적": ("#C26344", "#D4A359"), "장비": ("#4A6B5D", "#7A9A8C"),
@@ -770,8 +773,9 @@ PH_CSS = """<style>
 </style>"""
 
 
-def page_header(title: str, eyebrow: str = "", chip: str = "", desc: str = "", accent: str | None = None):
-    """쪽 맨 위 제목 줄: 메뉴 묶음 색 아이콘 타일 + 묶음 알약 + 제목."""
+def page_header(title: str, eyebrow: str = "", chip: str = "", desc: str = "", accent: str | None = None,
+                right_html: str = ""):
+    """쪽 맨 위 제목 줄: 메뉴 묶음 색 아이콘 타일 + 묶음 알약 + 제목. right_html = 제목 줄 오른쪽 끝 (호출 쪽에서 escape)."""
     e = html.escape
     c, c2 = PH_COLORS.get(eyebrow, (accent or "#D97757", "#E8A288"))
     icon = PH_ICONS.get(title, "description")
@@ -779,7 +783,8 @@ def page_header(title: str, eyebrow: str = "", chip: str = "", desc: str = "", a
         PH_CSS + f'<div class="ph2" style="--c:{c};--c2:{c2}"><div class="ic"><span>{icon}</span></div><div>'
         + (f'<div class="eb2">{e(eyebrow)}</div>' if eyebrow else "")
         + f'<div class="t2">{e(title)}{f"<span class=chip>{e(chip)}</span>" if chip else ""}</div></div>'
-        + (f'<div class="desc">{e(desc)}</div>' if desc else "") + "</div>", unsafe_allow_html=True)
+        + (f'<div class="desc">{e(desc)}</div>' if desc else "")
+        + (f'<div style="margin-left:auto">{right_html}</div>' if right_html else "") + "</div>", unsafe_allow_html=True)
 
 
 def section_bar(title: str, no: int | None = None, sub: str = "", first: bool = False):
@@ -1025,3 +1030,20 @@ def zoom_css(key: str, on: bool) -> None:
         css += ("@media (min-width:641px){.block-container{max-width:none !important;"
                 "padding-left:2rem !important;padding-right:2rem !important}}")
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
+
+
+# 2026-12-09 사용자: "칸을 위아래로 더 키워주세요. 화면도 넓은데 좁게 쓸 이유가 없어요!" (수수료 입력 표)
+# 표 높이를 화면 높이에 맞춰 아래 끝까지 씀. 줄이 적으면 그 줄 수만큼만 (빈 칸 없이).
+# st.data_editor(height="stretch")는 감싼 상자 높이를 따라가므로, 상자 높이를 CSS로 정함.
+# (Streamlit 세로 상자는 flex 0% 라서 height만 주면 무시됨 → flex:0 0 auto 같이 줌)
+def tall_table(key: str, n_rows: int, top: int = 250, phone_top: int = 150):
+    """with tall_table("rec_tbl", len(df)): st.data_editor(..., height="stretch")
+    top = 화면 위쪽에서 표 시작까지 대략의 높이(px). 표 아래 끝이 화면 아래 끝에 닿게."""
+    rows_h = 38 + 35 * max(1, n_rows) + 3
+    st.markdown(
+        f"<style>.st-key-{key}{{height:min({rows_h}px, max(360px, calc(100vh - {top}px))) !important;"
+        f"flex:0 0 auto !important}}"
+        f"@media (max-width:640px){{.st-key-{key}{{height:min({rows_h}px, max(320px, calc(100vh - {phone_top}px))) !important}}}}"
+        f".st-key-{key}>.stElementContainer{{flex:1 1 auto;min-height:0}}</style>",
+        unsafe_allow_html=True)
+    return st.container(key=key, gap=None)

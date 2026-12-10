@@ -98,6 +98,14 @@ def _itube_filename(cfg: dict, s: dt.date, e: dt.date) -> str:
     return name + ".xlsx"
 
 
+BTN_W = 320  # 2026-12-10 사용자: 내려받기 버튼이 좌우로 너무 길어 보기 좋은 폭으로 가운데에 둠
+
+
+def _btn_row(key: str):
+    """내려받기 버튼을 가운데에 두는 줄."""
+    return st.container(horizontal=True, horizontal_alignment="center", key=f"{key}_dlrow")
+
+
 def _common(title: str, key: str):
     page_header(title, "실적")
     cfg = db.get_settings()
@@ -146,8 +154,9 @@ def render_itube() -> None:
         hist = _history(logs)
         data = lambda records=records, pairs=pairs, template=template, hist=hist: itube.make_itube_file(  # noqa: E731 - 누를 때만 만듦
             records, pairs, template, hist)
-        st.download_button("i-Tube 장비일지 내려받기", data=data, file_name=fname, mime=XLSX,
-                           type="primary", width="stretch", icon=":material/download:")
+        with _btn_row("itube"):
+            st.download_button("i-Tube 장비일지 내려받기", data=data, file_name=fname, mime=XLSX,
+                               type="primary", width=BTN_W, icon=":material/download:")
         with st.expander("미리보기"):
             st.dataframe(sel[["purpose", "usage_type", "company", "equip_name", "equip_code", "start_date",
                               "end_date", "hours", "fee"]].rename(columns={
@@ -197,8 +206,10 @@ def render_report() -> None:
                                 "수수료": st.column_config.NumberColumn(format="%d")})
     args = (label, summary, tot, monthly, by_purpose, by_type, in_period, target, annual)
     data = lambda args=args: itube.make_report(*args)  # noqa: E731 - 누를 때만 만듦
-    st.download_button(w("가동률 분석 보고서 내려받기"), data=data, mime=XLSX, type="primary", icon=":material/download:",
-                       file_name=w(f"장비가동률_분석_{label.replace(' ', '')}.xlsx"), width="stretch")
+    with _btn_row("report"):
+        st.download_button(w("가동률 분석 보고서 내려받기"), data=data, mime=XLSX, type="primary",
+                           icon=":material/download:", width=BTN_W,
+                           file_name=w(f"장비가동률_분석_{label.replace(' ', '')}.xlsx"))
 
 
 # ── 실적 내려받기 (i-Tube 업로드 양식 equip_log_template) ──────────────
@@ -278,7 +289,11 @@ def _download_body(key: str) -> None:
     logs = db.load_logs()
     eq = db.load_equipment()
     years = sorted({d.year for d in logs["start_date"].dropna()}) if not logs.empty else []
-    s, e, label, _ = period_picker(key, ["직접 지정", "월", "분기", "반기", "연"], "직접 지정", years=years)
+    # 2026-12-10 사용자: 분야 칸은 줄이고 기간(시작일·종료일)은 넓혀 한 줄 비율을 맞춤
+    st.html(f"<style>.st-key-{key}_pp .stElementContainer:has(.stDateInput){{max-width:240px;min-width:160px}}"
+                f".st-key-{key}_pp .stElementContainer:has(.stMultiSelect){{max-width:400px;min-width:240px}}</style>")
+    s, e, label, _ = period_picker(key, ["직접 지정", "월", "분기", "반기", "연"], "직접 지정", years=years,
+                                   date_width="stretch")
     if e < s:
         s, e = e, s
     # 2026-11-10: 분야는 입력할 때 고른 '사용목적'이 아니라 장비의 '장비용도'(제조·시험·분석)로 나눔.
@@ -330,8 +345,9 @@ def _download_body(key: str) -> None:
     if picked:
         tag = "_".join(f.replace(" · ", "-") for f in picked)
         fname = fname.replace(".xlsx", f"_{tag}.xlsx")
-    st.download_button("엑셀로 내려받기", data=data, file_name=fname, mime=XLSX,
-                       type="primary", width="stretch", icon=":material/download:", key=f"{key}_btn")
+    with _btn_row(key):
+        st.download_button("엑셀로 내려받기", data=data, file_name=fname, mime=XLSX,
+                           type="primary", width=BTN_W, icon=":material/download:", key=f"{key}_btn")
 
 
 @st.dialog("i-Tube 제출", width="large")

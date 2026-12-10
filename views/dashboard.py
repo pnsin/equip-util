@@ -156,7 +156,7 @@ CSS = """<style>
 .dct {margin: 8px 0 4px !important;}
 .drep {font-size: 13.5px !important;}
 .drep th {font-size: 13px !important; padding: 4px 8px !important;}
-.drep td {padding: 3px 8px !important;}
+.drep td {padding: 5px 8px !important;}  /* 2026-12-10 두 줄 배치: 아래 빈칸 반쯤 채우게 조금 넉넉히 */
 .drep tr.sum td, .drep tr.goal td, .drep tr.rate td {font-size: 14px !important;}
 .drep .gl {display: inline !important; margin-left: 6px;}
 /* 2026-11-19 사용자: 가동률 표와 수수료 표의 칸 위치를 똑같이 (구분 31% + 나머지 같은 폭) */
@@ -166,6 +166,8 @@ CSS = """<style>
 /* 2026-11-24 사용자: 전체·합계 줄 글씨도 그 표의 목표 줄과 같은 색 (가동률 테라코타, 수수료 세이지) */
 .drep:not(.fee) tr.sum td {color: #C26344;} .drep.fee tr.sum td {color: #4A6B5D;}
 [class*="st-key-dsec_"] [data-testid="stVerticalBlock"] {gap: .35rem;}
+/* 2026-12-10 휴대폰: 막대 위 숫자가 겹치지 않게 작게 */
+@media (max-width: 640px) {[class*="st-key-dsec_"] text.bartext {font-size: 8.5px !important; letter-spacing: -.03em;}}
 </style>"""
 
 
@@ -226,11 +228,11 @@ def _bars(values: list, labels: list[str], cur: int | None, color: tuple, fmt, k
         fig.add_hline(y=target, line_dash="dash", line_color=GOAL, line_width=1.5,
                       annotation_text=f"목표 {target:.0f}%", annotation_position="top right",
                       annotation_font=dict(color=GOAL, size=12))
-    fig.update_layout(bargap=0.42, clickmode="event+select",
+    fig.update_layout(bargap=0.42, clickmode="event+select", uniformtext=dict(minsize=9, mode="show"),  # 2026-12-10 반쪽 너비: 글자 크기 고르게
                       yaxis=dict(visible=False, range=[0, top], fixedrange=True),
                       xaxis=dict(type="category", showgrid=False, fixedrange=True,
                                  tickfont=dict(size=12, color=T["muted"])))
-    chart_layout(fig, 140, legend=False).update_layout(margin=dict(l=8, r=8, t=22, b=4))  # 2026-11-19 높이 반으로
+    chart_layout(fig, 190, legend=False).update_layout(margin=dict(l=8, r=8, t=22, b=4))  # 2026-11-19 높이 반으로 → 2026-12-10 두 줄 배치라 조금 높게
     return st.plotly_chart(fig, width="stretch", config=CFG, key=key,
                            **({"on_select": "rerun", "selection_mode": "points"} if custom is not None else {}))
 
@@ -348,10 +350,14 @@ def render() -> None:
 
     ref_day = min(today, (pd.Timestamp(year, cm, 1) + pd.offsets.MonthEnd(0)).date())  # 주간·월간 표의 기준일
     # 2026-11-23 사용자: 다시 설계한 시안 적용 (목표 대비 지금 + 보조 정보 한 줄)
-    dashboard_v2.top(year, y_tot, kpi, _year_fee(year, ref_day), _eok, _won_short)
-    _util_section(year, cm, cq, period, target, m_of, q_of, m_tot, pm_tot, q_tot, pq_tot, y_tot, py_tot,
-                  (m_sum, q_sum, year_sum), cats, kpi)
-    _fee_section(year, cm, period, months, ref_day, kpi)
+    # 2026-12-10 사용자: 두 줄 배치 — 왼쪽 가동률 칸 아래 장비 가동률, 오른쪽 수수료 칸 아래 장비 수수료 (휴대폰은 위아래)
+    left, right = st.columns(2, gap="small")
+    dashboard_v2.top(year, y_tot, kpi, _year_fee(year, ref_day), _eok, _won_short, left, right)
+    with left:
+        _util_section(year, cm, cq, period, target, m_of, q_of, m_tot, pm_tot, q_tot, pq_tot, y_tot, py_tot,
+                      (m_sum, q_sum, year_sum), cats, kpi)
+    with right:
+        _fee_section(year, cm, period, months, ref_day, kpi)
 
 
 def _year_fee(year: int, upto) -> float:
@@ -430,6 +436,12 @@ def _eok(v: float) -> str:
     return f"{v / 1e8:g}억 원" if v and v % 1e7 == 0 else f"{round(v):,}원"
 
 
+def _won_bar(v: float) -> str:
+    if v >= 1e8:
+        return f"{v / 1e8:.2f}억"
+    return f"{v / 1e4:,.0f}만" if v else "0"
+
+
 def _won(v: float) -> str:
     return f"{round(v):,}" if v else "–"
 
@@ -450,7 +462,8 @@ def _fee_section(year, cm, period, months, ref_day, kpi) -> None:
         # 2026-11-19 사용자 요청: 큰 숫자 3칸 · 한 줄 요약은 뺌 (그래프 · 분류별 표만)
 
         vals = [fees.get(m, 0) if m <= cm or m in fees else None for m in range(1, 13)]
-        _bars(vals, months, cm - 1, TEAL, lambda v: f"{v:,.0f}원", "dash_fee_m",
+        # 2026-12-10 반쪽 너비라 막대 위 글은 짧게 (1.20억 · 8,896만), 정확한 금액은 마우스를 올리면 보임
+        _bars(vals, months, cm - 1, TEAL, _won_bar, "dash_fee_m",
               hover="%{x} 수수료 %{y:,.0f}원<extra></extra>", custom=list(range(1, 13)))
 
         # 분류별 발행 (주간업무보고 'I. 수수료현황'과 같은 모양)

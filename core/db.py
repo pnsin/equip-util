@@ -90,6 +90,11 @@ TABLES = {
         ("id", "ID"), ("date", "날짜"), ("equip_id", "장비ID"), ("equip_ref", "장비명(참고)"),
         ("kind", "종류"), ("content", "내용"), ("staff", "담당자"), ("note", "비고"),
         ("cost", "비용(원)"),  # 2026-11-05 추가
+        # 2026-12-10 기관 '유지보수 현황' 엑셀 양식에 맞춤 (date 는 이제 화면에 없는 등록일, kind·note·cost 는 안 씀)
+        ("year", "유지보수연도"), ("purpose", "구입용도"), ("doc", "기안문"), ("cost_k", "유지보수비용(천원)"),
+        # 2026-12-10 팀 유지보수 관리 시트 칸 (고장·수리 이력). content = 수리내용(= 기관 양식 '유지보수 유형'), note = 비고
+        ("sub", "세부장비"), ("fail_date", "고장발생일"), ("fail", "고장내용"), ("fix_date", "수리일자"),
+        ("vendor", "수리업체"), ("done", "완료여부"),
     ]),
     # 2026-11-04 CS활동 (업체 대상 문의·방문·기술지원 등). 관련 장비는 장비ID를 쉼표로 이어 저장
     "cs": ("CS활동", [
@@ -98,6 +103,9 @@ TABLES = {
         ("equip_ref", "관련 장비(참고)"), ("content", "내용"), ("action", "조치·결과"), ("status", "상태"),
         ("follow_up", "후속 일정"), ("created_by", "작성자"), ("created_at", "작성일시"),
         ("updated_at", "수정일시"), ("updated_by", "수정자"),
+        # 2026-12-10 구분(문의 / 교육/투어)·기간 끝·인원·연락처·이메일 (예전 열 뒤에 덧붙임)
+        ("category", "구분"), ("end_date", "종료일"), ("people", "인원"), ("phone", "연락처"), ("email", "이메일"),
+        ("center", "센터"),  # 2026-12-10 사용자: 입력 창에서 센터 선택
     ]),
     # 2026-11-05 재무팀 매출장 (재단 재무팀이 누적해서 보내 주는 엑셀). key = 같은 줄을 알아보는 고유값 (중복 방지)
     "fee_ledger": ("재무팀매출장", [
@@ -1018,7 +1026,7 @@ def _new_ids(n: int) -> list[str]:
 TABLE_NAMES = {"usage": "실적", "equipment": "장비", "companies": "업체", "staff": "담당자", "settings": "설정",
                "channels": "챔버 구성", "rates": "장비 단가", "quotes": "견적서", "maint": "유지보수",
                "equip_specs": "장비 사양", "equip_docs": "장비 자료", "equip_photos": "장비 사진",
-               "equip_notes": "장비 메모", "cs": "CS활동", "fee_ledger": "재무팀 매출장",
+               "equip_notes": "장비 메모", "cs": "CS·교육 활동", "fee_ledger": "재무팀 매출장",
                "equip_history": "장비 히스토리"}
 UNDO_KEEP = 30
 
@@ -1124,7 +1132,7 @@ def _usage_summary(r: dict) -> str:
 
 def _master_summary(t: str, r: dict) -> str:
     if t == "maint":
-        return " ".join(x for x in (to_str(r.get("date")), to_str(r.get("equip_ref")), to_str(r.get("content"))) if x) \
+        return " ".join(x for x in (to_str(r.get("year")), to_str(r.get("equip_ref")), to_str(r.get("content"))) if x) \
             or f"ID {to_str(r.get('id'))}"
     if t == "channels":
         return f"{to_str(r.get('unit'))} {to_str(r.get('chamber'))}".strip() or f"ID {to_str(r.get('id'))}"
@@ -2184,50 +2192,89 @@ def _count_channels(text: str) -> int | str:
 
 # ── 유지보수 ────────────────────────────────────────────────────
 
-MAINT_KINDS = ["점검", "수리", "교정", "부품 교체", "청소", "기타"]
-MAINT_TEXT = ("kind", "content", "staff", "note")
+MAINT_TEXT = ("kind", "content", "staff", "note", "purpose", "doc", "sub", "fail", "vendor", "done")
+MAINT_DONE = ["완료", "일부 완료", "미완료"]
 
 
 def load_maint() -> pd.DataFrame:
-    """유지보수 기록 (최근 날짜부터). date 는 날짜, equip_id 는 숫자(없으면 비움)."""
+    """유지보수 기록. year = 유지보수 연도(비면 등록일의 해), cost_k = 비용(천원), content = 유지보수 유형.
+    순서: 연도 최근부터, 같은 해는 등록 순서 (엑셀 양식과 같은 순서)."""
     df = _tab("maint")
     df["id"] = pd.to_numeric(df["id"], errors="coerce")
     df = df.dropna(subset=["id"])
     df["id"] = df["id"].astype("int64")
-    df["date"] = df["date"].map(to_date)
+    for c in ("date", "fail_date", "fix_date"):
+        df[c] = df[c].map(to_date)
     df["equip_id"] = pd.to_numeric(df["equip_id"], errors="coerce").astype("Int64")
     for c in MAINT_TEXT + ("equip_ref",):
         df[c] = df[c].map(to_str)
     df["cost"] = pd.to_numeric(df["cost"].map(lambda v: to_str(v).replace(",", "")), errors="coerce").astype("Int64")
-    df["_o"] = df["date"].map(lambda d: d.toordinal() if d else 10 ** 7)  # 날짜 없는 줄은 맨 위
-    return df.sort_values(["_o", "id"], ascending=False).drop(columns="_o").reset_index(drop=True)
+    k = pd.to_numeric(df["cost_k"].map(lambda v: to_str(v).replace(",", "")), errors="coerce")
+    old = df["cost"].astype("Float64") / 1000  # 옛 '비용(원)' 만 있는 줄
+    df["cost_k"] = k.where(k.notna(), old).astype("Float64")
+    y = pd.to_numeric(df["year"], errors="coerce")
+    guess = [(f or g or d).year if (f or g or d) else None for f, g, d in zip(df["fix_date"], df["fail_date"], df["date"])]
+    df["year"] = y.where(y.notna(), pd.Series(guess, index=df.index, dtype="Float64")).astype("Int64")
+    df["_y"] = df["year"].fillna(10 ** 5)  # 연도 없는 줄은 맨 위
+    return df.sort_values(["_y", "id"], ascending=[False, True]).drop(columns="_y").reset_index(drop=True)
+
+
+def maint_defaults(df: pd.DataFrame, eq: pd.DataFrame) -> tuple[dict[int, str], dict[int, str]]:
+    """장비별 기본값: (담당자 = 장비 목록 담당자, 구입용도 = 그 장비 마지막 기록의 구입용도)."""
+    staff = {int(i): to_str(m) for i, m in zip(eq["id"], eq["manager"]) if to_str(m)}
+    purpose = {}
+    for e, p in zip(df["equip_id"], df["purpose"]):
+        if pd.notna(e) and p:
+            purpose[int(e)] = p  # 등록 순서상 뒤의 것이 이김
+    return staff, purpose
 
 
 @serial
 def save_maint(edited: pd.DataFrame) -> int:
-    """화면 표 전체를 저장합니다. 장비도 내용도 없는 빈 줄은 버립니다. 저장한 줄 수를 돌려줍니다."""
+    """화면 표 전체를 저장합니다. 장비도 내용도 없는 빈 줄은 버립니다. 저장한 줄 수를 돌려줍니다.
+    새 줄: 등록일 = 오늘, 연도 비면 올해, 담당자·구입용도 비면 장비 기본값."""
     store = get_store()
-    old_ids = set(pd.to_numeric(store.read("maint")["id"], errors="coerce").dropna().astype(int))
+    raw = store.read("maint")
+    old_ids = set(pd.to_numeric(raw["id"], errors="coerce").dropna().astype(int))
     next_id = (max(old_ids) if old_ids else 0) + 1
-    names = dict(zip(load_equipment(full=True)["id"].astype(int), load_equipment(full=True)["name"]))
+    eq = load_equipment(full=True)
+    names = dict(zip(eq["id"].astype(int), eq["name"]))
+    d_staff, d_purpose = maint_defaults(load_maint(), eq)
+    parent = {int(i): int(p) for i, p in zip(eq["id"], pd.to_numeric(eq["parent_id"], errors="coerce")) if pd.notna(p)}
+    today = dt.date.today()
     out = []
     for r in edited.to_dict("records"):
         rec = {c: to_str(r.get(c)) for c in MAINT_TEXT}
         eid = to_num(r.get("equip_id"))
         rec["equip_id"] = int(eid) if eid is not None else ""
         rec["equip_ref"] = names.get(int(eid), "") if eid is not None else to_str(r.get("equip_ref"))
+        if not (rec["equip_id"] != "" or rec["equip_ref"] or rec["content"] or rec["doc"] or rec["kind"] or rec["fail"]):
+            continue
+        rec["fail_date"] = to_date(r.get("fail_date")) or ""
+        rec["fix_date"] = to_date(r.get("fix_date")) or ""
+        rid = to_num(r.get("id"))
+        is_new = not (rid is not None and int(rid) in old_ids)
         d = to_date(r.get("date"))
-        rec["date"] = d
+        rec["date"] = d or (today if is_new else "")
         cost = to_num(r.get("cost"))
         rec["cost"] = int(cost) if cost is not None else ""
-        if not (rec["equip_id"] != "" or rec["equip_ref"] or rec["content"] or rec["kind"]):
-            continue
-        rid = to_num(r.get("id"))
-        if rid is not None and int(rid) in old_ids:
-            rec["id"] = int(rid)
-        else:
+        k = to_num(r.get("cost_k"))
+        rec["cost_k"] = (int(k) if float(k).is_integer() else float(k)) if k is not None else ""
+        y = to_num(r.get("year"))
+        when = rec["fix_date"] or rec["fail_date"]
+        rec["year"] = int(y) if y is not None else (when.year if when else (today.year if is_new else ""))
+        if eid is not None:
+            chain, cur = [], int(eid)  # 세부장비면 소속 장비의 기본값도 봄
+            while cur is not None and cur not in chain:
+                chain.append(cur)
+                cur = parent.get(cur)
+            rec["staff"] = rec["staff"] or next((d_staff[i] for i in chain if d_staff.get(i)), "")
+            rec["purpose"] = rec["purpose"] or next((d_purpose[i] for i in chain if d_purpose.get(i)), "")
+        if is_new:
             rec["id"] = next_id
             next_id += 1
+        else:
+            rec["id"] = int(rid)
         out.append(rec)
     out.sort(key=lambda x: int(x["id"]))
     _save_master("maint", out)
@@ -2480,7 +2527,7 @@ def backup_bytes() -> bytes:
 
 BACKUP_KO = {"equipment": "장비 목록", "companies": "업체", "staff": "담당자", "usage_log": "가동 실적",
              "maint": "유지보수", "settings": "설정", "rates": "수수료 단가", "quotes": "견적서",
-             "equip_specs": "장비 사양", "equip_docs": "장비 자료", "equip_notes": "장비 메모", "cs": "CS활동"}
+             "equip_specs": "장비 사양", "equip_docs": "장비 자료", "equip_notes": "장비 메모", "cs": "CS·교육 활동"}
 
 
 def restore_bytes(data: bytes) -> dict:

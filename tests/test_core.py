@@ -1,5 +1,6 @@
 """핵심 계산·검사·저장 로직 테스트 (구글 시트 없이 CSV 저장소로 실행)."""
 import datetime as dt
+import io
 
 import pandas as pd
 import pytest
@@ -436,8 +437,10 @@ def test_maint_save_load_and_delete(store):
     ])
     assert db.save_maint(rows) == 2
     df = db.load_maint()
-    assert list(df["content"]) == ["보드 교체", "분기 점검"]  # 최근 날짜부터
-    assert df.loc[1, "equip_ref"] == "장비A" and df.loc[0, "equip_ref"] == "옛 장비"
+    # 2026-12-10: 연도(비면 날짜의 해) 최근부터, 같은 해는 등록 순서 (기관 엑셀과 같은 순서)
+    assert list(df["content"]) == ["분기 점검", "보드 교체"]
+    assert df.loc[0, "equip_ref"] == "장비A" and df.loc[1, "equip_ref"] == "옛 장비"
+    assert list(df["year"]) == [2026, 2026]
     db.save_maint(df[df["content"] == "분기 점검"])
     assert list(db.load_maint()["content"]) == ["분기 점검"]
     assert list(store.read("trash")["table"]) == ["maint"]
@@ -488,6 +491,36 @@ def test_cs_activity_crud_undo_and_trash(store):
     s = cs.stats(cs.load(), D(2026, 11, 5))
     assert s["month"] == 1 and s["open"] == 1 and s["companies"] == 1
     assert cs.to_excel(cs.load())[:2] == b"PK"
+
+
+def test_cs_category_edu_range_and_people(store):
+    from core import cs
+    cs.insert([
+        {"date": D(2026, 7, 20), "end_date": D(2026, 8, 14), "category": "교육/투어", "title": "현장실습 교육",
+         "company": "가나 대학", "people": "40"},
+        {"date": D(2026, 3, 13), "end_date": D(2026, 3, 13), "category": "교육/투어", "title": "방문 투어",
+         "company": "다라 기관", "people": 5},
+        {"date": D(2026, 1, 26), "category": "", "title": "장비 문의", "company": "마바",
+         "phone": "010-1234-5678", "email": "a@b.kr"},
+    ])
+    db.get_store().append(cs.T, db._rows(cs.T, [{"id": "9", "date": "2026-02-02", "title": "옛 이름", "category": "문의"}]))
+    cs.load.clear()
+    assert cs.load().set_index("title").loc["옛 이름", "category"] == "CS"  # 잠깐 쓴 '문의' = CS
+    db.get_store().delete_ids(cs.T, ["9"])
+    cs.load.clear()
+    df = cs.load().set_index("title")
+    assert df.loc["현장실습 교육", "end_date"] == pd.Timestamp(2026, 8, 14)
+    assert pd.isna(df.loc["방문 투어", "end_date"])  # 하루짜리는 끝 날짜 비움
+    assert df.loc["장비 문의", "category"] == "CS" and df.loc["장비 문의", "phone"] == "010-1234-5678"
+    s = cs.stats(cs.load(), D(2026, 12, 10))
+    assert (s["ask"], s["edu"], s["people"], s["orgs"]) == (1, 2, 45, 2)
+    assert cs.check({"date": D(2026, 5, 2), "end_date": D(2026, 5, 1), "title": "x"})
+    xs = pd.read_excel(io.BytesIO(cs.to_excel(cs.load())), sheet_name=None, header=3)
+    assert list(xs) == ["CS", "교육·투어"]
+    assert list(xs["CS"].columns[:4]) == ["순번", "날짜", "기관·업체", "지원 내용"] and len(xs["CS"]) == 1
+    e = xs["교육·투어"]
+    assert e["지원 날짜"].tolist()[:2] == ["2026-03-13", "2026-07-20 ~ 08-14"]  # 오래된 것부터, 기간은 ~
+    assert e.iloc[-1]["순번"] == "합계" and e.iloc[-1]["인원"] == 45
 
 
 def _same(a, b):

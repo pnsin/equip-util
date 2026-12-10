@@ -713,6 +713,8 @@ def _ledger() -> None:
             st.session_state.q_led_upv = st.session_state.get("q_led_upv", 0) + 1
             st.dialog("발급대장 엑셀 올리기", width="large", on_dismiss="rerun")(_ledger_upload)()
     view = cur[list(LEDGER)].rename(columns=LEDGER).reset_index(drop=True)
+    # 2026-12-10: 발급일자가 빈 줄은 'None' 대신 빈칸 (글자로 바꿔도 YYYY-MM-DD 라 정렬은 그대로)
+    view["발급일자"] = view["발급일자"].dt.strftime("%Y-%m-%d").fillna("")
     recs = cur.to_dict("records")
     tv = st.session_state.get("q_led_ver", 0)
     money = ["계(VAT별도)", "계(부가세 포함)"]
@@ -729,15 +731,16 @@ def _ledger() -> None:
 </style>""")
     box = st.container(key="q_led_box")
     ev = box.dataframe(styled, hide_index=True, width="stretch", height="stretch",
-                      on_select="rerun", selection_mode="single-cell", key=f"q_led_tbl_{year}_{tv}",
-                      column_config={"발급일자": st.column_config.DateColumn(format="YYYY-MM-DD")})
+                      on_select="rerun", selection_mode="single-cell", key=f"q_led_tbl_{year}_{tv}")
     cells = (ev.selection or {}).get("cells") or [] if ev else []
     if cells:
         row = cells[0][0] if isinstance(cells[0], (list, tuple)) else cells[0].get("row")
-        # 표의 선택을 비워 둬야 창을 닫은 뒤 같은 칸을 다시 눌러도 열림
-        st.session_state.q_led_ver = tv + 1
-        if row is not None and 0 <= int(row) < len(recs):
-            r = recs[int(row)]
+        r = recs[int(row)] if row is not None and 0 <= int(row) < len(recs) else None
+        # 2026-12-10 사용자: 엑셀에서 옮겨온 줄(견적서 내용 없음)을 누르면 뜨던 '파일 없음' 창은 없앰 → 줄만 선택됨.
+        # 앱에서 만든 견적서는 그대로 창이 열림 (PDF·엑셀을 다시 받는 곳이 여기뿐)
+        if r is not None and quotes.has_content(r.get("data")):
+            # 표의 선택을 비워 둬야 창을 닫은 뒤 같은 칸을 다시 눌러도 열림
+            st.session_state.q_led_ver = tv + 1
             title = " · ".join(x for x in (quotes._s(r.get("no")), quotes._s(r.get("company"))) if x) or "견적서"
             st.dialog(title, width="large", on_dismiss="rerun")(_show_quote)(r)
 
@@ -770,7 +773,7 @@ def _ledger_upload() -> None:
         out.append({"구분": "새로", "견적번호": r["no"] or f"No.{r['seq']}", "발급일자": r["issued_on"],
                     "업체명": r["company"], "내용": what})
     for _, diff, cur in p["update"]:
-        what = " · ".join(f"{qi.FIELDS[f]} {qi.show(f, cur.get(f))} → {qi.show(f, v)}" for f, v in diff.items())
+        what = " · ".join(f"{qi.LABELS[f]} {qi.show(f, cur.get(f))} → {qi.show(f, v)}" for f, v in diff.items())
         out.append({"구분": "수정", "견적번호": quotes._s(cur.get("no")) or f"No.{quotes._s(cur.get('seq'))}",
                     "발급일자": qi._date(cur.get("issued_on")), "업체명": quotes._s(cur.get("company")), "내용": what})
     if out:

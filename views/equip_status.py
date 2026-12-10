@@ -238,11 +238,10 @@ def _lanes(bs: list[dict], w0: dt.date, w1: dt.date, today: dt.date, hol: set, d
     return html_, 2 * y0 + 24 + 30 * max(len(lanes) - 1, 0)
 
 
-def week_no(mon: dt.date, month: dt.date | None = None) -> int:
-    """월요일 시작 주의 'n주차': 그 달 1일이 든 주 = 1주차 (장비 사용 등록과 같음).
-    month(보는 달)를 주면 그 달 기준, 없으면 1일이 든 주를 새 달로 보아 그 주 일요일의 달 기준."""
-    first = (month or (mon + dt.timedelta(days=6))).replace(day=1)
-    return (mon - (first - dt.timedelta(days=first.weekday()))).days // 7 + 1
+def week_no(mon: dt.date) -> int:
+    """1년 중 몇 주차인지 (2026-12-09 사용자: 그 달 주차가 아니라 연 주차).
+    ISO 8601 주 번호: 월요일 시작, 그 해 첫 목요일이 든 주 = 1주차 (예: 2026-12-07 = 50주차)."""
+    return mon.isocalendar()[1]
 
 
 def _frame(w0: dt.date, w1: dt.date, md: int, today: dt.date) -> tuple[set, float, list[str], list[str]]:
@@ -271,10 +270,11 @@ def _frame(w0: dt.date, w1: dt.date, md: int, today: dt.date) -> tuple[set, floa
         e = min(wm + dt.timedelta(days=6), w1)
         n = (e - d).days + 1
         if d.weekday() == 0 or (d == w0 and n >= 3):
-            # 기간 끝에서 잘린 주는 오른쪽 끝, 기간 첫날부터 잘린 주는 왼쪽 끝에 붙여 글자가 안 잘리게 (휴대폰)
-            pos = "r" if (n < 7 and e == w1) or n < 3 else ("l" if d.weekday() else "c")
+            # 주 이름은 언제나 그 주 날짜들 가운데 (2026-12-10 사용자: 달 처음·끝의 잘린 주도).
+            # 2일 이하로 짧게 잘린 끝 주만 글자가 잘리지 않게 오른쪽 끝에 붙임
+            pos = "c" if n >= 3 else "r"
             tw = " tw" if wm == mon else ""
-            hd.append(f"<div class='wk {pos}{tw}' style='left:{pc(d):.3f}%;width:{n / span * 100:.3f}%'><span>{d.month}월 {d.day}일<em> ({week_no(wm, w0 if span > 7 else None)}주차)</em></span></div>")
+            hd.append(f"<div class='wk {pos}{tw}' style='left:{pc(d):.3f}%;width:{n / span * 100:.3f}%'><span>{d.month}월 {d.day}일<em> ({week_no(wm)}주차)</em></span></div>")
         if span <= 35:  # 날짜 줄 (1주는 요일도)
             lab = f"{d.day} {WEEKDAY[d.weekday()]}" if span <= 7 else f"{d.day}<small>{WEEKDAY[d.weekday()]}</small>"
             lab = f"<b>{lab}</b>" if d == today else lab

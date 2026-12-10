@@ -128,3 +128,23 @@ def test_import_saves_and_undo(store):
     assert db.undo_last().startswith("발급대장 엑셀 올리기")  # 바뀐 게 없던 두 번째는 되돌리기에 안 남음
     df = db.load_quotes()
     assert len(df) == 4 and df[df["no"] == "RAT-2601-001"].iloc[0]["status"] == "예상견적"
+
+
+def test_has_content():
+    from core import quotes
+    assert not quotes.has_content("")
+    assert not quotes.has_content('{"lines": []}')
+    assert not quotes.has_content('{"lines": [{"name": "", "qty": 0}]}')
+    assert quotes.has_content('{"lines": [{"name": "슬리터", "qty": 3, "price": 101000}]}')
+
+
+def test_number_added_later_fills_blank_row():
+    """처음엔 월을 안 적어 번호 없이 들어간 줄에, 나중에 엑셀에 번호를 적어 다시 올리면 새 줄이 아니라 그 줄을 채움."""
+    rows = [[7, "RAT", 2026, None, None, 26, None, 7, "카타전지", "5Ah급", None, "김카타", "대구", 387000, 425700,
+             "기진행", "홍길동", None]]
+    first = qi.plan(pd.DataFrame(columns=_existing().columns), qi.read_ledger(_team_xlsx(rows)))
+    assert [r["no"] for r in first["add"]] == [""]
+    have = pd.DataFrame([{**first["add"][0], "id": "20", "data": ""}])
+    rows[0][3:5], rows[0][6] = [12, 7], 12
+    p = qi.plan(have, qi.read_ledger(_team_xlsx(rows)))
+    assert not p["add"] and p["update"][0][1] == {"no": "RAT-2612-007", "issued_on": "2026-12-07"}
