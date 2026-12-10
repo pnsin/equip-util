@@ -32,9 +32,14 @@ CSS = """<style>
 .st-key-mt_head::after {content: ''; position: absolute; left: 0; bottom: -1px; width: 120px; height: 2px;
   border-radius: 2px; background: linear-gradient(90deg, #4A6B5D, transparent);}
 .st-key-mt_tools {align-items: center; gap: .5rem; flex-wrap: wrap;}
-.st-key-mt_tools .st-key-mt_add, .st-key-mt_tools .st-key-maint_xlsx {margin-left: 12px;}
+.st-key-mt_tools .st-key-maint_xlsx button {padding: 0 12px; white-space: nowrap;}
+@media (min-width: 641px) {
+  .st-key-mt_tools [class*="st-key-cpk_"] [data-testid="stButtonGroup"] button {padding: 0 11px !important; min-height: 36px; height: 36px;}
+  .st-key-mt_tools [class*="st-key-cpk_"] [data-testid="stButtonGroup"] button p {font-size: .84rem;}
+}
+.st-key-mt_tools .st-key-mt_add, .st-key-mt_tools .st-key-maint_xlsx {margin-left: 6px;}
 .st-key-mt_tools .st-key-maint_xlsx button {height: 40px; border-radius: 12px; font-weight: 700;}
-.st-key-mt_tools .st-key-mt_add button {width: 168px; height: 40px; background: var(--accent); color: #fff; border: none;
+.st-key-mt_tools .st-key-mt_add button {width: 132px; height: 40px; background: var(--accent); color: #fff; border: none;
   border-radius: 12px; font-weight: 700; box-shadow: 0 3px 10px rgba(217, 119, 87, .25);}
 .st-key-mt_tools .st-key-mt_add button p, .st-key-mt_tools .st-key-mt_add button span {color: #fff !important; font-weight: 700;}
 .st-key-mt_tools .st-key-mt_add button:hover {filter: brightness(.96);}
@@ -62,7 +67,6 @@ def render() -> None:
         with hr, st.container(horizontal=True, horizontal_alignment="right", vertical_alignment="center"):
             year = st.selectbox("연도", years, index=years.index(this_year), key="maint_year",
                                 label_visibility="collapsed", format_func=lambda y: f"{y}년", width=130)
-    center = center_pick("maint_center")
 
     view = pd.DataFrame({
         "id": df["id"].astype("Int64"),
@@ -78,17 +82,19 @@ def render() -> None:
         view[c] = pd.to_datetime(view[c]).dt.date
 
     # 2026-12-10 사용자: 찾기 칸은 짧게, '기록 추가'는 칸 안에 크게, 옆에 같은 크기 '엑셀로 내려받기' (CS·교육 활동과 같은 줄)
+    # 2026-12-10 사용자: 센터 버튼과 찾기·기록 추가·엑셀을 크기를 줄여 한 줄로
     with st.container(key="mt_tools", horizontal=True, vertical_alignment="center"):
+        center = center_pick("maint_center")
         st.space("stretch")
-        q = st.text_input("검색", placeholder="장비·고장·수리내용·업체로 찾기", key="maint_q",
-                          label_visibility="collapsed", icon=":material/search:", width=300)
+        q = st.text_input("검색", placeholder="장비·고장·업체로 찾기", key="maint_q",
+                          label_visibility="collapsed", icon=":material/search:", width=200)
         add_at = st.container(key="mt_add", width="content")
         cur = df[df["year"] == year]  # 2026-12-10 사용자: 그 해 기록 전부 (무상·진행 중 포함)
         st.download_button(
             "엑셀로 내려받기", lambda cur=cur: maint_export.to_excel(cur.sort_values("id"), db.load_equipment(full=True), db.load_staff()),
             file_name=f"{year} 유지보수 현황.xlsx", mime=XLSX, icon=":material/download:", key="maint_xlsx",
             help=f"{year}년 기록 {len(cur)}건을 기관 '유지보수 현황' 엑셀 양식 그대로 내려받기",
-            disabled=cur.empty, width=168)
+            disabled=cur.empty, width=162)
 
     mask = view["연도"] == year
     if q:
