@@ -34,7 +34,7 @@ def render(header: bool = True) -> None:
     user = st.selectbox("담당자", staff_opts, index=staff_opts.index(last) if last in staff_opts else None,
                         placeholder="담당자를 고르세요", key=f"entry_{ver}_staff") or ""
     if not staff_opts:
-        st.warning("등록된 담당자가 없습니다. '정보 › 담당자'에서 먼저 담당자를 등록하세요.")
+        st.warning("등록된 담당자가 없습니다. '정보 › 팀원 정보'에서 먼저 팀원을 등록하세요.")
 
     def k(name: str) -> str:
         return f"entry_{ver}_{name}"

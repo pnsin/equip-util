@@ -131,7 +131,7 @@ PAGES = {
         st.Page(export.render_download, title="i-Tube 제출", url_path="download"),
     ],
     "장비": [
-        st.Page(equip_info.render, title="장비 정보", url_path="equip-info"),
+        st.Page(equip_info.render, title="장비 카드", url_path="equip-info"),
         st.Page(maintenance.render, title="유지보수", url_path="maintenance"),
     ],
     "업체": [
@@ -140,9 +140,9 @@ PAGES = {
         st.Page(quote.render_ledger, title="견적서 발급대장", url_path="quote-ledger"),
     ],
     "정보": [
-        st.Page(equipment.render, title="장비 목록", url_path="equipment"),
-        st.Page(companies.render, title="업체 목록", url_path="companies"),
-        st.Page(staff.render, title="담당자", url_path="staff"),
+        st.Page(equipment.render, title="장비 정보", url_path="equipment"),
+        st.Page(companies.render, title="업체 정보", url_path="companies"),
+        st.Page(staff.render, title="팀원 정보", url_path="staff"),
     ],
     "관리": [
         st.Page(settings.render, title="설정", url_path="settings"),
@@ -174,9 +174,9 @@ ALIASES = [
 NAV_ICONS = {
     "장비 KPI 현황": ":material/space_dashboard:", "장비별 가동률": ":material/speed:", "장비 가동 현황": ":material/monitor_heart:",
     "장비 사용 등록": ":material/edit_calendar:", "수수료 입력": ":material/payments:", "i-Tube 제출": ":material/upload_file:",
-    "장비 정보": ":material/precision_manufacturing:", "유지보수": ":material/build:",
-    "CS·교육 활동": ":material/handshake:", "견적서 작성": ":material/request_quote:", "업체 목록": ":material/apartment:",
-    "장비 목록": ":material/inventory_2:", "수수료 단가": ":material/sell:", "담당자": ":material/group:",
+    "장비 카드": ":material/precision_manufacturing:", "유지보수": ":material/build:",
+    "CS·교육 활동": ":material/handshake:", "견적서 작성": ":material/request_quote:", "업체 정보": ":material/apartment:",
+    "장비 정보": ":material/inventory_2:", "수수료 단가": ":material/sell:", "팀원 정보": ":material/group:",
     "설정": ":material/settings:", "가져오기 · 백업": ":material/cloud_sync:", "휴지통 · 기록": ":material/delete:", "데이터 점검": ":material/fact_check:",
 }
 NAV_COLORS = [("#5B6CFF", "#E9EBFF"), ("#E0628F", "#FDE8F0"), ("#17936A", "#DFF5EC"),

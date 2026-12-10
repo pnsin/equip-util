@@ -235,7 +235,7 @@ def run(logs: pd.DataFrame, eq: pd.DataFrame, ch: pd.DataFrame, companies: pd.Da
         return any("시설" in cat.get(j, "") for j in _chain(i, parent))
     no_code = ok[ok["itube_code"].map(to_str) == ""]
     add("no_itube", CHECK, "i-Tube 번호가 없는 장비의 실적",
-        "이 장비와 그 위 장비 모두 i-Tube 번호가 없어서 i-Tube 파일에 장비번호 '-'로 들어가요(업로드 때 걸러질 수 있어요). 장비 목록에서 번호를 넣어 주세요.",
+        "이 장비와 그 위 장비 모두 i-Tube 번호가 없어서 i-Tube 파일에 장비번호 '-'로 들어가요(업로드 때 걸러질 수 있어요). 장비 정보에서 번호를 넣어 주세요.",
         no_code[~no_code["eid"].map(facility)])
     add("no_itube_facility", NOTE, "i-Tube 번호가 없는 시설의 실적",
         "시설(클린룸·드라이룸 등)이라 i-Tube에 등록이 안 돼요. 기록용으로 i-Tube 파일에 장비번호 '-'로 들어가요. 확인한 줄은 체크하고 [확인]을 누르면 목록에서 내려가요.",
@@ -251,10 +251,10 @@ def run(logs: pd.DataFrame, eq: pd.DataFrame, ch: pd.DataFrame, companies: pd.Da
               if not companies.empty and "brn" in companies else {})
     no_brn = [not num(b) and not brn_of.get(to_str(c)) for b, c in zip(has_c["brn"], has_c["company"])]
     add("ext_no_brn", CHECK, "외부 실적인데 사업자등록번호가 없음",
-        "실적에도 업체 목록에도 번호가 없어 i-Tube 파일에 비어 올라가요. 아래에 번호를 적고 저장하면 업체 목록에 들어가 그 업체 실적 모두에 적용돼요.",
+        "실적에도 업체 목록에도 번호가 없어 i-Tube 파일에 비어 올라가요. 아래에 번호를 적고 저장하면 업체 정보에 들어가 그 업체 실적 모두에 적용돼요.",
         has_c[no_brn] if len(has_c) else has_c)
-    add("unknown_company", NOTE, "업체 목록에 없는 업체 이름",
-        "업체 목록과 글자가 달라서 사업자번호·업종이 자동으로 채워지지 않아요.",
+    add("unknown_company", NOTE, "업체 정보에 없는 업체 이름",
+        "업체 정보와 글자가 달라서 사업자번호·업종이 자동으로 채워지지 않아요.",
         has_c[~has_c["company"].map(to_str).isin(names)])
     if ledger is not None:
         fee = fee_without_usage(ledger, lg, eq, brn_of, today)
