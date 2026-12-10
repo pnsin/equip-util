@@ -138,7 +138,7 @@ def _filter(df: pd.DataFrame, q: str, label_of: dict) -> pd.DataFrame:
 def _grid(view: pd.DataFrame, label_of: dict) -> None:
     """엑셀처럼 모든 칸이 보이는 표. 줄을 누르면 고치기 창이 열려요."""
     if view.empty:
-        empty_state("아직 기록이 없어요", "'입력하기'를 눌러 첫 기록을 남겨 보세요.", "🤝")
+        empty_state("아직 기록이 없어요", "'실적 등록'를 눌러 첫 기록을 남겨 보세요.", "🤝")
         return
     t = pd.DataFrame({
         "구분": view["category"],
@@ -401,7 +401,7 @@ def render() -> None:
         q = st.text_input("검색", placeholder="기관·업체·담당자·내용으로 찾기", key="cs_q", label_visibility="collapsed",
                           icon=":material/search:", width=300)
         view = _filter(df if cat == "전체" else df[df["category"] == cat], q.strip(), label_of)
-        st.button("입력하기", icon=":material/edit_square:", key="cs_new", on_click=_new, width=168)
+        st.button("실적 등록", icon=":material/edit_square:", key="cs_new", on_click=_new, width=168)
         st.download_button("엑셀로 내려받기", lambda view=view: cs.to_excel(view),
                            file_name=f"CS·교육활동_{dt.date.today():%y%m%d}.xlsx", icon=":material/download:",
                            key="cs_xlsx", help="보이는 목록을 엑셀로 내려받기", disabled=view.empty, width=168)
