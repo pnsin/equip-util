@@ -51,16 +51,6 @@ def own_device(eid, eq_rows: dict[int, dict]) -> dict:
     return cur
 
 
-def reportable(df: pd.DataFrame) -> pd.DataFrame:
-    """기관 양식에 올릴 기록 = 비용이 있고(0원·빈칸 제외) 수리가 끝난 것 (완료 칸이 비었거나 '완료').
-    2026-12-10: 팀 고장·수리 이력(무상 수리, 진행 중 건 포함)을 함께 넣으면서 정한 규칙."""
-    if df.empty:
-        return df
-    cost = pd.to_numeric(df["cost_k"], errors="coerce").fillna(0)
-    done = df["done"].fillna("").astype(str).str.strip() if "done" in df else pd.Series("", index=df.index)
-    return df[(cost > 0) & done.isin(["", "완료"])]
-
-
 def rows_for(df: pd.DataFrame, eq: pd.DataFrame, staff: pd.DataFrame) -> list[list]:
     """기록 → 엑셀 B~X 칸 값 (기록 순서 그대로)."""
     eq_rows = {int(r["id"]): r for r in eq.to_dict("records")}

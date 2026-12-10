@@ -50,9 +50,3 @@ def test_excel_keeps_template_layout():
     assert ws["N3"].number_format == ws["N4"].number_format and "#,##0" in ws["N3"].number_format
     assert ws.freeze_panes == "J3" and ws.auto_filter.ref == "B2:X4"
 
-
-def test_reportable_keeps_paid_and_finished_only():
-    df = pd.DataFrame([{"cost_k": 1782.0, "done": "완료"}, {"cost_k": 7370.0, "done": ""},
-                       {"cost_k": 0.0, "done": "완료"}, {"cost_k": None, "done": "완료"},
-                       {"cost_k": 5000.0, "done": "미완료"}, {"cost_k": 300.0, "done": "일부 완료"}])
-    assert list(maint_export.reportable(df).index) == [0, 1]

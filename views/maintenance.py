@@ -122,11 +122,11 @@ def render() -> None:
     with st.container(horizontal=True, vertical_alignment="center"):
         q = search_box("maint_q", "장비 · 고장 · 수리내용 · 업체 · 담당자 · 기안문", "검색")
         add_at = st.container(width="content")
-        cur = maint_export.reportable(df[df["year"] == year])
+        cur = df[df["year"] == year]  # 2026-12-10 사용자: 그 해 기록 전부 (무상·진행 중 포함)
         st.download_button(
             "", lambda cur=cur: maint_export.to_excel(cur.sort_values("id"), db.load_equipment(full=True), db.load_staff()),
             file_name=f"{year} 유지보수 현황.xlsx", mime=XLSX, icon=":material/download:", key="maint_xlsx",
-            help=f"{year}년 기록 중 비용이 있고 수리가 끝난 {len(cur)}건을 기관 '유지보수 현황' 엑셀 양식 그대로 내려받기",
+            help=f"{year}년 기록 {len(cur)}건을 기관 '유지보수 현황' 엑셀 양식 그대로 내려받기",
             disabled=cur.empty)
 
     mask = view["연도"] == year
