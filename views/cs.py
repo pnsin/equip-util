@@ -24,6 +24,7 @@ CSS = """<style>
 .cs-pill b {font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums;}
 .cs-pill.y {background: #F2EFE9; font-weight: 800; color: var(--ink);}
 .cs-pill.c b {color: #2E7FB0;} .cs-pill.e b {color: #B9761A;}
+.cs-pill.c, .cs-pill.e {min-width: 176px; text-align: center;}  /* 두 알약 같은 크기 */
 @media (max-width: 640px) {.cs-pill {padding: 4px 9px; font-size: .74rem;}}
 .st-key-cs_tools {align-items: center; gap: .5rem; flex-wrap: wrap;}
 .st-key-cs_tools [data-testid="stButtonGroup"] button {border-radius: 999px !important; height: 34px; min-height: 0;
@@ -37,7 +38,27 @@ CSS = """<style>
   font-weight: 700; box-shadow: 0 3px 10px rgba(217, 119, 87, .25);}
 .st-key-cs_tools .st-key-cs_new button p {color: #fff; font-weight: 700;}
 /* 2026-12-10 사용자: 카드 대신 엑셀처럼 표, 입력 칸은 '추가'를 누를 때만 (창) */
-.st-key-cs_panel {gap: .55rem;}
+.st-key-cs_panel {gap: .5rem;}
+/* 제목 줄: 왼쪽 제목, 오른쪽 연도·숫자 — 밑줄은 줄 전체에 */
+.st-key-cs_head {border-bottom: 1px solid #DCD8CE; margin-bottom: 18px;}
+.st-key-cs_head .ph2 {border-bottom: none; margin-bottom: 0;}
+.st-key-cs_head {position: relative;}
+.st-key-cs_head .ph2::after {display: none;}
+.st-key-cs_head::after {content: ''; position: absolute; left: 0; bottom: -1px; width: 120px; height: 2px;
+  border-radius: 2px; background: linear-gradient(90deg, #C9963F, transparent);}
+.st-key-cs_head [data-testid="stMarkdownContainer"] {margin-bottom: 0;}
+.st-key-cs_head [data-testid="stMarkdownContainer"] p {margin: 0;}
+.st-key-cs_head .cs-pill {line-height: 22px;}
+.st-key-cs_head [data-testid="stElementContainer"]:has(.cs-pills) {width: auto !important;}
+.st-key-cs_head [data-baseweb="select"] > div {border-radius: 999px !important; background: #F2EFE9 !important;
+  border-color: var(--line) !important; font-weight: 800; min-height: 36px;}
+/* 입력 창 맨 위: 구분 · 파트 · 센터를 연한 띠 하나에 */
+.st-key-cs_top {background: #F6F3EE; border-radius: 14px; padding: 7px 10px; margin-top: -1.6rem; flex-wrap: wrap;}
+.st-key-cs_top [data-testid="stElementContainer"]:has(.cs-sep) {width: auto !important;}
+.cs-sep {display: block; width: 1px; height: 22px; background: #DDD6CA;}
+.st-key-cs_top [data-baseweb="select"] > div {background: var(--panel) !important; min-height: 34px;}
+.st-key-cs_panel [data-baseweb="input"], .st-key-cs_panel [data-baseweb="select"] > div {min-height: 38px;}
+.st-key-cs_panel [data-baseweb="input"] input {padding-top: 7px; padding-bottom: 7px;}
 .st-key-cs_panel [data-testid="stWidgetLabel"] {margin-bottom: 0; min-height: 0;}
 .st-key-cs_panel [data-testid="stWidgetLabel"] p {font-size: .8rem; font-weight: 700; color: #55514A;}
 .st-key-cs_panel [data-baseweb="select"] > div, .st-key-cs_panel [data-baseweb="input"], .st-key-cs_panel [data-baseweb="textarea"] {
@@ -61,11 +82,19 @@ CSS = """<style>
 </style>"""
 
 
-def _stats_html(df: pd.DataFrame) -> str:
-    s = cs.stats(df)
-    return (f'<div class="cs-pills"><span class="cs-pill y">{dt.date.today().year}년</span>'
-            f'<span class="cs-pill c">CS 활동 <b>{s["ask"]:,}</b>건</span>'
+def _stats_html(df: pd.DataFrame, year: int) -> str:
+    s = cs.stats(df, year=year)
+    return (f'<div class="cs-pills"><span class="cs-pill c">CS 활동 <b>{s["ask"]:,}</b>건</span>'
             f'<span class="cs-pill e">교육/투어 <b>{s["edu"]:,}</b>건 ({s["people"]:,}명)</span></div>')
+
+
+def _years(df: pd.DataFrame) -> list[int]:
+    """기록 있는 해 + 올해 (12월에는 다음 해도 미리)."""
+    today = dt.date.today()
+    ys = {int(y) for y in df["date"].dt.year.dropna()} | {today.year}
+    if today.month == 12:
+        ys.add(today.year + 1)
+    return sorted(ys, reverse=True)
 
 
 PARTS = ["제조파트", "시험파트"]
@@ -254,11 +283,16 @@ def _panel(df: pd.DataFrame, label_of: dict, id_of: dict, companies: list[str], 
     with st.container(key="cs_panel"):
         cat0 = pre.get("category") if pre.get("category") in cs.CATS else cs.CATS[0]
         part0 = pre.get("kind") if pre.get("kind") in PARTS else None
-        # 2026-12-10 사용자: 구분(CS·교육/투어) 버튼을 파트 버튼 옆에, 글자 없이
-        with st.container(horizontal=True, gap="medium", vertical_alignment="center"):
+        cen0 = pre.get("center") if pre.get("center") in db.CENTERS else None
+        # 2026-12-10 사용자: ① CS·교육/투어 ② 제조·시험파트 ③ 센터 — 한 줄로 묶어 입력 칸 바로 위에
+        with st.container(key="cs_top", horizontal=True, gap="small", vertical_alignment="center"):
             v_cat = st.segmented_control("구분", cs.CATS, default=cat0, key=f"cs_g_{k}",
                                          label_visibility="collapsed") or cat0
+            st.markdown('<span class="cs-sep"></span>', unsafe_allow_html=True)
             v_part = st.segmented_control("파트", PARTS, default=part0, key=f"cs_p_{k}", label_visibility="collapsed")
+            st.markdown('<span class="cs-sep"></span>', unsafe_allow_html=True)
+            v_cen = st.selectbox("센터", db.CENTERS, index=db.CENTERS.index(cen0) if cen0 else None,
+                                 placeholder="센터 선택", key=f"cs_cen_{k}", label_visibility="collapsed", width=230)
         edu = v_cat == "교육/투어"
         v_end, v_people = None, None
         ks, ke = f"cs_d_{k}", f"cs_de_{k}"
@@ -275,33 +309,36 @@ def _panel(df: pd.DataFrame, label_of: dict, id_of: dict, companies: list[str], 
             p0 = int(db.to_num(pre.get("people"), 0) or 0)
             v_people = c3.number_input("인원", min_value=0, step=1, value=p0 or None, placeholder="명",
                                        key=f"cs_n_{k}")
-        else:
-            v_date = st.date_input("활동일", format="YYYY-MM-DD", key=ks)
-        v_title = st.text_input("제목", pre.get("title", ""), key=f"cs_t_{k}",
-                                placeholder="예: 배터리 제조 현장 방문 투어" if edu else "예: 충방전기 장기 시험 일정 문의")
+            c_title = st
+        else:  # CS: 활동일 옆에 제목
+            c1, c_title = st.columns([1, 2.3])
+            v_date = c1.date_input("활동일", format="YYYY-MM-DD", key=ks)
+        v_title = c_title.text_input("제목", pre.get("title", ""), key=f"cs_t_{k}",
+                                     placeholder="예: 배터리 제조 현장 방문 투어" if edu else "예: 충방전기 장기 시험 일정 문의")
         comp0 = pre.get("company") or None
         opts = companies + ([comp0] if comp0 and comp0 not in companies else [])
-        v_comp = st.selectbox("기관·업체", opts, index=opts.index(comp0) if comp0 in opts else None,
-                              placeholder="업체 찾기 (목록에 없으면 그냥 써도 돼요)", accept_new_options=True,
-                              key=f"cs_c_{k}")
-        c1, c2 = st.columns(2)
-        v_contact = c1.text_input("업체 담당자", pre.get("contact", ""), placeholder="예: 김OO 과장", key=f"cs_ct_{k}")
-        staff0 = pre.get("staff") or st.session_state.get("me") or None
-        sopts = staff + ([staff0] if staff0 and staff0 not in staff else [])
-        v_staff = c2.selectbox("TP담당자", sopts, index=sopts.index(staff0) if staff0 in sopts else None,
-                               placeholder="선택", key=f"cs_s_{k}")
+        c1, c2 = st.columns(2)  # 기관·업체는 반 칸 (2026-12-10 너무 큼)
+        v_comp = c1.selectbox("기관·업체", opts, index=opts.index(comp0) if comp0 in opts else None,
+                              placeholder="찾기 · 없으면 그냥 쓰기", accept_new_options=True, key=f"cs_c_{k}")
+        v_contact = c2.text_input("업체 담당자", pre.get("contact", ""), placeholder="예: 김OO 과장", key=f"cs_ct_{k}")
         c1, c2 = st.columns(2)
         v_phone = c1.text_input("연락처", pre.get("phone", ""), placeholder="010-0000-0000", key=f"cs_ph_{k}")
         v_email = c2.text_input("이메일", pre.get("email", ""), key=f"cs_em_{k}")
+        staff0 = pre.get("staff") or st.session_state.get("me") or None
+        sopts = staff + ([staff0] if staff0 and staff0 not in staff else [])
         eq0 = [label_of[i] for i in (pre.get("equip_list") or []) if i in label_of]
         eq_opts = [n for n, i in id_of.items() if not v_part or part_of.get(i) in (v_part, "")]
         eq_opts += [n for n in eq0 if n not in eq_opts]
-        v_eq = st.multiselect("관련 장비", eq_opts, default=eq0, placeholder="여러 대 골라도 돼요", key=f"cs_e_{k}")
-        v_content = st.text_area("내용", pre.get("content", ""), height=90, key=f"cs_m_{k}")
+        c1, c2 = st.columns([1, 2.3])  # TP담당자는 좁게, 관련 장비는 옆에
+        v_staff = c1.selectbox("TP담당자", sopts, index=sopts.index(staff0) if staff0 in sopts else None,
+                               placeholder="선택", key=f"cs_s_{k}")
+        v_eq = c2.multiselect("관련 장비", eq_opts, default=eq0, placeholder="여러 대 골라도 돼요", key=f"cs_e_{k}")
+        v_content = st.text_area("내용", pre.get("content", ""), height=72, key=f"cs_m_{k}")
 
         rec = {"date": v_date, "category": v_cat, "end_date": v_end, "people": v_people or "",
                "phone": v_phone, "email": v_email, "kind": v_part or "", "title": v_title, "company": v_comp or "", "contact": v_contact,
-               "staff": v_staff or "", "equip_ids": [id_of[x] for x in v_eq], "content": v_content}
+               "staff": v_staff or "", "equip_ids": [id_of[x] for x in v_eq], "content": v_content,
+               "center": v_cen or ""}
         if st.session_state.get("cs_delask"):
             st.markdown('<div class="cs-ask">이 활동을 삭제할까요? 휴지통에서 다시 살릴 수 있어요.</div>',
                         unsafe_allow_html=True)
@@ -337,7 +374,18 @@ def _panel(df: pd.DataFrame, label_of: dict, id_of: dict, companies: list[str], 
 def render() -> None:
     st.markdown(CSS, unsafe_allow_html=True)
     df = cs.load()
-    page_header("CS·교육 활동", "업체", right_html=_stats_html(df))
+    # 2026-12-10 사용자: 연도를 고를 수 있게 (곧 2027년), 숫자 알약은 제목 줄 오른쪽에
+    years = _years(df)
+    with st.container(key="cs_head"):
+        hl, hr = st.columns([1, 1.25], vertical_alignment="center")
+        with hl:
+            page_header("CS·교육 활동", "업체")
+        with hr, st.container(horizontal=True, horizontal_alignment="right", vertical_alignment="center", gap="small"):
+            this = dt.date.today().year
+            year = st.selectbox("연도", years, index=years.index(this), key="cs_year", label_visibility="collapsed",
+                                format_func=lambda y: f"{y}년", width=118)
+            st.markdown(_stats_html(df, year), unsafe_allow_html=True)
+    df = df[df["date"].dt.year == year]
     eq = db.load_equipment()
     label_of = dict(zip(eq["id"].astype(int), eq["label"]))
     id_of = {v: k for k, v in label_of.items()}
@@ -353,10 +401,10 @@ def render() -> None:
         q = st.text_input("검색", placeholder="기관·업체·담당자·내용으로 찾기", key="cs_q", label_visibility="collapsed",
                           icon=":material/search:", width=300)
         view = _filter(df if cat == "전체" else df[df["category"] == cat], q.strip(), label_of)
-        st.button("입력하기", icon=":material/edit_square:", key="cs_new", on_click=_new)
+        st.button("입력하기", icon=":material/edit_square:", key="cs_new", on_click=_new, width=168)
         st.download_button("엑셀로 내려받기", lambda view=view: cs.to_excel(view),
                            file_name=f"CS·교육활동_{dt.date.today():%y%m%d}.xlsx", icon=":material/download:",
-                           key="cs_xlsx", help="보이는 목록을 엑셀로 내려받기", disabled=view.empty)
+                           key="cs_xlsx", help="보이는 목록을 엑셀로 내려받기", disabled=view.empty, width=168)
 
     _grid(view, label_of)
     rid = st.session_state.get("cs_open")

@@ -19,7 +19,7 @@ KIND_COLOR = {
 }
 STATUS_COLOR = {"접수": ("#92400E", "#FBF3E2"), "진행 중": ("#C26344", "#FDF2EE"), "완료": ("#4A6B5D", "#EBF2EE")}
 FIELDS = ("date", "kind", "title", "company", "contact", "staff", "equip_ids", "content", "action", "status",
-          "follow_up", "category", "end_date", "people", "phone", "email")
+          "follow_up", "category", "end_date", "people", "phone", "email", "center")
 # 2026-12-10 사용자: 'CS'와 '교육/투어' 두 가지로 나눔 (빈 값 = CS, 잠깐 쓴 이름 '문의'도 CS)
 CATS = ["CS", "교육/투어"]
 DATES = ("date", "follow_up", "end_date")
@@ -157,8 +157,10 @@ def delete(ids: list[str]) -> int:
     return n
 
 
-def stats(df: pd.DataFrame, today: dt.date | None = None) -> dict:
+def stats(df: pd.DataFrame, today: dt.date | None = None, year: int | None = None) -> dict:
     today = today or dt.date.today()
+    if year:  # 고른 해의 숫자 (2026-12-10 연도 고르기)
+        today = dt.date(year, 12, 31) if year != today.year else today
     month = df[(df["date"].dt.year == today.year) & (df["date"].dt.month == today.month)]
     wk_s = pd.Timestamp(today - dt.timedelta(days=today.weekday()))
     wk_e = wk_s + pd.Timedelta(days=6)
