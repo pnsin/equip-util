@@ -6,7 +6,10 @@ backgroundColor = "#FAF9F5"
 secondaryBackgroundColor = "#FFFFFF"
 textColor = "#191918"
 linkColor = "#C26344"
-font = "Pretendard:https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css, Noto Sans KR, Malgun Gothic, sans-serif"
+# 2026-12-10 표 글씨 깨짐: 표(캔버스)는 이 이름의 글꼴로 그림. 예전 'Pretendard' 는 불러온 글꼴 이름('Pretendard Variable')과 달라
+# 표만 Source Sans + 윈도우 기본 한글 글꼴을 섞어 그렸고, 글자 조각 파일(dynamic-subset)을 스크롤 중에 불러오며 글자가 엉켰음.
+# → 글자 전부 든 파일 하나(2MB, 한 번 받으면 브라우저가 보관)를 이름 그대로 씀. ui_style._CSS 의 @import 와 같은 주소로 유지.
+font = "Pretendard Variable:https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css, Noto Sans KR, Malgun Gothic, sans-serif"
 codeFont = "IBM Plex Mono:https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap, monospace"
 baseRadius = "10px"
 borderColor = "#DCD8CE"

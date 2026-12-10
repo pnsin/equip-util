@@ -156,7 +156,7 @@ _VARS = ":root { " + " ".join(f"--{k}: {v};" for k, v in TOKENS.items()) + " }"
 
 _CSS = """
 <style>
-  @import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css");
+  @import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css");  /* 조각(dynamic-subset) 말고 전체 파일: config.toml font 참고 */
   __VARS__
   .block-container { padding-top: 3.6rem; padding-bottom: 4rem; max-width: 1600px; }
   .stApp:not(:has(.login-bg, .login-preview-bg)) [data-testid="stMainBlockContainer"] { padding-left: 2.5rem !important; padding-right: 2.5rem !important; }
