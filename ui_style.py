@@ -326,11 +326,7 @@ _CSS = """
 
   /* 로고: 카드 왼쪽 위 모서리에 작게 (2026-12-11 노신: 가운데 큰 로고가 부담스럽다고 함) */
   .login-logo-wrap { display: flex; justify-content: center; margin: 8px 0 0 0; }
-  .login-lockup { display: flex; align-items: flex-start; gap: 7px; }
-  .login-lockup .sym { height: 30px; width: auto; display: block; }
-  .login-lockup .txt { display: flex; flex-direction: column; align-items: stretch; gap: 5px; }
-  .login-lockup .word { height: 30px; width: auto; display: block; }
-  .login-lockup .team { font-size: 13px; font-weight: 700; color: #06757B; letter-spacing: .32em; margin-right: -.32em; line-height: 1; text-align: center; white-space: nowrap; }
+  .login-logo-center { display: block; width: 150px; transform: translateX(-8px); }
   .st-key-login_card [data-testid="stElementContainer"]:has(.login-hint) { margin: -10px 0 -2px 0; }
   .login-hint { font-size: .8rem; color: #8A857C; text-align: center; margin: 0; line-height: 1.2; font-weight: 500; word-break: keep-all; }
   .login-head { text-align: center; }
@@ -371,8 +367,7 @@ _CSS = """
     .st-key-login_card { box-sizing: border-box; width: 100%; max-width: 330px; margin: 0 auto !important;
       padding: 26px 22px 29px; border-radius: 22px; }
     .login-logo-wrap { margin: 4px 0 0 0; }
-    .login-lockup .sym, .login-lockup .word { height: 25px; }
-    .login-lockup .team { font-size: 11.5px; letter-spacing: .26em; margin-right: -.26em; }
+    .login-logo-center { width: 124px; transform: translateX(-7px); }
     .login-hint { font-size: .74rem; }
     .st-key-login_card [data-testid="stElementContainer"]:has(.login-hint) { margin: -7px 0 1px 0; }
     .login-head .t { font-size: 1.3rem; margin-bottom: .4rem; }
@@ -983,13 +978,10 @@ def login_hint():
 
 
 def login_foot():
-    """접속 화면 아래쪽 가운데: CBTP 배터리산업팀 로고 (2026-12-11 노신: 보안 표시 대신).
-    마크는 CBTP 글자 높이에 맞춰 작게, '배터리산업팀'은 잘 보이게 실제 글자로 크게."""
-    sym = _data_uri(os.path.join(_DIR, "static", "logo_symbol.png"))
-    word = _data_uri(os.path.join(_DIR, "static", "logo_cbtp.png"))
-    if sym and word:
-        st.markdown(f'<div class="login-logo-wrap"><div class="login-lockup"><img class="sym" src="{sym}" alt="">'
-                    f'<div class="txt"><img class="word" src="{word}" alt="CBTP"><span class="team">배터리산업팀</span></div></div></div>',
+    """접속 화면 아래쪽 가운데: CBTP 배터리산업팀 로고 (2026-12-11 노신: 보안 표시 대신)."""
+    uri = _data_uri(LOGO_PATH if THEMES.get(THEME_NAME, {}).get("base") == "dark" else os.path.join(_DIR, "static", "logo_light.png"))
+    if uri:
+        st.markdown(f'<div class="login-logo-wrap"><img class="login-logo-center" src="{uri}" alt="CBTP 배터리산업팀 로고"></div>',
                     unsafe_allow_html=True)
 
 
