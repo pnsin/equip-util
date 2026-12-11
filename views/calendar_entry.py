@@ -56,13 +56,17 @@ CSS = """<style>
   width: 2.25rem; height: 2.25rem; min-height: 0; padding: 0; border-radius: 6px;}
 .st-key-calnav div[class*="st-key-cal_today"] {margin-left: auto;}
 /* 화면 폭을 넓게 쓰고, 넓은 화면에서는 달력 오른쪽에 입력 카드 */
-/* 좁은 화면: 입력 카드는 오른쪽에 떠 있는 서랍처럼 */
-@media (max-width: 1500px) {
+/* 2026-12-11 입력 카드가 늘 열려 있으니 좁은 화면에서도 표를 덮지 않게: 표 옆에 고정 폭, 더 좁으면 표 아래 */
+@media (max-width: 1500px) and (min-width: 901px) {
   .st-key-calwrap [data-testid="stColumn"]:not(:has(.st-key-ep_panel)):not(.st-key-calgrid [data-testid="stColumn"]):not(.st-key-ep_panel [data-testid="stColumn"]) {
-    width: 100% !important; flex: 1 1 100% !important;}
-  .st-key-calwrap [data-testid="stColumn"]:has(.st-key-ep_panel) {
-    position: fixed !important; right: 16px; top: 4.2rem; width: 380px !important; flex: none !important; z-index: 900;}
-  .st-key-ep_panel {box-shadow: 0 18px 48px rgba(25,25,24,.25) !important;}
+    flex: 1 1 0 !important; min-width: 0 !important; width: auto !important;}
+  .st-key-calwrap [data-testid="stColumn"]:has(.st-key-ep_panel) {width: 340px !important; min-width: 340px !important; flex: none !important;}
+}
+@media (max-width: 900px) {
+  .st-key-calwrap > [data-testid="stHorizontalBlock"] {flex-direction: column !important;}
+  .st-key-calwrap [data-testid="stColumn"]:not(:has(.st-key-ep_panel)):not(.st-key-calgrid [data-testid="stColumn"]):not(.st-key-ep_panel [data-testid="stColumn"]) {
+    width: 100% !important; flex: 1 1 100% !important; order: 1;}
+  .st-key-calwrap [data-testid="stColumn"]:has(.st-key-ep_panel) {width: 100% !important; min-width: 0 !important; flex: 1 1 100% !important; order: 2;}
 }
 /* 입력 카드는 화면을 내려도 따라옴 (길면 카드 안에서 스크롤) */
 .st-key-calwrap > [data-testid="stHorizontalBlock"] {align-items: stretch !important;}
@@ -137,10 +141,6 @@ div[class*="st-key-ep_row_anal_"] button {--chip-fg: #4C3575;}
 .st-key-ep_newcomp button {min-height: 0; padding: 0; color: var(--accent);} .st-key-ep_newcomp button p {font-size: .76rem; font-weight: 700;}
 .st-key-ep_btns {margin-top: .5rem;}
 .st-key-ep_btns > div {flex: 1 1 0 !important;}
-div[class*="st-key-ep_act_"] [data-testid="stButtonGroup"] button {border: 1.5px solid #D97757 !important; background: rgba(217,119,87,.12) !important; min-width: 64px;}
-div[class*="st-key-ep_act_"] [data-testid="stButtonGroup"] button p {color: #C26344 !important; font-weight: 700 !important;}
-div[class*="st-key-ep_act_"] [data-testid="stButtonGroup"] button[aria-checked="true"] {background: #D97757 !important;}
-div[class*="st-key-ep_act_"] [data-testid="stButtonGroup"] button[aria-checked="true"] p {color: #fff !important;}
 .st-key-ep_top {flex-wrap: wrap; row-gap: 6px;}
 .st-key-ep_tp {flex-wrap: wrap; row-gap: 4px;}
 .st-key-ep_top .st-key-ep_del button {height: 34px !important; padding: 0 10px !important; background: rgba(200,75,49,0.14) !important; border-radius: 10px !important;}
@@ -439,12 +439,9 @@ div[class*="st-key-cal_cats"] [data-testid="stButtonGroup"] button {min-height: 
 .st-key-ep_panel {position: sticky !important; top: 4rem; max-height: calc(100vh - 5rem); overflow-y: auto !important;
   padding: 16px !important; border-radius: 22px !important; gap: .5rem !important;
   box-shadow: 0 1px 2px rgba(25,25,24,.04), 0 10px 30px rgba(25,25,24,.06) !important;}
-@media (max-width: 1500px) {
-  .st-key-calwrap [data-testid="stColumn"]:not(:has(.st-key-ep_panel)):not(.st-key-calgrid [data-testid="stColumn"]):not(.st-key-ep_panel [data-testid="stColumn"]) {width: 100% !important; flex: 1 1 100% !important;}
-  .st-key-calwrap [data-testid="stColumn"]:has(.st-key-ep_panel) {position: fixed !important; right: 16px; top: 4rem;
-    width: 360px !important; flex: none !important; z-index: 900;}
+@media (max-width: 900px) {
   .st-key-calwrap [data-testid="stColumn"]:has(.st-key-ep_panel) > [data-testid="stVerticalBlock"] {height: auto;}
-  .st-key-ep_panel {position: relative !important; top: 0; box-shadow: 0 18px 48px rgba(25,25,24,.25) !important;}
+  .st-key-ep_panel {position: relative !important; top: 0; max-height: none;}
 }
 .ep-d {font-size: 1.2rem !important;} .ep-d em {font-size: .85rem !important;}
 .ep-n {font-size: .75rem !important;}
@@ -602,9 +599,9 @@ div[class*="st-key-ep_list"]:not(:has(button)) {display: none !important;}
   .st-key-calgrid .cal-tot {display: none;}
   .st-key-calgrid .cal-wk {font-size: .7rem !important; padding-bottom: 2px !important;}
   .st-key-calnav .cal-title {font-size: 1.05rem !important; min-width: 0 !important;}
-  /* 휴대폰: 입력 카드는 화면을 덮지 않고 달력 위에 놓임 (아래 달력·이달 목록도 스크롤로 다 보임) */
+  /* 휴대폰: 입력 카드는 화면을 덮지 않고 표 아래에 놓임 (2026-12-11 늘 열려 있으니 표가 먼저) */
   .st-key-calwrap [data-testid="stHorizontalBlock"]:has(.st-key-ep_panel) {flex-wrap: wrap !important; gap: 12px !important;}
-  .st-key-calwrap [data-testid="stColumn"]:has(.st-key-ep_panel) {position: static !important; order: -1;
+  .st-key-calwrap [data-testid="stColumn"]:has(.st-key-ep_panel) {position: static !important; order: 2;
     width: 100% !important; flex: 1 1 100% !important; min-width: 0 !important; z-index: auto;}
   .st-key-ep_panel {position: relative !important; top: 0 !important; max-height: none !important; overflow: visible !important;
     box-shadow: none !important; scroll-margin-top: 3.6rem;}
@@ -1508,7 +1505,10 @@ def _board() -> None:
     excel = st.session_state.get("cal_view2") == "엑셀형"
 
     # ── 달력 (흰 카드 하나) + 날짜를 누르면 오른쪽에 입력 카드 ──────────────
-    is_open = bool(st.session_state.get("cal_open")) and not excel
+    # 2026-12-11 사용자: 입력 카드는 칸을 누를 때만이 아니라 처음부터 늘 보이게 (달력형)
+    is_open = not excel
+    if is_open:
+        st.session_state.cal_open = True
     if is_open:  # 입력 카드가 열릴 때만 넓게, 닫히면 다른 화면과 같은 폭
         st.markdown("<style>.block-container {max-width: 2300px !important;}</style>", unsafe_allow_html=True)
     wrap = st.container(key="calwrap")
@@ -1875,10 +1875,14 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
     cur = series.iloc[0].to_dict() if not series.empty else (orig.get(edit_id) if edit_id else None)
 
     panel = st.container(key="ep_panel")
-    if st.session_state.get("_ep_scrolled") != str(day):  # 휴대폰: 날짜를 새로 열면 카드로 스크롤
-        st.session_state["_ep_scrolled"] = str(day)
+    # 휴대폰: 칸을 눌러 날짜를 새로 열면 카드로 스크롤 (카드가 늘 열려 있으니 처음 들어올 때는 스크롤하지 않음)
+    tok = f"{day}|{st.session_state.get('cal_pv', 0)}"
+    if not (st.session_state.get("cal_pick") or st.session_state.get("cal_preset")):
+        st.session_state["_ep_scrolled"] = tok
+    if st.session_state.get("_ep_scrolled") != tok:
+        st.session_state["_ep_scrolled"] = tok
         import streamlit.components.v1 as components
-        components.html("<script>/*" + str(day) + "*/setTimeout(function(){var d=window.parent.document;"
+        components.html("<script>/*" + tok + "*/setTimeout(function(){var d=window.parent.document;"
                         "if(window.parent.innerWidth>640)return;var p=d.querySelector('.st-key-ep_panel');"
                         "if(p)p.scrollIntoView({behavior:'smooth',block:'start'});},250);</script>", height=0)
     with panel:
@@ -1889,9 +1893,6 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
                         f"<span class='ep-n'>실적 {len(rows)}건 · {_hours(total)}"
                         + (f" · 장기 {len(period)}건" if not period.empty else "") + "</span></div>",
                         unsafe_allow_html=True, width="stretch")
-            if st.button("", icon=":material/close:", key="ep_close", help="닫기"):
-                _close_panel()
-                st.rerun()
         # 그날 실적 목록 (누르면 아래 칸에서 고침)
         chg_fam = db.charger_family(eq, chans)
         with st.container(key="ep_list", gap="small"):
@@ -1954,7 +1955,6 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
         form = st.container(key="ep_form")
         with form:
             is_series = not series.empty
-            mode = None
             with st.container(horizontal=True, gap="small", key="ep_top", vertical_alignment="center"):
                 v_mode = st.segmented_control("입력 방식", ["하루", "기간"], key=f"ep_mode_{k}",
                                               default="기간" if is_series or (pre and pre.get("mode") == "기간") else "하루",
@@ -1962,9 +1962,7 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
                                               format_func=lambda m: {"하루": "단기", "기간": "장기"}[m],
                                               help="장기: 며칠~몇 달 계속 도는 시험을 한 번에 입력 (달력에는 매일 표시)") or (
                                                   "기간" if is_series else "하루")
-                # 2026-11-10 있는 실적을 열면 신규 / 수정 / 삭제를 고르고 맨 아래 '저장' (신규 = 열어 둔 실적은 그대로 두고 새로 넣음)
-                if cur is not None:
-                    mode = st.segmented_control("할 일", ["신규", "수정"], key=f"ep_act_{k}", label_visibility="collapsed")
+                # 2026-12-11 사용자: 신규·수정 버튼은 없앰 (Ctrl+Z 가 있으니). 있는 실적을 열면 '저장' = 그 실적을 고침
             if len(groups) > 2:  # 시험·제조·분석 중 하나만 골라 목록을 짧게
                 with st.container(key="ep_grp"):
                     g = st.segmented_control("장비 구분", groups, default=want, key=f"ep_grp_{k}_{lane}",
@@ -2120,9 +2118,9 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
                     _do_pending_delete()
                     st.rerun()
             elif cur is not None:
-                with st.container(horizontal=True, gap="small", key="ep_btns"):
-                    del_pressed = st.button("삭제", icon=":material/delete:", key="ep_del", width="stretch")
+                with st.container(horizontal=True, gap="small", key="ep_btns"):  # 2026-12-11 사용자: 저장 앞, 삭제 뒤
                     pressed = st.button("저장", icon=":material/check:", type="primary", key="ep_save", width="stretch")
+                    del_pressed = st.button("삭제", icon=":material/delete:", key="ep_del", width="stretch")
                 if del_pressed:
                     if is_series:
                         a_, b_ = per.series_span(series)
@@ -2134,10 +2132,8 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
                     st.rerun()
             else:
                 pressed = st.button("저장", icon=":material/check:", type="primary", key="ep_save", width="stretch")
-        as_new = pressed and (cur is None or mode == "신규")
-        save = pressed and cur is not None and mode == "수정"
-        if pressed and cur is not None and mode is None:
-            st.error("위에서 '신규' 또는 '수정'을 먼저 고르세요.")
+        as_new = pressed and cur is None
+        save = pressed and cur is not None
         edit_was = cur is not None
         if save or as_new:
             if as_new and edit_was:  # 원래 실적은 건드리지 않음
