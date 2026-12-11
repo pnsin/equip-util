@@ -851,15 +851,14 @@ def goal_bar(ratio: float, left_html: str, right_html: str, color: str | None = 
                 f'<div class="bar" style="--c:{c}"><i style="width:{pct:.1f}%"></i></div></div>', unsafe_allow_html=True)
 
 
-_CHIP_SVG = ('<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#D97757" stroke-width="2" '
-             'stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2" ry="2"/>'
-             '<rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/>'
-             '<line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/>'
-             '<line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>')
+# 배터리산업팀에 맞는 충전 중 배터리 아이콘 (Lucide battery-charging, ISC)
+_CHIP_SVG = ('<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#D97757" stroke-width="2" '
+             'stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h1a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2"/>'
+             '<path d="M6 7H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h1"/><path d="m11 7-3 5h4l-3 5"/><line x1="22" x2="22" y1="11" y2="13"/></svg>')
 
 
 def sidebar_brand():
-    """왼쪽 메뉴 맨 위 머리글 (2026-11-17 노신 시안, 전극 공정 앱과 같은 모양): 칩 아이콘 + 팀 이름 + 시스템 이름."""
+    """왼쪽 메뉴 맨 위 머리글 (2026-11-17 노신 시안, 전극 공정 앱과 같은 모양): 배터리 아이콘 + 팀 이름 + 시스템 이름."""
     st.markdown(f'<div class="cbtp-header-equip"><div class="cbtp-icon-equip">{_CHIP_SVG}</div>'
                 '<div class="cbtp-text-group"><span class="cbtp-dept-label">배터리산업팀</span>'
                 f'<span class="cbtp-sys-title">{html.escape(SYSTEM_TITLE)}</span>'
