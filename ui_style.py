@@ -325,13 +325,14 @@ _CSS = """
   }
 
   /* 로고: 카드 왼쪽 위 모서리에 작게 (2026-12-11 노신: 가운데 큰 로고가 부담스럽다고 함) */
-  .login-logo-wrap { display: flex; justify-content: flex-start; margin: -12px 0 16px -12px; }
-  .login-logo-center { display: block; width: 118px; opacity: .95; }
+  .login-logo-wrap { display: flex; justify-content: center; margin: 8px 0 0 0; }
+  .login-logo-center { display: block; width: 150px; transform: translateX(-8px); }
   .st-key-login_card [data-testid="stElementContainer"]:has(.login-hint) { margin: -10px 0 -2px 0; }
   .login-hint { font-size: .8rem; color: #8A857C; text-align: center; margin: 0; line-height: 1.2; font-weight: 500; word-break: keep-all; }
   .login-head { text-align: center; }
-  .login-head .t { font-size: 1.8rem; font-weight: 800; color: var(--ink); letter-spacing: -.03em; line-height: 1.3; margin: 0 0 .15rem 0; }
-  .login-head .en { font-size: .85rem; font-weight: 700; color: #D97757; letter-spacing: .12em; margin: 0 0 1rem 0; }
+  .login-head .t { font-size: 1.75rem; font-weight: 700; color: var(--ink); letter-spacing: -.045em; line-height: 1.3; margin: 0 0 .5rem 0; }
+  .login-head .en { display: table; margin: 0 auto 1rem auto; font-size: .74rem; font-weight: 600; letter-spacing: .02em; line-height: 1;
+        color: #C26344; background: #FDF2EE; border-radius: 999px; padding: 5px 11px; }
   .login-head .d { font-size: 0.95rem; color: #6B7385; margin: 0 0 2rem 0; font-weight: 500; word-break: keep-all; }
   .st-key-login_card [data-testid="stForm"] { border: none; padding: 0; }
   .st-key-login_card [data-testid="stTextInputRootElement"] { border-radius: 12px; min-height: 3.4rem; background: #FFFFFF;
@@ -365,11 +366,11 @@ _CSS = """
     .login-gap { display: none; }
     .st-key-login_card { box-sizing: border-box; width: 100%; max-width: 330px; margin: 0 auto !important;
       padding: 26px 22px 29px; border-radius: 22px; }
-    .login-logo-wrap { margin: -8px 0 10px -6px; }
-    .login-logo-center { width: 92px; }
+    .login-logo-wrap { margin: 4px 0 0 0; }
+    .login-logo-center { width: 124px; transform: translateX(-7px); }
     .login-hint { font-size: .74rem; }
     .st-key-login_card [data-testid="stElementContainer"]:has(.login-hint) { margin: -7px 0 1px 0; }
-    .login-head .t { font-size: 1.3rem; margin-bottom: .1rem; }
+    .login-head .t { font-size: 1.3rem; margin-bottom: .4rem; }
     .login-head .en { margin-bottom: .95rem; }
     .login-head .d { font-size: .82rem; margin-bottom: 1.2rem; }
     .st-key-login_card [data-testid="stTextInputRootElement"] { min-height: 2.8rem; border-radius: 10px; }
@@ -586,7 +587,8 @@ _SLATE_CSS = """<style>
   [data-testid="stSidebar"] .cbtp-text-group { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
   [data-testid="stSidebar"] .cbtp-dept-label { font-size: 13px; font-weight: 600; color: #55514A; letter-spacing: .03em; line-height: 1.3; }
   [data-testid="stSidebar"] .cbtp-sys-title { font-size: 20px; font-weight: 700; color: #191918; letter-spacing: -.02em; line-height: 1.2; white-space: nowrap; }
-  [data-testid="stSidebar"] .cbtp-sys-en { font-size: 12px; font-weight: 700; color: #D97757; letter-spacing: .08em; line-height: 1.2; }
+  [data-testid="stSidebar"] .cbtp-sys-en { align-self: flex-start; font-size: 10.5px; font-weight: 600; color: #C26344; letter-spacing: .02em; line-height: 1;
+        background: #FDF2EE; border-radius: 999px; padding: 3px 8px; margin-top: 2px; }
   .ph { border-bottom: 1px solid #DCD8CE !important; } .ph .t { font-size: 24px !important; }
   .stButton button[kind="primary"], .stDownloadButton button[kind="primary"], .stFormSubmitButton button[kind="primary"] { background: #D97757 !important; color: #fff !important; }
   .stButton button[kind="primary"] p, .stDownloadButton button[kind="primary"] p, .stFormSubmitButton button[kind="primary"] p { color: #fff !important; }
@@ -631,8 +633,8 @@ _SLATE_CSS = """<style>
   .st-key-login_card input { color: #191918 !important; }
   .st-key-login_card .stButton button, .st-key-login_card [data-testid="stFormSubmitButton"] button { background: #D97757 !important; border: 0 !important; }
   .login-head .s, .login-head p, .login-head .d { color: #55514A !important; }
-  .login-head .t { color: #D97757 !important; }
-  .login-head .en { color: #191918 !important; }
+  .login-head .t { color: #191918 !important; }
+  .login-head .en { color: #C26344 !important; }
   .login-foot span { background: #EBF2EE !important; color: #4A6B5D !important; border-radius: 20px !important; }
   /* 2026-11-10 숫자 카드 안 글자는 모두 가운데 (st.metric · 대시보드 카드 · 충방전기 카드) */
   [data-testid="stMetric"] { text-align: center; align-items: center; }
@@ -966,9 +968,7 @@ def login_bg():
 
 def login_head(failed: bool = False):
     """접속 화면 위쪽: 착시 보정 로고 + 제목."""
-    uri = _data_uri(LOGO_PATH if THEMES.get(THEME_NAME, {}).get("base") == "dark" else os.path.join(_DIR, "static", "logo_light.png"))
-    logo = f'<div class="login-logo-wrap"><img class="login-logo-center" src="{uri}" alt="CBTP 배터리산업팀 로고"></div>' if uri else ""
-    st.markdown(f'{logo}<div class="login-head"><div class="t">{html.escape(SYSTEM_TITLE)}</div>'
+    st.markdown(f'<div class="login-head"><div class="t">{html.escape(SYSTEM_TITLE)}</div>'
                 f'<div class="en">{html.escape(SYSTEM_TITLE_EN)}</div></div>', unsafe_allow_html=True)
 
 
@@ -978,8 +978,11 @@ def login_hint():
 
 
 def login_foot():
-    """접속 화면 아래쪽: 보안 표시."""
-    st.markdown(f'<div class="login-foot"><span>{_SHIELD}보안 연결됨 · 충북테크노파크</span></div>', unsafe_allow_html=True)
+    """접속 화면 아래쪽 가운데: CBTP 배터리산업팀 로고 (2026-12-11 노신: 보안 표시 대신)."""
+    uri = _data_uri(LOGO_PATH if THEMES.get(THEME_NAME, {}).get("base") == "dark" else os.path.join(_DIR, "static", "logo_light.png"))
+    if uri:
+        st.markdown(f'<div class="login-logo-wrap"><img class="login-logo-center" src="{uri}" alt="CBTP 배터리산업팀 로고"></div>',
+                    unsafe_allow_html=True)
 
 
 # 그래프 오른쪽 위 버튼: 그림으로 저장(보고서 붙여넣기용)만 남김
