@@ -320,24 +320,17 @@ _CSS = """
     background: rgba(255, 255, 255, 0.90);
     border: 1px solid rgba(255, 255, 255, 0.95);
     border-radius: 28px;
-    padding: 38px 40px 32px 40px;
+    padding: 38px 40px 42px 40px;
     box-shadow: 0 24px 60px rgba(24, 34, 64, 0.12), 0 2px 8px rgba(0,0,0,0.04);
   }
 
-  /* 로고 감싸개 및 착시 보정 (Optical Center Offset) */
-  .login-logo-wrap {
-    display: flex; justify-content: center; align-items: center;
-    margin: 0 0 20px 0;
-  }
-  .login-logo-center {
-    display: block; width: 195px;
-    /* 시각적 무게중심(Optical Center) 보정: 왼쪽 심볼마크와 오른쪽 텍스트의 불균형으로 인한 우측 쏠림을 완벽 상쇄 */
-    transform: translateX(-14px);
-    filter: drop-shadow(0 2px 8px rgba(0,0,0,0.06));
-  }
+  /* 로고: 카드 왼쪽 위 모서리에 작게 (2026-12-11 노신: 가운데 큰 로고가 부담스럽다고 함) */
+  .login-logo-wrap { display: flex; justify-content: flex-start; margin: -12px 0 16px -12px; }
+  .login-logo-center { display: block; width: 78px; opacity: .95; }
+  .login-hint { font-size: .8rem; color: #8A857C; text-align: center; margin: 0; line-height: 1.2; transform: translateY(-4px); font-weight: 500; word-break: keep-all; }
   .login-head { text-align: center; }
   .login-head .t { font-size: 1.8rem; font-weight: 800; color: var(--ink); letter-spacing: -.03em; line-height: 1.3; margin: 0 0 .15rem 0; }
-  .login-head .en { font-size: .85rem; font-weight: 700; color: #D97757; letter-spacing: .12em; margin: 0 0 .6rem 0; }
+  .login-head .en { font-size: .85rem; font-weight: 700; color: #D97757; letter-spacing: .12em; margin: 0 0 calc(1.6rem + 14px) 0; }
   .login-head .d { font-size: 0.95rem; color: #6B7385; margin: 0 0 2rem 0; font-weight: 500; word-break: keep-all; }
   .st-key-login_card [data-testid="stForm"] { border: none; padding: 0; }
   .st-key-login_card [data-testid="stTextInputRootElement"] { border-radius: 12px; min-height: 3.4rem; background: #FFFFFF;
@@ -358,10 +351,9 @@ _CSS = """
         background: var(--ok-bg); padding: .4rem 1rem; border-radius: 99px; }
   .login-foot svg { width: 14px; height: 14px; }
   .login-err { font-size: .9rem; color: var(--ng); background: var(--ng-bg); border-radius: 12px; font-weight: 500;
-        padding: .8rem 1rem; margin: .5rem 0 .5rem 0; text-align: center; }
+        padding: .8rem 1rem; margin: 0; text-align: center; word-break: keep-all; }
   @media (max-width: 760px) {
     .st-key-login_card { margin: 0 20px; }
-    .login-logo-center { width: 150px; }
     .login-head .t { font-size: 1.5rem; }
   }
   /* 휴대폰 접속 화면 (2026-11-20): 카드를 작게, 화면 가운데에 */
@@ -371,16 +363,18 @@ _CSS = """
     .stApp:has(.login-preview-bg) [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] { justify-content: center; }
     .login-gap { display: none; }
     .st-key-login_card { box-sizing: border-box; width: 100%; max-width: 330px; margin: 0 auto !important;
-      padding: 26px 22px 24px; border-radius: 22px; }
-    .login-logo-wrap { margin: 0 0 12px 0; }
-    .login-logo-center { width: 118px; transform: translateX(-8px); }
-    .login-head .t { font-size: 1.3rem; margin-bottom: .3rem; }
+      padding: 26px 22px 34px; border-radius: 22px; }
+    .login-logo-wrap { margin: -8px 0 10px -6px; }
+    .login-logo-center { width: 62px; }
+    .login-hint { font-size: .74rem; }
+    .login-head .t { font-size: 1.3rem; margin-bottom: .1rem; }
+    .login-head .en { margin-bottom: calc(1.1rem + 18px); }
     .login-head .d { font-size: .82rem; margin-bottom: 1.2rem; }
     .st-key-login_card [data-testid="stTextInputRootElement"] { min-height: 2.8rem; border-radius: 10px; }
     .st-key-login_card [data-testid="stTextInputRootElement"] input { font-size: 1rem; }
-    .st-key-login_card [data-testid="stFormSubmitButton"] button { min-height: 2.8rem; border-radius: 10px; margin-top: .2rem; }
+    .st-key-login_card [data-testid="stFormSubmitButton"] button { min-height: 2.8rem; border-radius: 10px; }
     .st-key-login_card [data-testid="stFormSubmitButton"] button p { font-size: 1rem; }
-    .login-foot { margin-top: 1rem; }
+    .login-foot { margin-top: calc(1rem + 4px); }
     .login-foot span { font-size: .72rem; padding: .3rem .8rem; }
     .login-foot svg { width: 12px; height: 12px; }
   }
@@ -952,8 +946,12 @@ def login_head(failed: bool = False):
     uri = _data_uri(LOGO_PATH if THEMES.get(THEME_NAME, {}).get("base") == "dark" else os.path.join(_DIR, "static", "logo_light.png"))
     logo = f'<div class="login-logo-wrap"><img class="login-logo-center" src="{uri}" alt="CBTP 배터리산업팀 로고"></div>' if uri else ""
     st.markdown(f'{logo}<div class="login-head"><div class="t">{html.escape(SYSTEM_TITLE)}</div>'
-                f'<div class="en">{html.escape(SYSTEM_TITLE_EN)}</div>'
-                '<div class="d">팀 비밀번호로 들어와 주세요</div></div>', unsafe_allow_html=True)
+                f'<div class="en">{html.escape(SYSTEM_TITLE_EN)}</div></div>', unsafe_allow_html=True)
+
+
+def login_hint():
+    """비밀번호 칸과 접속하기 버튼 사이 작은 안내 글씨."""
+    st.markdown('<div class="login-hint">팀 비밀번호로 들어와 주세요</div>', unsafe_allow_html=True)
 
 
 def login_foot():
