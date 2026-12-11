@@ -657,13 +657,22 @@ _SLATE_CSS = """<style>
   [data-testid="stButtonGroup"] button:hover { border-color: #D97757 !important; }
   [data-testid="stButtonGroup"] button[aria-checked="true"] { background: #D97757 !important; border-color: #D97757 !important; }
   [data-testid="stButtonGroup"] button[aria-checked="true"] p { color: #FFFFFF !important; }
-  .st-key-info_view [data-testid="stButtonGroup"] > div, .st-key-maint_mode [data-testid="stButtonGroup"] > div, div[class*="st-key-q_form_"] [data-testid="stButtonGroup"] > div { gap: 18px !important; }
-  .st-key-info_view [data-testid="stButtonGroup"] button, .st-key-maint_mode [data-testid="stButtonGroup"] button, div[class*="st-key-q_form_"] [data-testid="stButtonGroup"] button { border-radius: 0 !important; background: transparent !important; border: 0 !important;
+  .st-key-info_view [data-testid="stButtonGroup"] > div, .st-key-maint_mode [data-testid="stButtonGroup"] > div > div { gap: 18px !important; }
+  .st-key-info_view [data-testid="stButtonGroup"] button, .st-key-maint_mode [data-testid="stButtonGroup"] button button { border-radius: 0 !important; background: transparent !important; border: 0 !important;
         border-bottom: 2px solid transparent !important; padding: 0 2px !important; min-height: 34px; }
-  .st-key-info_view [data-testid="stButtonGroup"] button p, .st-key-maint_mode [data-testid="stButtonGroup"] button p, div[class*="st-key-q_form_"] [data-testid="stButtonGroup"] button p { font-size: .95rem; color: #55514A !important; }
-  .st-key-info_view [data-testid="stButtonGroup"] button:hover p, .st-key-maint_mode [data-testid="stButtonGroup"] button:hover p, div[class*="st-key-q_form_"] [data-testid="stButtonGroup"] button:hover p { color: #191918 !important; }
-  .st-key-info_view [data-testid="stButtonGroup"] button[aria-checked="true"], .st-key-maint_mode [data-testid="stButtonGroup"] button[aria-checked="true"], div[class*="st-key-q_form_"] [data-testid="stButtonGroup"] button[aria-checked="true"] { background: transparent !important; border-bottom-color: #D97757 !important; }
-  .st-key-info_view [data-testid="stButtonGroup"] button[aria-checked="true"] p, .st-key-maint_mode [data-testid="stButtonGroup"] button[aria-checked="true"] p, div[class*="st-key-q_form_"] [data-testid="stButtonGroup"] button[aria-checked="true"] p { color: #191918 !important; }
+  .st-key-info_view [data-testid="stButtonGroup"] button p, .st-key-maint_mode [data-testid="stButtonGroup"] button p button p { font-size: .95rem; color: #55514A !important; }
+  .st-key-info_view [data-testid="stButtonGroup"] button:hover p, .st-key-maint_mode [data-testid="stButtonGroup"] button:hover p button:hover p { color: #191918 !important; }
+  .st-key-info_view [data-testid="stButtonGroup"] button[aria-checked="true"], .st-key-maint_mode [data-testid="stButtonGroup"] button[aria-checked="true"] button[aria-checked="true"] { background: transparent !important; border-bottom-color: #D97757 !important; }
+  .st-key-info_view [data-testid="stButtonGroup"] button[aria-checked="true"] p, .st-key-maint_mode [data-testid="stButtonGroup"] button[aria-checked="true"] p button[aria-checked="true"] p { color: #191918 !important; }
+  /* 2026-12-11 사용자: 고르기 알약 묶음은 버튼 크기를 모두 같게 (가장 긴 이름에 맞춤). 넓은 화면만, 7개 이상·입력 칸 안 고르기는 제외 */
+  @media (min-width: 641px) {
+      [data-testid="stButtonGroup"] > div:has(> button):not(:has(> button:nth-of-type(7))) {
+            display: inline-grid !important; grid-auto-flow: column; grid-auto-columns: 1fr; }
+      .st-key-ep_form [data-testid="stButtonGroup"] > div:has(> button), .st-key-cs_panel [data-testid="stButtonGroup"] > div:has(> button),
+      div[class*="st-key-q_dpick_"] [data-testid="stButtonGroup"] > div:has(> button), .st-key-info_view [data-testid="stButtonGroup"] > div:has(> button),
+      .st-key-maint_mode [data-testid="stButtonGroup"] > div:has(> button) { display: flex !important; }
+      [data-testid="stButtonGroup"] > div:has(> button) > button { justify-content: center; }
+  }
   /* 2026-11-24 센터 고르기(common.center_pick): 정식 이름이라 휴대폰에서는 같은 너비 2칸 격자, 전체는 한 줄 */
   @media (max-width: 640px) {
       [data-testid="stLayoutWrapper"]:has(> [class*="st-key-cpk_"]) {flex: 1 1 100% !important; width: 100% !important;}
@@ -694,6 +703,10 @@ _TOOLS_CSS = """<style>
 @media (min-width: 641px) {  /* 센터 버튼은 유지보수처럼 조금 작게 (한 줄에 다 들어가게) */
   [class*="st-key-tb_"] [class*="st-key-cpk_"] [data-testid="stButtonGroup"] button {padding: 0 11px !important; min-height: 36px; height: 36px;}
   [class*="st-key-tb_"] [class*="st-key-cpk_"] [data-testid="stButtonGroup"] button p {font-size: .84rem;}
+  /* 2026-12-11 같은 크기 센터 버튼: 도구 줄에서는 두 줄 이름, 칸 너비 고정 */
+  [class*="st-key-tb_"] [class*="st-key-cpk_"] [data-testid="stButtonGroup"] > div, .st-key-mt_tools [class*="st-key-cpk_"] [data-testid="stButtonGroup"] > div {grid-auto-columns: 104px !important;}
+  [class*="st-key-tb_"] [class*="st-key-cpk_"] [data-testid="stButtonGroup"] button, .st-key-mt_tools [class*="st-key-cpk_"] [data-testid="stButtonGroup"] button {height: 40px !important; min-height: 40px !important; padding: 0 6px !important;}
+  [class*="st-key-tb_"] [class*="st-key-cpk_"] [data-testid="stButtonGroup"] button p, .st-key-mt_tools [class*="st-key-cpk_"] [data-testid="stButtonGroup"] button p {font-size: .76rem !important; line-height: 1.15; white-space: normal; word-break: keep-all;}
 }
 @media (max-width: 640px) {
   [class*="st-key-tb_add_"], [class*="st-key-tb_xl_"],
@@ -704,6 +717,13 @@ _TOOLS_CSS = """<style>
   .st-key-mt_tools .st-key-mt_add button, .st-key-mt_tools .st-key-maint_xlsx button,
   .st-key-cs_tools .st-key-cs_new button, .st-key-cs_tools .st-key-cs_xlsx button {width: 100% !important;}
   [class*="st-key-tb_add_"] [data-testid="stElementContainer"], [class*="st-key-tb_add_"] .stButton {width: 100% !important;}
+  /* 2026-12-11 추가·엑셀 버튼 반반 (바깥 감싸개와 팝오버 칸도 함께 늘림) */
+  [data-testid="stLayoutWrapper"]:has(> [class*="st-key-tb_add_"]), [data-testid="stLayoutWrapper"]:has(> [class*="st-key-tb_xl_"]),
+  div:has(> [class*="st-key-tb_add_"]):not([class*="st-key-tb_"]), div:has(> [class*="st-key-tb_xl_"]):not([class*="st-key-tb_"]) {
+    flex: 1 1 calc(50% - .3rem) !important; width: auto !important; min-width: 0 !important; max-width: none !important;}
+  [class*="st-key-tb_"] > [data-testid="stSpace"], [class*="st-key-tb_"] > div:has(> [data-testid="stSpace"]) {display: none !important;}
+  [class*="st-key-tb_xl_"] [data-testid="stLayoutWrapper"], [class*="st-key-tb_xl_"] [data-testid="stPopover"],
+  [class*="st-key-tb_xl_"] [data-testid="stPopover"] > div, [class*="st-key-tb_xl_"] [data-testid="stElementContainer"] {width: 100% !important; max-width: none !important;}
   [class*="st-key-tb_"] [data-testid="stTextInputRootElement"], .st-key-mt_tools [data-testid="stTextInputRootElement"],
   .st-key-cs_tools [data-testid="stTextInputRootElement"] {width: 100% !important;}
   [class*="st-key-tb_"] [data-testid="stElementContainer"]:has([data-testid="stTextInput"]),

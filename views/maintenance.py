@@ -34,12 +34,10 @@ CSS = """<style>
 .st-key-mt_tools {align-items: center; gap: .5rem; flex-wrap: wrap;}
 .st-key-mt_tools .st-key-maint_xlsx button {padding: 0 12px; white-space: nowrap;}
 @media (min-width: 641px) {
-  .st-key-mt_tools [class*="st-key-cpk_"] [data-testid="stButtonGroup"] button {padding: 0 11px !important; min-height: 36px; height: 36px;}
-  .st-key-mt_tools [class*="st-key-cpk_"] [data-testid="stButtonGroup"] button p {font-size: .84rem;}
 }
 .st-key-mt_tools .st-key-mt_add, .st-key-mt_tools .st-key-maint_xlsx {margin-left: 6px;}
 .st-key-mt_tools .st-key-maint_xlsx button {height: 40px; border-radius: 12px; font-weight: 700;}
-.st-key-mt_tools .st-key-mt_add button {width: 132px; height: 40px; background: var(--accent); color: #fff; border: none;
+.st-key-mt_tools .st-key-mt_add button {width: 162px; height: 40px; background: var(--accent); color: #fff; border: none;
   border-radius: 12px; font-weight: 700; box-shadow: 0 3px 10px rgba(217, 119, 87, .25);}
 .st-key-mt_tools .st-key-mt_add button p, .st-key-mt_tools .st-key-mt_add button span {color: #fff !important; font-weight: 700;}
 .st-key-mt_tools .st-key-mt_add button:hover {filter: brightness(.96);}
