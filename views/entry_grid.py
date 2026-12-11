@@ -891,10 +891,10 @@ def group_row(eq: pd.DataFrame, month: dt.date, right) -> tuple[str, object]:
 def render_grid(container, eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, month: dt.date, top=None,
                 right_slot=None) -> None:
     """버튼 줄 + 표 (입력 카드는 calendar_entry.render 가 오른쪽에 그림).
-    top = 첫 줄 자리 (보기·구분·주말 칸 숨기기·작게 보기), right_slot = 예전 자리 (지금은 안 씀)."""
-    # 2026-12-10 사용자: '주말 칸 숨기기'는 '작게 보기' 바로 옆 (첫 줄 오른쪽 스위치 묶음)
+    top = 첫 줄 자리 (보기·구분·주말 숨기기·작게 보기), right_slot = 예전 자리 (지금은 안 씀)."""
+    # 2026-12-10 사용자: '주말 숨기기'는 '작게 보기' 바로 옆 (첫 줄 오른쪽 스위치 묶음)
     def _switches(_g):
-        h = st.toggle("주말 칸 숨기기", value=True, key="eg_hide")
+        h = st.toggle("주말 숨기기", value=True, key="eg_hide")
         return h, zoom_toggle("eg_zoom")
 
     with top or container:
