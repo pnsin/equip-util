@@ -16,7 +16,9 @@ import os
 import streamlit as st
 from core.terms import w
 
-SYSTEM_TITLE = "장비 관리 시스템"
+SYSTEM_TITLE = "장비 운영 허브"
+SYSTEM_TITLE_EN = "EquipHub"
+SYSTEM_TAB_TITLE = f"{SYSTEM_TITLE} · {SYSTEM_TITLE_EN}"
 TEAM_NAME = "배터리산업팀"
 
 # ------------------------------------------------------------------ 테마 (색 토큰)
@@ -334,7 +336,8 @@ _CSS = """
     filter: drop-shadow(0 2px 8px rgba(0,0,0,0.06));
   }
   .login-head { text-align: center; }
-  .login-head .t { font-size: 1.8rem; font-weight: 800; color: var(--ink); letter-spacing: -.03em; line-height: 1.3; margin: 0 0 .5rem 0; }
+  .login-head .t { font-size: 1.8rem; font-weight: 800; color: var(--ink); letter-spacing: -.03em; line-height: 1.3; margin: 0 0 .15rem 0; }
+  .login-head .en { font-size: .85rem; font-weight: 700; color: #D97757; letter-spacing: .12em; margin: 0 0 .6rem 0; }
   .login-head .d { font-size: 0.95rem; color: #6B7385; margin: 0 0 2rem 0; font-weight: 500; word-break: keep-all; }
   .st-key-login_card [data-testid="stForm"] { border: none; padding: 0; }
   .st-key-login_card [data-testid="stTextInputRootElement"] { border-radius: 12px; min-height: 3.4rem; background: #FFFFFF;
@@ -587,6 +590,7 @@ _SLATE_CSS = """<style>
   [data-testid="stSidebar"] .cbtp-text-group { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
   [data-testid="stSidebar"] .cbtp-dept-label { font-size: 13px; font-weight: 600; color: #55514A; letter-spacing: .03em; line-height: 1.3; }
   [data-testid="stSidebar"] .cbtp-sys-title { font-size: 20px; font-weight: 700; color: #191918; letter-spacing: -.02em; line-height: 1.2; white-space: nowrap; }
+  [data-testid="stSidebar"] .cbtp-sys-en { font-size: 12px; font-weight: 700; color: #D97757; letter-spacing: .08em; line-height: 1.2; }
   .ph { border-bottom: 1px solid #DCD8CE !important; } .ph .t { font-size: 24px !important; }
   .stButton button[kind="primary"], .stDownloadButton button[kind="primary"], .stFormSubmitButton button[kind="primary"] { background: #D97757 !important; color: #fff !important; }
   .stButton button[kind="primary"] p, .stDownloadButton button[kind="primary"] p, .stFormSubmitButton button[kind="primary"] p { color: #fff !important; }
@@ -847,18 +851,18 @@ def goal_bar(ratio: float, left_html: str, right_html: str, color: str | None = 
                 f'<div class="bar" style="--c:{c}"><i style="width:{pct:.1f}%"></i></div></div>', unsafe_allow_html=True)
 
 
-_CHIP_SVG = ('<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#D97757" stroke-width="2" '
-             'stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2" ry="2"/>'
-             '<rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/>'
-             '<line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/>'
-             '<line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>')
+# 배터리산업팀에 맞는 충전 중 배터리 아이콘 (Lucide battery-charging, ISC)
+_CHIP_SVG = ('<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#D97757" stroke-width="2" '
+             'stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h1a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2"/>'
+             '<path d="M6 7H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h1"/><path d="m11 7-3 5h4l-3 5"/><line x1="22" x2="22" y1="11" y2="13"/></svg>')
 
 
 def sidebar_brand():
-    """왼쪽 메뉴 맨 위 머리글 (2026-11-17 노신 시안, 전극 공정 앱과 같은 모양): 칩 아이콘 + 팀 이름 + 시스템 이름."""
+    """왼쪽 메뉴 맨 위 머리글 (2026-11-17 노신 시안, 전극 공정 앱과 같은 모양): 배터리 아이콘 + 팀 이름 + 시스템 이름."""
     st.markdown(f'<div class="cbtp-header-equip"><div class="cbtp-icon-equip">{_CHIP_SVG}</div>'
                 '<div class="cbtp-text-group"><span class="cbtp-dept-label">배터리산업팀</span>'
-                f'<span class="cbtp-sys-title">{html.escape(SYSTEM_TITLE)}</span></div></div>', unsafe_allow_html=True)
+                f'<span class="cbtp-sys-title">{html.escape(SYSTEM_TITLE)}</span>'
+                f'<span class="cbtp-sys-en">{html.escape(SYSTEM_TITLE_EN)}</span></div></div>', unsafe_allow_html=True)
 
 
 def sidebar_logo():
@@ -948,6 +952,7 @@ def login_head(failed: bool = False):
     uri = _data_uri(LOGO_PATH if THEMES.get(THEME_NAME, {}).get("base") == "dark" else os.path.join(_DIR, "static", "logo_light.png"))
     logo = f'<div class="login-logo-wrap"><img class="login-logo-center" src="{uri}" alt="CBTP 배터리산업팀 로고"></div>' if uri else ""
     st.markdown(f'{logo}<div class="login-head"><div class="t">{html.escape(SYSTEM_TITLE)}</div>'
+                f'<div class="en">{html.escape(SYSTEM_TITLE_EN)}</div>'
                 '<div class="d">팀 비밀번호로 들어와 주세요</div></div>', unsafe_allow_html=True)
 
 
