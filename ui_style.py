@@ -327,7 +327,8 @@ _CSS = """
   /* 로고: 카드 왼쪽 위 모서리에 작게 (2026-12-11 노신: 가운데 큰 로고가 부담스럽다고 함) */
   .login-logo-wrap { display: flex; justify-content: flex-start; margin: -12px 0 16px -12px; }
   .login-logo-center { display: block; width: 118px; opacity: .95; }
-  .login-hint { font-size: .8rem; color: #8A857C; text-align: center; margin: 0; line-height: 1.2; transform: translateY(-4px); font-weight: 500; word-break: keep-all; }
+  .st-key-login_card [data-testid="stElementContainer"]:has(.login-hint) { margin: -10px 0 -2px 0; }
+  .login-hint { font-size: .8rem; color: #8A857C; text-align: center; margin: 0; line-height: 1.2; font-weight: 500; word-break: keep-all; }
   .login-head { text-align: center; }
   .login-head .t { font-size: 1.8rem; font-weight: 800; color: var(--ink); letter-spacing: -.03em; line-height: 1.3; margin: 0 0 .15rem 0; }
   .login-head .en { font-size: .85rem; font-weight: 700; color: #D97757; letter-spacing: .12em; margin: 0 0 1rem 0; }
@@ -367,6 +368,7 @@ _CSS = """
     .login-logo-wrap { margin: -8px 0 10px -6px; }
     .login-logo-center { width: 92px; }
     .login-hint { font-size: .74rem; }
+    .st-key-login_card [data-testid="stElementContainer"]:has(.login-hint) { margin: -7px 0 1px 0; }
     .login-head .t { font-size: 1.3rem; margin-bottom: .1rem; }
     .login-head .en { margin-bottom: .95rem; }
     .login-head .d { font-size: .82rem; margin-bottom: 1.2rem; }
@@ -629,7 +631,8 @@ _SLATE_CSS = """<style>
   .st-key-login_card input { color: #191918 !important; }
   .st-key-login_card .stButton button, .st-key-login_card [data-testid="stFormSubmitButton"] button { background: #D97757 !important; border: 0 !important; }
   .login-head .s, .login-head p, .login-head .d { color: #55514A !important; }
-  .login-head .t { color: #191918 !important; }
+  .login-head .t { color: #D97757 !important; }
+  .login-head .en { color: #191918 !important; }
   .login-foot span { background: #EBF2EE !important; color: #4A6B5D !important; border-radius: 20px !important; }
   /* 2026-11-10 숫자 카드 안 글자는 모두 가운데 (st.metric · 대시보드 카드 · 충방전기 카드) */
   [data-testid="stMetric"] { text-align: center; align-items: center; }
