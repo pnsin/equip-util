@@ -59,6 +59,14 @@ CSS = """<style>
 .tl2 .cols {position: absolute; top: 0; bottom: 0; left: var(--nw); right: 0; pointer-events: none;}
 .tl2 .cols i {position: absolute; top: 72px; bottom: 0;}
 .tl2 .cols i.wl {top: 6px; width: 0; border-left: 1px solid #E0DCD3;}
+.tl2 .cols i.dl {width: 0; border-left: 1px solid #F0EDE6;}
+.tl2 .cols i.wl {border-left-color: #D8D1C4 !important;}
+.tl2 .bar.b2 {height: 36px; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; justify-content: center; padding: 0 8px; border-radius: 8px;}
+.tl2 .bar.b2 span.cn {line-height: 16px; font-size: .76rem; font-weight: 700; max-width: 100%;}
+.tl2 .bar.b2 small.pd {flex: none; line-height: 15px; font-size: .7rem; font-weight: 650; max-width: 100%; opacity: .85; font-variant-numeric: tabular-nums;}
+.tl2 .bar.b2.bs {padding: 0 2px; align-items: center;}
+.tl2 .bar.b2.bs span.cn {text-overflow: clip; font-size: .68rem; letter-spacing: -.3px;}
+.tl2 .bar.b2.bs small.pd {font-size: .74rem; font-weight: 800; opacity: 1;}
 .tl2 .cols i.off {background: rgba(120,104,72,.06);}
 .tl2 .cols i.tw {top: 4px; background: rgba(217,119,87,.045); box-shadow: inset 2px 0 0 rgba(217,119,87,.38), inset -2px 0 0 rgba(217,119,87,.38);}
 .tl2 .cols i.td {background: rgba(217,119,87,.13); box-shadow: inset 1px 0 0 rgba(217,119,87,.5), inset -1px 0 0 rgba(217,119,87,.5);}
@@ -239,6 +247,7 @@ def _merge(bs: list[dict], hol: set) -> list[dict]:
         if p and p["company"] == b["company"] and p.get("cat") == b.get("cat") and len(gap) <= 7 \
                 and all(status.is_off(d, hol) for d in gap):
             out[-1] = {**p, "end": max(p["end"], b["end"]), "merged": p.get("merged", 1) + 1,
+                       "log_ids": list(p.get("log_ids") or []) + list(b.get("log_ids") or []),
                        "skip_off": (bool(p.get("skip_off")) and bool(b.get("skip_off"))) or bool(gap),
                        "note": p.get("note") if p.get("note") == b.get("note") else ""}
         else:
@@ -246,7 +255,8 @@ def _merge(bs: list[dict], hol: set) -> list[dict]:
     return out
 
 
-def _lanes(bs: list[dict], w0: dt.date, w1: dt.date, today: dt.date, hol: set, day_px: float, y0: int = 7) -> tuple[str, int]:
+def _lanes(bs: list[dict], w0: dt.date, w1: dt.date, today: dt.date, hol: set, day_px: float, y0: int = 7,
+           hrs: dict | None = None) -> tuple[str, int]:
     """막대들 → 겹치면 아래 줄로. 글자가 모두 막대 안이라 막대끼리만 안 겹치면 됨."""
     lanes: list[list[dict]] = []
     for b in _merge(bs, hol):
@@ -258,8 +268,45 @@ def _lanes(bs: list[dict], w0: dt.date, w1: dt.date, today: dt.date, hol: set, d
             lanes.append([b])
         else:
             lanes[ln].append(b)
+    if hrs is not None:  # 두 줄 막대 (2026-12-11 사용자: 사용 등록 표처럼 하루 몇 시간인지도 보이게)
+        html_ = "".join(_bar2(b, w0, w1, today, hol, ln, y0, hrs, day_px) for ln, xs in enumerate(lanes) for b in xs)
+        return html_, 2 * y0 + 36 + 42 * max(len(lanes) - 1, 0)
     html_ = "".join(_bar(b, w0, w1, today, hol, ln, y0) for ln, xs in enumerate(lanes) for b in xs)
     return html_, 2 * y0 + 24 + 30 * max(len(lanes) - 1, 0)
+
+
+def _per_day(b: dict, hol: set, hrs: dict) -> float:
+    """막대의 하루 평균 시간 = 실적 시간 합 ÷ 쓴 날 수 (주말·공휴일 제외 실적이면 평일만 셈)."""
+    tot = sum(hrs.get(int(i), 0.0) for i in (b.get("log_ids") or []))
+    n = (b["end"] - b["start"]).days + 1
+    days = [b["start"] + dt.timedelta(days=k) for k in range(n)]
+    if b.get("skip_off"):
+        days = [d for d in days if not status.is_off(d, hol)] or days
+    return tot / len(days) if days else 0.0
+
+
+def _bar2(b: dict, w0: dt.date, w1: dt.date, today: dt.date, hol: set, lane: int, y0: int, hrs: dict, day_px: float) -> str:
+    """두 줄 막대: 윗줄 업체, 아랫줄 기간 · 하루 시간. 1~2일짜리 짧은 막대는 업체 앞 네 글자 + 시간만 (… 대신)."""
+    out = _bar(b, w0, w1, today, hol, lane, y0)
+    if not out:
+        return ""
+    a, z = max(b["start"], w0), min(b["end"], w1)
+    n = (z - a).days + 1
+    pdh = _per_day(b, hol, hrs)
+    hl = f"{round(pdh, 1):g}h" if pdh else ""
+    one = b["start"] == b["end"]
+    name = bar_name(b["company"])
+    short = n * day_px < 76
+    if short:
+        name = name.replace(" ", "")[:4]
+        sub = hl if one or not hl else f"{hl}/일"
+    else:
+        when = status_span(b, today).replace(" ", "")
+        sub = when + (f" · {hl}" if one and hl else (f" · 하루 {hl}" if hl else ""))
+    out = out.replace("class='bar ", "class='bar b2" + (" bs" if short else "") + " ", 1)
+    out = re.sub(r"top:\d+px'", f"top:{y0 + lane * 42}px'", out, count=1)
+    out = re.sub(r"<span class='cn'>.*</div>$", f"<span class='cn'>{html.escape(name)}</span><small class='pd'>{html.escape(sub)}</small></div>", out)
+    return out
 
 
 def week_no(mon: dt.date) -> int:
@@ -288,6 +335,8 @@ def _frame(w0: dt.date, w1: dt.date, md: int, today: dt.date) -> tuple[set, floa
             cols.append(f"<i class='td' style='left:{pc(d):.3f}%;width:{100 / span:.3f}%'></i>")
         if d.weekday() == 0 and d > w0:  # 주 구분 선
             cols.append(f"<i class='wl' style='left:{pc(d):.3f}%'></i>")
+        elif d > w0:  # 날짜 칸 선 (2026-12-11 사용자: 사용 등록 표처럼 막대가 며칠인지 맞춰 보기 쉽게, 아주 옅게)
+            cols.append(f"<i class='dl' style='left:{pc(d):.3f}%'></i>")
         wm = d - dt.timedelta(days=d.weekday())  # 이 날이 든 주의 월요일
         # 주 이름 'n월 n일 (n주차)': 그 주 (보는 기간 안 부분) 가운데. 끝에 걸린 짧은 주는 오른쪽 끝에 붙임.
         # 기간 첫날이 주 중간이면 (예: 12월 1일 화) 그 앞부분 주도 3일 이상이면 이름을 붙임
@@ -331,8 +380,11 @@ def _device_board(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
 
     hol, day_px, cols, hd = _frame(w0, w1, md, today)
 
+    hrs = dict(zip(pd.to_numeric(logs["id"], errors="coerce").fillna(-1).astype(int),
+                   pd.to_numeric(logs["hours"], errors="coerce").fillna(0.0))) if not logs.empty else {}
+
     def lane_html(bs: list[dict], y0: int = 7) -> tuple[str, int]:
-        return _lanes(bs, w0, w1, today, hol, day_px, y0)
+        return _lanes(bs, w0, w1, today, hol, day_px, y0, hrs)
 
     def dot(bs: list[dict]) -> str:
         ss = {_state(b, today) for b in bs}
