@@ -326,9 +326,10 @@ def to_html(data: dict, today: dt.date, sel: dict | None) -> str:
                 seen.add(r["sec"])
                 sec_txt = e(r["sec"])
                 # 긴 센터 이름은 낱말마다 줄바꿈 (2026-12-11 사용자: 칸 밖으로 넘치지 않게)
+                # 2026-12-11 사용자: 센터 이름에만 (장비 이름 '고안전성 …'이 '고' 한 글자만 윗줄에 남던 것 고침)
                 for part in ("안전성", "평가센터", "제조검증", "지원센터"):
                     k = sec_txt.find(part)
-                    if k > 0:
+                    if k > 0 and sec_txt.endswith("센터"):
                         sec_txt = sec_txt[:k] + "<br>" + sec_txt[k:]
                 h.append(f"<td class='sec' rowspan='{sec_rows[r['sec']]}'><span>{sec_txt}</span></td>")
             if li == 0:
@@ -388,7 +389,7 @@ table.eg{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%
 .eg thead th.off,.eg thead th.off small{color:#C84B31}
 .eg thead th.today{background:#D97757;color:#fff}.eg thead th.today small{color:#FDF2EE}
 .eg td.off{background:#F7F5F0}
-.eg td.sec{background:#FAF9F5;color:#55514A;font-weight:700;font-size:12px;padding:4px 6px;line-height:1.35;word-break:keep-all}
+.eg td.sec{background:#FAF9F5;color:#55514A;font-weight:700;font-size:12px;padding:4px 6px;line-height:1.35;word-break:keep-all;text-wrap:balance}
 .eg td.dev{text-align:center;padding:0 10px;font-size:12px;background:#FFFFFF}
 .eg td.dev .nm{white-space:normal;word-break:keep-all;overflow-wrap:anywhere;line-height:1.25;margin:4px 0}  /* 장비 이름은 다 보이게, 길면 줄바꿈 (2026-11-24 사용자) */
 .eg col.c-grp{width:var(--grpw,96px)}
@@ -419,7 +420,7 @@ table.eg{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%
 .eg tbody td.rs{background:rgba(217,119,87,.22)!important}
 .eg tbody td.rs .cell{box-shadow:inset 0 0 0 2px #C26344}
 .eg tbody td.cp{outline:2px dashed #D97757;outline-offset:-3px}
-.cell.pend{opacity:.6}
+.cell.pend{opacity:1}  /* 2026-12-11 사용자: 붙여넣기가 느려 보임 → 저장을 기다리는 칸도 바로 진하게 */
 .eg-tip{font-size:12px;color:#736F66;margin-top:6px}
 .eg-foot{display:flex;justify-content:space-between;gap:12px;margin-top:10px;flex-wrap:wrap}
 .eg-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#55514A}
@@ -585,7 +586,14 @@ export default function(component) {
       const clip = W.__egClip; if (!clip) return;
       ev.preventDefault();
       const out = [], pend = [];
-      clip.items.forEach(it => {
+      // 2026-12-11 사용자: 엑셀처럼 한 칸(또는 몇 칸)을 복사해 더 넓게 고른 칸에 붙이면 고른 칸을 모두 채움 (복사한 모양을 되풀이)
+      const ch = Math.max(...clip.items.map(it => it.dr)) + 1, cw = Math.max(...clip.items.map(it => it.dc)) + 1;
+      const sh = r1 - r0 + 1, sw = c1 - c0 + 1;
+      const tile = (sh > ch || sw > cw) && sh % ch === 0 && sw % cw === 0;
+      const placed = [];
+      for (let y = 0; y < (tile ? sh / ch : 1); y++) for (let x = 0; x < (tile ? sw / cw : 1); x++)
+        clip.items.forEach(it => placed.push({...it, dr: it.dr + y * ch, dc: it.dc + x * cw}));
+      placed.forEach(it => {
         const td = cellAt(r0 + it.dr, c0 + it.dc);
         if (!td) return;
         const cur = td.querySelector('[data-log]');
@@ -672,7 +680,8 @@ def _paste(items: list[dict]) -> None:
             cut.append({"log": over, "day": day.isoformat()})
     if recs:
         upd, adds, dels = _cut_plan(full, cut, mode)
-        db.precheck("usage", upd, dels)  # 일부만 바뀌는 일이 없게 먼저 확인
+        if upd and dels:  # 일부만 바뀌는 일이 없게 먼저 확인 (한 가지만 쓰면 그 저장이 스스로 확인 → 시트 읽기 한 번 아낌)
+            db.precheck("usage", upd, dels)
         with db.undo_group(f"붙여넣기 {len(recs)}건"):
             if upd:
                 db.update_logs(upd)
@@ -756,7 +765,8 @@ def _delete(items: list[dict]) -> None:
     upd, adds, dels = _cut_plan(full, items, db.get_settings().get("alloc_mode", "spread"))
     if not (upd or adds or dels):
         return
-    db.precheck("usage", upd, dels)  # 일부만 지워지는 일이 없게 먼저 확인
+    if upd and dels:  # 일부만 지워지는 일이 없게 먼저 확인 (한 가지만 쓰면 그 저장이 스스로 확인 → 시트 읽기 한 번 아낌)
+        db.precheck("usage", upd, dels)
     with db.undo_group(f"칸 지우기 {len(items)}칸"):
         if upd:
             db.update_logs(upd)
