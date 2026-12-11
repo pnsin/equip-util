@@ -75,7 +75,9 @@ def check_password() -> bool:
             with st.form("login", border=False, enter_to_submit=True):
                 value = st.text_input("비밀번호", type="password", placeholder="비밀번호", icon=":material/lock:",
                                       label_visibility="collapsed")
-                if failed:
+                if not failed:
+                    ui_style.login_hint()
+                else:
                     st.markdown('<div class="login-err">비밀번호가 맞지 않아요. 다시 입력해 주세요.</div>',
                                 unsafe_allow_html=True)
                 sent = st.form_submit_button("접속하기", type="primary", width="stretch",
