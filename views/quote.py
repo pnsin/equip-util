@@ -384,11 +384,11 @@ def render_new() -> None:
         _reset(nd)
         st.rerun()
 
-    # 2026-12-11 사용자: 칸 이름이 심심함 → 연한 주황 알약 이름표 (가운데), 양식 알약은 좌우를 조금 넓게
-    st.markdown("<style>.st-key-q_head [data-testid='stWidgetLabel']{justify-content:center !important;width:100% !important;display:flex}"
-                ".st-key-q_head [data-testid='stWidgetLabel'] > div{display:flex;justify-content:center;width:100%}"
-                ".st-key-q_head [data-testid='stWidgetLabel'] p{text-align:center;display:inline-block;background:#FBEAE2;"
-                "color:#B5563A !important;font-weight:700;font-size:.8rem;padding:2px 14px;border-radius:999px;letter-spacing:.02em}"
+    # 2026-12-11 사용자: 칸 이름이 심심함 → 주황 점 + 글자만 (테두리·바탕 없음), 칸 왼쪽 끝에 맞춤 (가운데는 어색함), 양식 알약은 좌우를 조금 넓게
+    st.markdown("<style>.st-key-q_head [data-testid='stWidgetLabel']{justify-content:flex-start !important;width:100% !important;display:flex}"
+                ".st-key-q_head [data-testid='stWidgetLabel'] > div{display:flex;justify-content:flex-start;width:100%}"
+                ".st-key-q_head [data-testid='stWidgetLabel'] p{text-align:left;display:inline-block;background:none;"
+                "color:#B5563A !important;font-weight:700;font-size:.82rem;padding:0 0 0 2px;letter-spacing:.02em}"
                 ".st-key-q_head [data-testid='stWidgetLabel'] p::before{content:'';display:inline-block;width:6px;height:6px;"
                 "border-radius:50%;background:#D97757;margin-right:6px;vertical-align:middle;position:relative;top:-1px}"
                 "div[class*='st-key-q_form_'] [data-testid='stButtonGroup'] button{padding:0 22px !important;min-width:104px}"
