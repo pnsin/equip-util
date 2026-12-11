@@ -1518,7 +1518,7 @@ def _board() -> None:
         left, right = wrap, None
     card = left.container(key="calcard")
     # 2026-12-07 사용자: 위쪽 정리. 첫 줄 = 무엇을 볼지 (달력형/엑셀형 · 구분 · 축소 모드, entry_grid.group_row 가 채움)
-    # 둘째 줄 = 어디를 볼지: 왼쪽 장비(엑셀형) · 가운데 달 · 오른쪽 엑셀 내려받기(엑셀형) / 주말 칸 숨기기(달력형)
+    # 둘째 줄 = 어디를 볼지: 왼쪽 장비(엑셀형) · 가운데 달 · 오른쪽 엑셀 내려받기(엑셀형) / 주말 숨기기(달력형)
     top = card.container(key="cal_toprow")
     # 양쪽 같은 폭(1fr auto 1fr 격자) → 달은 정가운데. st.columns 는 좁은 화면에서 세로로 쌓여서 격자로
     row2 = card.container(key="cal_row2")
