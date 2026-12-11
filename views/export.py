@@ -290,8 +290,10 @@ def _download_body(key: str) -> None:
     eq = db.load_equipment()
     years = sorted({d.year for d in logs["start_date"].dropna()}) if not logs.empty else []
     # 2026-12-10 사용자: 분야 칸은 줄이고 기간(시작일·종료일)은 넓혀 한 줄 비율을 맞춤
-    st.html(f"<style>.st-key-{key}_pp .stElementContainer:has(.stDateInput){{max-width:240px;min-width:160px}}"
-                f".st-key-{key}_pp .stElementContainer:has(.stMultiSelect){{max-width:400px;min-width:240px}}</style>")
+    # 2026-12-11 사용자: 오른쪽 빈 공간 없이 줄 전체를 채움 (시작일·종료일 1 : 분야 1.4 비율로 늘어남)
+    st.html(f"<style>@media (min-width:641px){{.st-key-{key}_pp .stElementContainer:has(.stDateInput){{flex:1 1 0 !important;"
+            f"min-width:150px;max-width:none}}"
+            f".st-key-{key}_pp .stElementContainer:has(.stMultiSelect){{flex:1.4 1 0 !important;min-width:240px;max-width:none}}}}</style>")
     s, e, label, _ = period_picker(key, ["직접 지정", "월", "분기", "반기", "연"], "직접 지정", years=years,
                                    date_width="stretch")
     if e < s:

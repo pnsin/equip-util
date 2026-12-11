@@ -29,6 +29,12 @@ def period_picker(key: str, kinds: list[str], default_kind: str, completed: bool
     row = st.container(horizontal=True, horizontal_alignment=align, vertical_alignment="bottom" if labels else "center",
                        gap="small", key=f"{key}_pp")
     LAST_ROW = row
+    # 2026-12-11 사용자: 기간 단위 버튼(직접 지정·월·분기·반기·연)은 모두 같은 너비 (가장 긴 '직접 지정'에 맞춤)
+    bw = 84 if "직접 지정" in kinds else 56
+    st.html(f"<style>.st-key-{key}_kind .stButtonGroup button{{width:{bw}px !important;min-width:{bw}px !important;"
+            "justify-content:center;padding-left:0 !important;padding-right:0 !important}"
+            f"@media (max-width:640px){{.st-key-{key}_kind .stButtonGroup button{{width:{min(bw, 64)}px !important;"
+            f"min-width:{min(bw, 64)}px !important}}}}</style>")
     with row:
         kind = st.segmented_control("기간 단위", kinds, default=default_kind, key=f"{key}_kind", label_visibility=lv) or default_kind
         if extra:
@@ -174,8 +180,10 @@ def center_pick(key: str) -> str | None:
     from core import db
     # 2026-11-24 사용자: 버튼도 센터 정식 이름으로. 휴대폰에서는 줄이 엇갈리지 않게 같은 너비 2칸 격자 (전체는 한 줄 통째로) — CSS 는 ui_style.
     with st.container(key=f"cpk_{key}", width="content"):
+        # 2026-12-11 사용자: 버튼 크기 모두 같게 → 도구 줄에서는 정식 이름을 두 줄로 접어 한 줄 도구 줄 유지 (꺾는 자리 = 보이지 않는 공백)
+        brk = {c: c.replace("안전성평가", "안전성\u200b평가").replace("지원센터", "\u200b지원센터") for c in db.CENTERS}
         c = st.segmented_control("센터", ["전체"] + db.CENTERS + ["기타"], default="전체", key=key,
-                                 label_visibility="collapsed")
+                                 format_func=lambda x: brk.get(x, x), label_visibility="collapsed")
     return None if c in (None, "전체") else c
 
 
@@ -510,7 +518,7 @@ def pick_table(view: pd.DataFrame, key: str, *, column_config: dict, column_orde
             out = view.loc[sel]
     if can_add and not (sel or n_new):
         # 2026-12-11 사용자: 도구 줄의 추가 버튼은 모든 메뉴에서 채운 버튼 (유지보수 '기록 추가'와 같은 크기)
-        if (add_at.button(add_label, icon=":material/add:", key=f"{key}_add_{ver}", type="primary", width=132)
+        if (add_at.button(add_label, icon=":material/add:", key=f"{key}_add_{ver}", type="primary", width=162)  # 2026-12-11 사용자: 추가·엑셀 버튼 같은 크기
                 if add_at is not None else
                 st.button(add_label, icon=":material/add:", key=f"{key}_add_{ver}", type="tertiary")):
             ss[f"{key}_new_{ver}"] = 1

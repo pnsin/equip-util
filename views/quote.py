@@ -360,7 +360,7 @@ def render_new() -> None:
     # 맨 위: 양식 · 불러오기(맨 위 '새로 만들기'). 재발행 = 불러와서 번호만 바꾸고 발급 (2026-12-01 노신)
     with st.container(horizontal=True, vertical_alignment="center", key="q_top"):
         form = st.segmented_control("양식", list(FORMS), default=d["form"], key=f"q_form_{ver}",
-                                    format_func=lambda f: f,
+                                    format_func=lambda f: f"{f}파트",  # 2026-12-11 사용자: 제조파트·시험파트, 알약 모양
                                     label_visibility="collapsed") or d["form"]
         saved = db.load_quotes()
         labels = {f"{r['no']} · {r['company']}": r for r in saved.to_dict("records")}
@@ -384,8 +384,15 @@ def render_new() -> None:
         _reset(nd)
         st.rerun()
 
-    st.markdown("<style>.st-key-q_head [data-testid='stWidgetLabel']{justify-content:center;width:100%}"
-                ".st-key-q_head [data-testid='stWidgetLabel'] p{text-align:center}</style>", unsafe_allow_html=True)
+    # 2026-12-11 사용자: 칸 이름이 심심함 → 연한 주황 알약 이름표 (가운데), 양식 알약은 좌우를 조금 넓게
+    st.markdown("<style>.st-key-q_head [data-testid='stWidgetLabel']{justify-content:center !important;width:100% !important;display:flex}"
+                ".st-key-q_head [data-testid='stWidgetLabel'] > div{display:flex;justify-content:center;width:100%}"
+                ".st-key-q_head [data-testid='stWidgetLabel'] p{text-align:center;display:inline-block;background:#FBEAE2;"
+                "color:#B5563A !important;font-weight:700;font-size:.8rem;padding:2px 14px;border-radius:999px;letter-spacing:.02em}"
+                ".st-key-q_head [data-testid='stWidgetLabel'] p::before{content:'';display:inline-block;width:6px;height:6px;"
+                "border-radius:50%;background:#D97757;margin-right:6px;vertical-align:middle;position:relative;top:-1px}"
+                "div[class*='st-key-q_form_'] [data-testid='stButtonGroup'] button{padding:0 22px !important;min-width:104px}"
+                "</style>", unsafe_allow_html=True)
     left, right = st.columns([1.75, 1], gap="large")
     with left:
         with st.container(border=True, key="q_head"):
