@@ -49,6 +49,19 @@ def _fee_log(v) -> list[dict]:
         return []
 
 
+def _detail_short(text) -> str:
+    """세부지원내용 칸 (2026-12-11 사용자): 세 줄 양식을 한 줄로 붙이면 '· 지원개요 : · 인증/인정…'처럼 기호만
+    이어져 보였음 → 지원개요와 지원내용의 '내용'만 ' / '로 이어 보여 줌 (이 표는 보기 전용, 저장되는 값은 그대로)."""
+    t = db.to_str(text)
+    ov, _, content = seed.parse_detail(t)
+    parts = [p for p in (ov, content) if p and p != "-"]
+    if parts:
+        return " / ".join(dict.fromkeys(parts))
+    if any(k in t for k in seed.DETAIL_LABELS):  # 양식만 있고 내용은 빈 경우
+        return ""
+    return " ".join(t.split())
+
+
 def render() -> None:
     page_header("수수료 입력", "실적")
     t1, t2 = st.tabs(["실적별 수수료", "재무팀 매출장"])
@@ -200,6 +213,7 @@ def _by_logs() -> None:
     view = view.set_index("id")[list(FIELDS.values())].rename(columns={v: k for k, v in FIELDS.items()})
     view["수정자"] = df.set_index("id")["updated_by"] if "updated_by" in df else ""
     view["사용목적"] = view["사용목적"].map(seed.purpose_label)  # 달력과 같은 이름 (제조·지원)
+    view["세부지원내용"] = view["세부지원내용"].map(_detail_short)
     view.insert(0, ID, view.index.astype("int64"))  # 저장·삭제·복제는 ID로 (화면엔 안 보임)
     view = view.reset_index(drop=True)
     order = DEFAULT_COLS  # 2026-11-17 보이는 열 고르기 없앰
