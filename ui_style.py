@@ -320,17 +320,17 @@ _CSS = """
     background: rgba(255, 255, 255, 0.90);
     border: 1px solid rgba(255, 255, 255, 0.95);
     border-radius: 28px;
-    padding: 38px 40px 42px 40px;
+    padding: 38px 40px 35px 40px;
     box-shadow: 0 24px 60px rgba(24, 34, 64, 0.12), 0 2px 8px rgba(0,0,0,0.04);
   }
 
   /* 로고: 카드 왼쪽 위 모서리에 작게 (2026-12-11 노신: 가운데 큰 로고가 부담스럽다고 함) */
   .login-logo-wrap { display: flex; justify-content: flex-start; margin: -12px 0 16px -12px; }
-  .login-logo-center { display: block; width: 78px; opacity: .95; }
+  .login-logo-center { display: block; width: 118px; opacity: .95; }
   .login-hint { font-size: .8rem; color: #8A857C; text-align: center; margin: 0; line-height: 1.2; transform: translateY(-4px); font-weight: 500; word-break: keep-all; }
   .login-head { text-align: center; }
   .login-head .t { font-size: 1.8rem; font-weight: 800; color: var(--ink); letter-spacing: -.03em; line-height: 1.3; margin: 0 0 .15rem 0; }
-  .login-head .en { font-size: .85rem; font-weight: 700; color: #D97757; letter-spacing: .12em; margin: 0 0 calc(1.6rem + 14px) 0; }
+  .login-head .en { font-size: .85rem; font-weight: 700; color: #D97757; letter-spacing: .12em; margin: 0 0 1rem 0; }
   .login-head .d { font-size: 0.95rem; color: #6B7385; margin: 0 0 2rem 0; font-weight: 500; word-break: keep-all; }
   .st-key-login_card [data-testid="stForm"] { border: none; padding: 0; }
   .st-key-login_card [data-testid="stTextInputRootElement"] { border-radius: 12px; min-height: 3.4rem; background: #FFFFFF;
@@ -346,7 +346,7 @@ _CSS = """
   .st-key-login_card [data-testid="stFormSubmitButton"] button:hover { transform: translateY(-2px); background: var(--accent-hi); box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 40%, transparent); }
   .st-key-login_card [data-testid="stFormSubmitButton"] button p { font-size: 1.1rem; font-weight: 700; color: #FFFFFF; }
   .st-key-login_card [data-testid="InputInstructions"] { display: none; }
-  .login-foot { text-align: center; margin-top: 1.5rem; }
+  .login-foot { text-align: center; margin-top: calc(1.5rem - 16px); }
   .login-foot span { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: .85rem; color: var(--ok); font-weight: 600;
         background: var(--ok-bg); padding: .4rem 1rem; border-radius: 99px; }
   .login-foot svg { width: 14px; height: 14px; }
@@ -363,18 +363,18 @@ _CSS = """
     .stApp:has(.login-preview-bg) [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] { justify-content: center; }
     .login-gap { display: none; }
     .st-key-login_card { box-sizing: border-box; width: 100%; max-width: 330px; margin: 0 auto !important;
-      padding: 26px 22px 34px; border-radius: 22px; }
+      padding: 26px 22px 29px; border-radius: 22px; }
     .login-logo-wrap { margin: -8px 0 10px -6px; }
-    .login-logo-center { width: 62px; }
+    .login-logo-center { width: 92px; }
     .login-hint { font-size: .74rem; }
     .login-head .t { font-size: 1.3rem; margin-bottom: .1rem; }
-    .login-head .en { margin-bottom: calc(1.1rem + 18px); }
+    .login-head .en { margin-bottom: .95rem; }
     .login-head .d { font-size: .82rem; margin-bottom: 1.2rem; }
     .st-key-login_card [data-testid="stTextInputRootElement"] { min-height: 2.8rem; border-radius: 10px; }
     .st-key-login_card [data-testid="stTextInputRootElement"] input { font-size: 1rem; }
     .st-key-login_card [data-testid="stFormSubmitButton"] button { min-height: 2.8rem; border-radius: 10px; }
     .st-key-login_card [data-testid="stFormSubmitButton"] button p { font-size: 1rem; }
-    .login-foot { margin-top: calc(1rem + 4px); }
+    .login-foot { margin-top: calc(1rem - 8px); }
     .login-foot span { font-size: .72rem; padding: .3rem .8rem; }
     .login-foot svg { width: 12px; height: 12px; }
   }
