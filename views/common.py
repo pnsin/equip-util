@@ -29,6 +29,12 @@ def period_picker(key: str, kinds: list[str], default_kind: str, completed: bool
     row = st.container(horizontal=True, horizontal_alignment=align, vertical_alignment="bottom" if labels else "center",
                        gap="small", key=f"{key}_pp")
     LAST_ROW = row
+    # 2026-12-11 사용자: 기간 단위 버튼(직접 지정·월·분기·반기·연)은 모두 같은 너비 (가장 긴 '직접 지정'에 맞춤)
+    bw = 84 if "직접 지정" in kinds else 56
+    st.html(f"<style>.st-key-{key}_kind .stButtonGroup button{{width:{bw}px !important;min-width:{bw}px !important;"
+            "justify-content:center;padding-left:0 !important;padding-right:0 !important}"
+            f"@media (max-width:640px){{.st-key-{key}_kind .stButtonGroup button{{width:{min(bw, 64)}px !important;"
+            f"min-width:{min(bw, 64)}px !important}}}}</style>")
     with row:
         kind = st.segmented_control("기간 단위", kinds, default=default_kind, key=f"{key}_kind", label_visibility=lv) or default_kind
         if extra:
