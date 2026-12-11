@@ -274,7 +274,7 @@ def _pick(event):
 
 def _filters(years: list[int]) -> tuple[int, int | None]:
     """2026-11-19 사용자: 기간 단위(월/연)는 필요 없음 → 연도만 고름."""
-    c0, c1 = st.columns([1, 1.5], vertical_alignment="bottom")
+    c0, c1 = st.columns([1, 1.5], vertical_alignment="center")  # 2026-12-11 제목과 같은 높이
     with c0:
         page_header("장비 KPI 현황", "현황")
     today = dt.date.today()
