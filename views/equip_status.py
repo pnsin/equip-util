@@ -26,6 +26,28 @@ SPANS = {"1주": 110, "1달": 30}  # 하루 최소 px
 WEEKDAY = "월화수목금토일"
 NAME_W = 300
 
+# 2026-12-11 사용자: 1주·1달 · 이동 버튼 좌우로 넉넉하게, 엑셀로 내려받기 글자 버튼
+WIDE_CSS = """<style>
+/* 2026-12-11 user: span and nav buttons wider */
+@media (min-width: 641px) {
+  .st-key-es_span [data-testid="stButtonGroup"] button {min-width: 64px; padding: 0 18px !important;}
+  .st-key-es_nav button {min-width: 44px; height: 40px;}
+  .st-key-es_nav .st-key-es_today button {min-width: 72px; padding: 0 18px;}
+  .st-key-es_dl button {height: 40px; font-weight: 700; padding: 0 8px;}
+  .st-key-es_nav {flex-wrap: nowrap !important; width: auto !important;}
+  .st-key-es_top {gap: 10px !important;}
+}
+.st-key-es_head {position: relative; border-bottom: 1px solid #DCD8CE; margin-bottom: 18px; padding-bottom: 12px;}
+.st-key-es_head .ph2 {border-bottom: none; margin-bottom: 0;}
+.st-key-es_head .ph2::after {display: none;}
+.st-key-es_head::after {content: ''; position: absolute; left: 0; bottom: -1px; width: 120px; height: 2px; background: linear-gradient(90deg, #D97757, transparent);}
+@media (min-width: 641px) {
+  .st-key-es_cat [data-testid="stButtonGroup"] > div:has(> button) {grid-auto-columns: 92px !important;}
+  .st-key-es_cat [data-testid="stButtonGroup"] button {padding: 0 4px !important;}
+  .st-key-es_cat [data-testid="stButtonGroup"] button p {font-size: .82rem;}
+}
+</style>"""
+
 CSS = """<style>
 .st-key-es_top {align-items: center; margin-bottom: .2rem; row-gap: 8px; flex-wrap: wrap;}
 .st-key-es_nav {flex: none; width: auto !important;}
@@ -118,6 +140,8 @@ CSS = """<style>
 .es-leg i {width: 16px; height: 10px; border-radius: 3px; display: inline-block;}
 @media (max-width: 640px) {
   .st-key-es_top {gap: 6px !important;}
+  .st-key-es_top > div:has(.st-key-cb_center), .st-key-es_top > div:has(.st-key-es_dl), .st-key-cb_center, .st-key-es_dl {flex: 1 1 calc(50% - 3px) !important; width: auto !important; min-width: 0 !important; max-width: none !important;}
+  .st-key-cb_center [data-testid="stSelectbox"], .st-key-es_dl .stDownloadButton, .st-key-es_dl button {width: 100% !important; max-width: none !important;}
   .st-key-es_top > div:has(.st-key-es_cat), .st-key-es_cat {flex: 1 0 100% !important; width: 100% !important;}
   .st-key-es_cat [data-testid="stButtonGroup"] > div {flex-wrap: nowrap !important; gap: 3px !important;}
   .st-key-es_cat [data-testid="stButtonGroup"] button {padding: 0 8px !important;}
@@ -523,8 +547,15 @@ def render() -> None:
     from views import common
     if st.session_state.pop("cb_go_input", False) and "input" in common.PAGES:
         st.switch_page(common.PAGES["input"])  # 예약·고치기는 장비 사용 등록 달력 카드에서
-    page_header("장비 가동 현황", "현황")
     st.markdown(charger_board.CSS + CSS, unsafe_allow_html=True)
+    st.html(WIDE_CSS)
+    # 2026-12-11 사용자: 버튼 줄을 넉넉하게 → '작게 보기' 스위치는 제목 줄 오른쪽 끝으로 (유지보수 연도처럼)
+    with st.container(key="es_head"):
+        hl, hr = st.columns([1, 1], vertical_alignment="center")
+        with hl:
+            page_header("장비 가동 현황", "현황")
+        with hr, st.container(horizontal=True, horizontal_alignment="right", vertical_alignment="center"):
+            big = zoom_toggle("es_zoom")
     today = dt.date.today()
     eq = db.load_equipment()
     logs = db.load_logs()
@@ -544,18 +575,18 @@ def render() -> None:
             st.session_state.pop("es_span")
         st.segmented_control("기간", list(SPANS), key="es_span", default=None if "es_span" in st.session_state else "1달",
                              label_visibility="collapsed", on_change=lambda: st.session_state.update(es_shift=0))
-        with st.container(key="es_nav", horizontal=True, gap="xsmall"):
+        with st.container(key="es_nav", horizontal=True, gap="xsmall", width="content"):
             st.button("", icon=":material/chevron_left:", key="es_prev", on_click=_move, args=(-1,), help="앞 기간")
             st.button("오늘", key="es_today", on_click=_move, args=(0,))
             st.button("", icon=":material/chevron_right:", key="es_next", on_click=_move, args=(1,), help="다음 기간")
+        # 2026-12-11 사용자: 아이콘 → '엑셀로 내려받기' 글자 버튼, 센터 칸과 같은 크기(146px, 한 줄에 들어가게)
         center = st.selectbox("센터", ["전체"] + order, key="cb_center",
-                              label_visibility="collapsed", width=110) or "전체"
+                              label_visibility="collapsed", width=146) or "전체"
         tag = GROUP_LABEL.get(want, "전체").replace("(", "_").replace(")", "")
-        st.download_button("", lambda want=want, center=center: _excel(want, center),
-                           icon=":material/download:", key="es_dl", help="엑셀 내려받기 (시험파트 가동률 파일 형식)",
+        st.download_button("엑셀로 내려받기", lambda want=want, center=center: _excel(want, center),
+                           icon=":material/download:", key="es_dl", help="시험파트 가동률 파일 형식", width=146,
                            file_name=f"{today.year}_장비 가동률_{tag}_{today:%y%m%d}.xlsx",
                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-        big = zoom_toggle("es_zoom")
     zoom_css("es_zoom", big)
     if big:  # 확대 모드: 화면 가득 + 아주 조금만 크게 (2026-12-07 사용자: 글자가 엄청 커질 필요는 없음)
         st.markdown("<style>@media (min-width:641px){.tl2,.es-idle,.es-leg{zoom:1.08}}</style>", unsafe_allow_html=True)

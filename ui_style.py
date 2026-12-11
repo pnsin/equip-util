@@ -483,6 +483,13 @@ _CLEAN_CSS = """<style>
 [data-testid="stFileUploaderDropzone"] button [data-testid="stMarkdownContainer"] p{font-size:0}
 [data-testid="stFileUploaderDropzone"] button [data-testid="stMarkdownContainer"] p::after{content:"파일 선택";font-size:14px}
 [data-testid="stPopoverBody"] [data-testid="stFileUploaderDropzone"] button [data-testid="stMarkdownContainer"] p::after{content:"엑셀 선택"}
+[class*="st-key-xlb_"] [data-testid="stFileUploaderDropzone"] button [data-testid="stMarkdownContainer"] p::after{content:"올리기";font-weight:600}
+[class*="st-key-xlb_"] button{height:40px;min-height:40px;border-radius:10px}
+[class*="st-key-xlb_"] .stDownloadButton button p{font-weight:600;font-size:14px}
+[data-testid="stPopoverBody"]:has([class*="st-key-xlb_"]){min-width:320px}
+[class*="st-key-xlb_"] [data-testid="stHorizontalBlock"]{flex-wrap:nowrap !important}
+[class*="st-key-xlb_"] [data-testid="stColumn"]{flex:1 1 0 !important;width:auto !important;min-width:0 !important}
+[class*="st-key-xlb_"] [data-testid="stElementContainer"],[class*="st-key-xlb_"] [data-testid="stFileUploader"],[class*="st-key-xlb_"] [data-testid="stFileUploaderDropzone"],[class*="st-key-xlb_"] .stDownloadButton{width:100% !important;min-width:0 !important;max-width:none !important}
 
   .stApp:not(:has(.login-bg, .login-preview-bg)) [data-testid="stAppViewContainer"] { background: var(--bg) !important; }
   [data-testid="stSidebar"] { background: var(--side) !important; border-right: 1px solid var(--side-line) !important; backdrop-filter: none !important; }
