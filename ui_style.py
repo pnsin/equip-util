@@ -798,7 +798,7 @@ PH_CSS = """<style>
 .ph2 .ic span {font-family: 'Material Symbols Rounded'; font-size: 28px; line-height: 1; font-variation-settings: 'FILL' 1;}
 .ph2 .eb2 {display: inline-block; font-size: .72rem; font-weight: 800; color: color-mix(in srgb, var(--c) 82%, #191918); padding: 2px 9px; border-radius: 999px;
   background: color-mix(in srgb, var(--c) 16%, transparent); margin-bottom: 4px;}
-.ph2 .t2 {font-size: 1.65rem; font-weight: 800; color: #191918; letter-spacing: -.01em; line-height: 1.2;}
+.ph2 .t2 {font-size: 1.65rem; font-weight: 800; color: #191918; letter-spacing: -.01em; line-height: 1.2; display: flex; align-items: center;}
 .ph2 .chip {font-size: .75rem; font-weight: 600; padding: .12rem .65rem; border-radius: 999px; margin-left: .6rem;
   background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--c); vertical-align: middle;}
 .ph2 .desc {margin-left: auto; font-size: .85rem; color: var(--muted); max-width: 560px; line-height: 1.5; text-align: right;}
@@ -814,7 +814,7 @@ def page_header(title: str, eyebrow: str = "", chip: str = "", desc: str = "", a
     icon = PH_ICONS.get(title, "description")
     st.markdown(
         PH_CSS + f'<div class="ph2" style="--c:{c};--c2:{c2}"><div class="ic"><span>{icon}</span></div><div>'
-        + (f'<div class="eb2">{e(eyebrow)}</div>' if eyebrow else "")
+        # 2026-12-11 사용자: 제목 위 작은 묶음 이름표(현황·실적…)는 모든 메뉴에서 뺌 → 아이콘과 제목이 한 줄 가운데
         + f'<div class="t2">{e(title)}{f"<span class=chip>{e(chip)}</span>" if chip else ""}</div></div>'
         + (f'<div class="desc">{e(desc)}</div>' if desc else "")
         + (f'<div style="margin-left:auto">{right_html}</div>' if right_html else "") + "</div>", unsafe_allow_html=True)
