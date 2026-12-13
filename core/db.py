@@ -2351,17 +2351,34 @@ def _equip_names() -> dict[int, str]:
     return dict(zip(eq["id"].astype(int), eq["label"]))
 
 
+def staff_depts() -> dict[str, str]:
+    """담당자 이름 → 부서 (팀원 정보). 실적의 내부부서명은 담당자 부서를 따름 (사용자 2026-12-14)."""
+    try:
+        df = load_staff()
+    except Exception:  # noqa: BLE001 - 담당자 표를 못 읽어도 실적 저장은 계속
+        return {}
+    return {n: d for n, d in zip(df["name"], df["dept"]) if n and d}
+
+
+def _apply_staff_dept(row: dict, depts: dict[str, str]) -> None:
+    dept = depts.get(to_str(row.get("created_by")))
+    if dept:
+        row["dept"] = dept
+
+
 def insert_logs(records: list[dict], user: str = "", ids_out: list | None = None) -> int:
     """실적을 추가하고 추가한 건수를 돌려줍니다. ids_out 을 주면 새 id 를 담아 줍니다 (되돌리기용)."""
     if not records:
         return 0
     now = dt.datetime.now().replace(microsecond=0)
     names = _equip_names()
+    depts = staff_depts()
     rows = []
     for rid, r in zip(_new_ids(len(records)), records):
         row = _clean_log(r)
         if not row.get("created_by"):
             row["created_by"] = user or who()
+        _apply_staff_dept(row, depts)
         row.update(id=rid, equip_ref=names.get(row.get("equip_id"), ""), created_at=now, updated_at=now,
                    updated_by=who())
         rows.append(row)
@@ -2383,6 +2400,7 @@ def update_logs(changes: dict[int, dict]) -> int:
     store = get_store()
     df, where = store.read_rows("usage")  # 내용과 행 번호를 한 번에 (예전엔 두 번 읽음)
     names = _equip_names()
+    depts = staff_depts()
     now = dt.datetime.now().replace(microsecond=0)
     ids = df["id"].astype(str).str.strip()
     out: dict[str, list] = {}
@@ -2397,6 +2415,8 @@ def update_logs(changes: dict[int, dict]) -> int:
         row["updated_by"] = who()
         if "equip_id" in row:
             row["equip_ref"] = names.get(row["equip_id"], "")
+        if "created_by" in row:  # 담당자를 바꾸면 내부부서명도 그 사람 부서로
+            _apply_staff_dept(row, depts)
         if hit.empty:
             if key in base:  # 그 사이 다른 분이 지운 실적: 내가 고친 게 있으면 알림
                 asked[key] = _rows("usage", [dict(zip(cols("usage"), base[key])) | row])[0]

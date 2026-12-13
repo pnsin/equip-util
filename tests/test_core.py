@@ -646,13 +646,33 @@ def test_itube_borrows_only_same_purpose():
     assert ws.cell(4, 9).value == "배터리 전극" and "배터리 전극 제조" in ws.cell(4, 12).value
 
 
-def test_itube_dept_only_for_other_dept():
+def test_itube_dept_on_every_row():
+    """2026-12-14 사용자: 내부부서명 = 담당자 부서, 외부·내부 모든 줄에."""
     from core import itube
     base = {"purpose": "시험", "start_date": "2026-03-02", "end_date": "2026-03-02", "hours": 8,
-            "include_holidays": "N", "dept": "차세대에너지센터"}
-    assert itube._fill_defaults(dict(base, usage_type="외부"))["dept"] == ""
-    assert itube._fill_defaults(dict(base, usage_type="내부"))["dept"] == ""
-    assert itube._fill_defaults(dict(base, usage_type="내부 타부서"))["dept"] == "차세대에너지센터"
+            "include_holidays": "N", "dept": "배터리연구센터"}
+    for ut in ("외부", "내부", "내부 타부서", "간접지원"):
+        assert itube._fill_defaults(dict(base, usage_type=ut))["dept"] == "배터리연구센터"
+    assert itube._fill_defaults(dict(base, usage_type="외부", dept=""))["dept"] == "차세대에너지센터"
+
+
+def test_itube_dept_from_staff():
+    import pandas as pd
+    from views.export import fill_dept_from_staff
+    sel = pd.DataFrame([{"created_by": "박해철", "dept": ""}, {"created_by": "외부인", "dept": "옛부서"},
+                        {"created_by": "구봉준", "dept": "옛부서"}])
+    out = fill_dept_from_staff(sel, {"박해철": "차세대에너지센터", "구봉준": "새부서"})
+    assert list(out["dept"]) == ["차세대에너지센터", "옛부서", "새부서"]
+
+
+def test_apply_staff_dept_on_save():
+    from core import db
+    row = {"created_by": "박해철", "dept": ""}
+    db._apply_staff_dept(row, {"박해철": "차세대에너지센터"})
+    assert row["dept"] == "차세대에너지센터"
+    row = {"created_by": "모름", "dept": "그대로"}
+    db._apply_staff_dept(row, {"박해철": "차세대에너지센터"})
+    assert row["dept"] == "그대로"
 
 
 def test_itube_check_rows_flags_missing_brn():
