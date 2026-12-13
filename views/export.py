@@ -63,6 +63,7 @@ def itube_selection(logs: pd.DataFrame, s: dt.date, e: dt.date, *, start_only: b
         sel.loc[~has, "equip_code"] = NO_CODE
     # 2026-11-23 사용자: 가동률 시트에는 모두 '주장비' (부장비로 등록된 장비도)
     sel["equip_kind"] = "주장비"
+    sel = fill_dept_from_staff(sel, db.staff_depts())
     return fill_from_companies(sel, db.load_companies()), no_code
 
 
@@ -70,6 +71,16 @@ def _history(logs: pd.DataFrame) -> list[dict]:
     """빈 지원개요·제품명을 채울 때 참고할 전체 실적 (업체·i-Tube 장비·내용만)."""
     cols = [c for c in ("id", "start_date", "itube_code", "company", "dept", "purpose", "detail", "product") if c in logs]
     return logs[cols].to_dict("records") if not logs.empty else []
+
+
+def fill_dept_from_staff(sel: pd.DataFrame, depts: dict[str, str]) -> pd.DataFrame:
+    """내부부서명 = 실적 담당자의 부서 (팀원 정보). 담당자 부서를 모르면 실적에 적힌 값 그대로 (2026-12-14)."""
+    if sel.empty or "created_by" not in sel or not depts:
+        return sel
+    sel = sel.copy()
+    staff = sel["created_by"].map(lambda v: depts.get(db.to_str(v), ""))
+    sel["dept"] = staff.where(staff != "", sel.get("dept", ""))
+    return sel
 
 
 def fill_from_companies(sel: pd.DataFrame, comp: pd.DataFrame) -> pd.DataFrame:

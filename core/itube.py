@@ -141,6 +141,7 @@ DEFAULT_OVERVIEW = {
     "기타": "배터리 연구개발 지원",
 }
 DEFAULT_PRODUCT = "이차전지"
+DEFAULT_DEPT = "차세대에너지센터"  # 담당자 부서를 모를 때
 
 
 def _who(rec: dict) -> tuple[str, str, str]:
@@ -200,9 +201,9 @@ def _fill_defaults(rec: dict, known: dict | None = None) -> dict:
             work = sum(1 for d in days if d.weekday() < 5 and d not in off)
             rec["hours"] = (to_num(rec.get("hours"), 0) or 0) * work / len(days)
     rec["include_holidays"] = "N"
-    # 2026-11-24 검토: 내부부서명은 '내부 타부서'만 (양식 유의사항 3). 입력 기본값 '차세대에너지센터'가 모든 실적에 들어 있었음.
-    if to_str(rec.get("usage_type")) != "내부 타부서":
-        rec["dept"] = ""
+    # 2026-12-14 사용자: 내부부서명 = 실적 담당자의 부서 (팀원 정보), 모든 줄에 넣음.
+    # (11-24에 '내부 타부서'만 남기던 것을 되돌림. 기관이 실제로 낸 장비일지도 모든 줄에 부서가 있음)
+    rec["dept"] = to_str(rec.get("dept")) or DEFAULT_DEPT
     if to_str(rec.get("usage_type")) == "내부":
         if not to_str(rec.get("company")):
             rec["company"] = INTERNAL_ORG[0]
