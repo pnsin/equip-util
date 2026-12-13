@@ -25,6 +25,7 @@ from views.entry_grid import _BG as COMP_BG, company_color, is_inner
 SPANS = {"1주": 110, "1달": 30}  # 하루 최소 px
 WEEKDAY = "월화수목금토일"
 NAME_W = 300
+LOOK = "B"  # 2026-12-11 시안: A = 한 줄 막대(기간·하루 시간 같은 줄), B = 두 줄 막대
 
 # 2026-12-11 사용자: 1주·1달 · 이동 버튼 좌우로 넉넉하게, 엑셀로 내려받기 글자 버튼
 WIDE_CSS = """<style>
@@ -64,9 +65,23 @@ CSS = """<style>
 .tl2 .bar.b2 {height: 36px; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; justify-content: center; padding: 0 8px; border-radius: 8px;}
 .tl2 .bar.b2 span.cn {line-height: 16px; font-size: .76rem; font-weight: 700; max-width: 100%;}
 .tl2 .bar.b2 small.pd {flex: none; line-height: 15px; font-size: .7rem; font-weight: 650; max-width: 100%; opacity: .85; font-variant-numeric: tabular-nums;}
-.tl2 .bar.b2.bs {padding: 0 2px; align-items: center;}
-.tl2 .bar.b2.bs span.cn {text-overflow: clip; font-size: .68rem; letter-spacing: -.3px;}
-.tl2 .bar.b2.bs small.pd {font-size: .74rem; font-weight: 800; opacity: 1;}
+.tl2 .bar.b1 {height: 26px; border-radius: 7px;}
+.tl2 .bar.b1 span.cn {line-height: 26px; font-weight: 700;}
+.tl2 .bar.b1 small.pd {line-height: 26px; font-variant-numeric: tabular-nums;}
+.tl2 .bar span.cs, .tl2 .bar small.ph {display: none;}
+.tl2 .bar.b1, .tl2 .bar.b2 {padding: 0 1px;}
+.tl2 .bar.b1 span.cn, .tl2 .bar.b2 span.cn, .tl2 .bar.b2 small.pd {padding-left: 7px;}
+.tl2 .bar.b1 span.cs {line-height: 26px;}
+.tl2 .bar.b2 span.cs {line-height: 16px;}
+.tl2 .bar span.cs, .tl2 .bar small.ph {flex: none; white-space: nowrap; overflow: hidden; padding: 0; margin: 0;}
+.tl2 .bar small.ph {height: 15px;}
+@container (max-width: 92px) {
+  .tl2 .bar.b1 span.cn, .tl2 .bar.b2 span.cn, .tl2 .bar.b1 small.pd, .tl2 .bar.b2 small.pd {display: none;}
+  .tl2 .bar.b1 span.cs, .tl2 .bar.b2 span.cs {display: block; width: 100%; text-align: center; text-overflow: clip; font-size: .64rem; letter-spacing: -.5px; font-weight: 700;}
+  .tl2 .bar.b2 small.ph {display: block; width: 100%; text-align: center; font-size: .76rem; font-weight: 800; line-height: 15px; font-variant-numeric: tabular-nums;}
+}
+.tl2 .r.dv:hover {background: rgba(217,119,87,.035);}
+.tl2 .r.dv:hover .nm {background: color-mix(in srgb, #D97757 3.5%, var(--panel));}
 .tl2 .cols i.off {background: rgba(120,104,72,.06);}
 .tl2 .cols i.tw {top: 4px; background: rgba(217,119,87,.045); box-shadow: inset 2px 0 0 rgba(217,119,87,.38), inset -2px 0 0 rgba(217,119,87,.38);}
 .tl2 .cols i.td {background: rgba(217,119,87,.13); box-shadow: inset 1px 0 0 rgba(217,119,87,.5), inset -1px 0 0 rgba(217,119,87,.5);}
@@ -268,9 +283,10 @@ def _lanes(bs: list[dict], w0: dt.date, w1: dt.date, today: dt.date, hol: set, d
             lanes.append([b])
         else:
             lanes[ln].append(b)
-    if hrs is not None:  # 두 줄 막대 (2026-12-11 사용자: 사용 등록 표처럼 하루 몇 시간인지도 보이게)
-        html_ = "".join(_bar2(b, w0, w1, today, hol, ln, y0, hrs, day_px) for ln, xs in enumerate(lanes) for b in xs)
-        return html_, 2 * y0 + 36 + 42 * max(len(lanes) - 1, 0)
+    if hrs is not None:  # 하루 몇 시간인지도 보이게 (2026-12-11 사용자: 사용 등록 표의 장점)
+        pitch, bh = (42, 36) if LOOK == "B" else (32, 26)
+        html_ = "".join(_bar2(b, w0, w1, today, hol, ln, y0, hrs, day_px, pitch) for ln, xs in enumerate(lanes) for b in xs)
+        return html_, 2 * y0 + bh + pitch * max(len(lanes) - 1, 0)
     html_ = "".join(_bar(b, w0, w1, today, hol, ln, y0) for ln, xs in enumerate(lanes) for b in xs)
     return html_, 2 * y0 + 24 + 30 * max(len(lanes) - 1, 0)
 
@@ -285,27 +301,27 @@ def _per_day(b: dict, hol: set, hrs: dict) -> float:
     return tot / len(days) if days else 0.0
 
 
-def _bar2(b: dict, w0: dt.date, w1: dt.date, today: dt.date, hol: set, lane: int, y0: int, hrs: dict, day_px: float) -> str:
-    """두 줄 막대: 윗줄 업체, 아랫줄 기간 · 하루 시간. 1~2일짜리 짧은 막대는 업체 앞 네 글자 + 시간만 (… 대신)."""
+def _bar2(b: dict, w0: dt.date, w1: dt.date, today: dt.date, hol: set, lane: int, y0: int, hrs: dict, day_px: float,
+          pitch: int = 42) -> str:
+    """막대 + 하루 시간. B = 두 줄(윗줄 업체, 아랫줄 기간 · 하루 시간), A = 한 줄. 좁은 막대는 업체 앞 네 글자 (… 대신)."""
     out = _bar(b, w0, w1, today, hol, lane, y0)
     if not out:
         return ""
-    a, z = max(b["start"], w0), min(b["end"], w1)
-    n = (z - a).days + 1
     pdh = _per_day(b, hol, hrs)
     hl = f"{round(pdh, 1):g}h" if pdh else ""
     one = b["start"] == b["end"]
     name = bar_name(b["company"])
-    short = n * day_px < 76
-    if short:
-        name = name.replace(" ", "")[:4]
-        sub = hl if one or not hl else f"{hl}/일"
-    else:
-        when = status_span(b, today).replace(" ", "")
-        sub = when + (f" · {hl}" if one and hl else (f" · 하루 {hl}" if hl else ""))
-    out = out.replace("class='bar ", "class='bar b2" + (" bs" if short else "") + " ", 1)
-    out = re.sub(r"top:\d+px'", f"top:{y0 + lane * 42}px'", out, count=1)
-    out = re.sub(r"<span class='cn'>.*</div>$", f"<span class='cn'>{html.escape(name)}</span><small class='pd'>{html.escape(sub)}</small></div>", out)
+    sname = name.replace(" ", "")[:4]
+    when = status_span(b, today).replace(" ", "")
+    sub = when + (f" · {hl}" if one and hl else (f" · 하루 {hl}" if hl else ""))
+    hsub = hl if one or not hl else f"{hl}/일"
+    out = out.replace("class='bar ", "class='bar " + ("b2" if LOOK == "B" else "b1") + " ", 1)
+    out = re.sub(r"top:\d+px'", f"top:{y0 + lane * pitch}px'", out, count=1)
+    # 막대 폭에 따라 CSS가 고름 (넓으면 전체 이름 + 기간·하루 시간, 좁으면 업체 앞 네 글자 + 시간): '에…' 대신
+    sp = "\u2002" if LOOK != "B" else ""
+    out = re.sub(r"<span class='cn'>.*</div>$",
+                 f"<span class='cn'>{html.escape(name)}</span><span class='cs'>{html.escape(sname)}</span>"
+                 f"<small class='pd'>{sp}{html.escape(sub)}</small><small class='ph'>{html.escape(hsub)}</small></div>", out)
     return out
 
 
