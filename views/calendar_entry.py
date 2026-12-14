@@ -86,10 +86,10 @@ CSS = """<style>
 [data-testid="stLayoutWrapper"]:has(> .st-key-ep_head), .st-key-ep_panel > [data-testid="stElementContainer"]:has(.st-key-ep_head),
 .st-key-ep_head {position: sticky !important; top: -16px; z-index: 30; background: var(--panel);}
 .st-key-ep_head {padding: 4px 0 8px !important; box-shadow: 0 -16px 0 var(--panel), 0 6px 10px -8px rgba(25,25,24,.5);}
-[class*="st-key-ep_long_"] details {border: none !important; background: rgba(242,239,233,.35); border-radius: 12px !important;}
-[class*="st-key-ep_long_"] summary {padding: 8px 12px !important; min-height: 0 !important;}
-[class*="st-key-ep_long_"] summary p {font-size: .82rem !important; font-weight: 700; color: #3A3833;}
-[class*="st-key-ep_long_"] [data-testid="stExpanderDetails"] {padding: 0 8px 8px !important;}
+[class*="st-key-ep_long_"] details , [class*="st-key-ep_day_"] details {border: none !important; background: rgba(242,239,233,.35); border-radius: 12px !important;}
+[class*="st-key-ep_long_"] summary , [class*="st-key-ep_day_"] summary {padding: 8px 12px !important; min-height: 0 !important;}
+[class*="st-key-ep_long_"] summary p , [class*="st-key-ep_day_"] summary p {font-size: .82rem !important; font-weight: 700; color: #3A3833;}
+[class*="st-key-ep_long_"] [data-testid="stExpanderDetails"] , [class*="st-key-ep_day_"] [data-testid="stExpanderDetails"] {padding: 0 8px 8px !important;}
 .ep-h {line-height: 1.25;}
 .ep-d {font-family: 'Nunito', 'Pretendard Variable', 'Pretendard', sans-serif; font-size: 1.3rem; font-weight: 900; color: var(--ink);}
 .ep-d em {font-style: normal; font-size: .95rem; color: #55514A; font-weight: 700; margin-left: 4px;}
@@ -1506,9 +1506,8 @@ def _board() -> None:
 
     # ── 달력 (흰 카드 하나) + 날짜를 누르면 오른쪽에 입력 카드 ──────────────
     # 2026-12-11 사용자: 입력 카드는 칸을 누를 때만이 아니라 처음부터 늘 보이게 (달력형)
-    is_open = not excel
-    if is_open:
-        st.session_state.cal_open = True
+    # 2026-12-11 사용자: 닫기 버튼은 다시 둠. 닫으면 표만 넓게, 칸을 누르면 다시 열림
+    is_open = not excel and st.session_state.setdefault("cal_open", True)
     if is_open:  # 입력 카드가 열릴 때만 넓게, 닫히면 다른 화면과 같은 폭
         st.markdown("<style>.block-container {max-width: 2300px !important;}</style>", unsafe_allow_html=True)
     wrap = st.container(key="calwrap")
@@ -1893,9 +1892,17 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
                         f"<span class='ep-n'>실적 {len(rows)}건 · {_hours(total)}"
                         + (f" · 장기 {len(period)}건" if not period.empty else "") + "</span></div>",
                         unsafe_allow_html=True, width="stretch")
+            if st.button("", icon=":material/close:", key="ep_close", help="닫기 (표의 칸을 누르면 다시 열림)"):
+                _close_panel()
+                st.rerun()
+        # 2026-12-11 사용자: 그날 실적·장기 실적 목록은 둘 다 접어서 카드 맨 아래로 (입력 칸·저장이 위)
+        form = st.container(key="ep_form")
+        msgs = st.container()
+        lists = st.container(key="ep_lists", gap="small")
         # 그날 실적 목록 (누르면 아래 칸에서 고침)
         chg_fam = db.charger_family(eq, chans)
-        with st.container(key="ep_list", gap="small"):
+        with lists, st.expander(f"이날 실적 {len(rows)}건", expanded=False, key=f"ep_day_{day:%Y%m%d}"), \
+                st.container(key="ep_list", gap="small"):
             for r in rows.sort_values("id").to_dict("records"):
                 rid = int(r["id"])
                 c = _log_cat(r["purpose"], int(r["equip_id"]) in chg_fam)
@@ -1909,7 +1916,7 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
         # 그날 걸쳐 있는 장기(기간) 실적은 한 줄로 접어 둠 (2026-11-20 사용자: 입력이 주가 되게)
         if not period.empty:
             # 2026-11-24 사용자: 기본값은 늘 접힘 (다른 날을 고르면 다시 접힘)
-            with st.expander(f"진행 중인 장기 실적 {len(period)}건", expanded=False, key=f"ep_long_{day:%Y%m%d}"):
+            with lists, st.expander(f"진행 중인 장기 실적 {len(period)}건", expanded=False, key=f"ep_long_{day:%Y%m%d}"):
                 with st.container(key="ep_list_long", gap="small"):
                     for r in period.sort_values(["end_date", "id"]).to_dict("records"):
                         rid = int(r["id"])
@@ -1952,7 +1959,6 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
         def ix(opts, v):
             return opts.index(v) if v in opts else None
 
-        form = st.container(key="ep_form")
         with form:
             is_series = not series.empty
             with st.container(horizontal=True, gap="small", key="ep_top", vertical_alignment="center"):
@@ -2173,7 +2179,7 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
                     errors.append(f"이 장비의 하루 사용시간 합계가 {same + rec['hours']:,.0f}h로 24h를 넘습니다.")
             if errors:
                 for e_ in errors:
-                    st.error(e_)
+                    msgs.error(e_)
             else:
                 with db.undo_group(f"{day:%m/%d} {'수정' if cur is not None else '추가'}"):
                     if v_mode == "기간" or is_series:
