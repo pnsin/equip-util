@@ -103,6 +103,8 @@ CSS = """<style>
 .tl2.vis .grpw .grp span {color: #55514A;}
 .tl2.vis .grpw .grp span em {color: var(--gc); font-weight: 750;}
 .tl2.vis .r.dv:hover {background: color-mix(in srgb, var(--gc) 4%, transparent);}
+.tl2.vis .cols i.dl {border-left: 1px solid #E3DED4;}
+.tl2.vis .cols i.wl {border-left: 2px solid #B8AE9C !important; margin-left: -1px;}
 .tl2 .r.dv:hover .nm {background: color-mix(in srgb, #D97757 3.5%, var(--panel));}
 .tl2 .cols i.off {background: rgba(120,104,72,.06);}
 .tl2 .cols i.tw {top: 4px; background: rgba(217,119,87,.045); box-shadow: inset 2px 0 0 rgba(217,119,87,.38), inset -2px 0 0 rgba(217,119,87,.38);}
