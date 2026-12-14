@@ -30,6 +30,7 @@ LOOK = ""  # 2026-12-14: 막대 모양은 지금 그대로 (A/B 두 줄 막대 �
 TAGS = False
 VIEW = "막대"  # '표' = 현황표 시안
 VIS = True  # 2026-12-14 사용자: 지금 모습 그대로, 눈에 더 잘 보이게 = 막대 색은 구분 색(진하게), 구분 띠·왼쪽 색 줄로 나눔
+LNH = "min-height" if VIS else "height"  # 막대 줄 높이: 칸 채우기면 이름 칸 높이까지 늘어남
 
 # 2026-12-11 사용자: 1주·1달 · 이동 버튼 좌우로 넉넉하게, 엑셀로 내려받기 글자 버튼
 WIDE_CSS = """<style>
@@ -103,6 +104,11 @@ CSS = """<style>
 .tl2.vis .grpw .grp span {color: #55514A;}
 .tl2.vis .grpw .grp span em {color: var(--gc); font-weight: 750;}
 .tl2.vis .r.dv:hover {background: color-mix(in srgb, var(--gc) 4%, transparent);}
+.tl2.vis .r.dv .bar {border-radius: 0; padding: 0 6px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.55);}
+.tl2.vis .r.dv .bar.bdone {box-shadow: inset 0 0 0 1px rgba(255,255,255,.8);}
+.tl2.vis .r.dv .bar {align-items: center; flex-wrap: nowrap;}
+.tl2.vis .r.dv .bar em.bx {display: flex; flex-wrap: wrap; align-content: flex-start; height: 24px; overflow: hidden; width: 100%; min-width: 0; font-style: normal;}
+.tl2.vis .chx .bar em.bx {height: 20px;}
 .tl2.vis .cols i.dl {border-left: 1px solid #E3DED4;}
 .tl2.vis .cols i.wl {border-left: 2px solid #B8AE9C !important; margin-left: -1px;}
 .tl2 .r.dv:hover .nm {background: color-mix(in srgb, #D97757 3.5%, var(--panel));}
@@ -338,6 +344,12 @@ def _lanes(bs: list[dict], w0: dt.date, w1: dt.date, today: dt.date, hol: set, d
         pitch, bh = (42, 36) if LOOK == "B" else (32, 26)
         html_ = "".join(_bar2(b, w0, w1, today, hol, ln, y0, hrs, day_px, pitch) for ln, xs in enumerate(lanes) for b in xs)
         return html_, 2 * y0 + bh + pitch * max(len(lanes) - 1, 0)
+    if VIS:  # 2026-12-14 사용자: 둥근 막대보다 날짜 칸이 꽉 차게 색칠 → 줄 높이를 줄 수(겹침)만큼 나눠 위아래 꽉 채움
+        L = max(len(lanes), 1)
+        html_ = "".join(re.sub(r"top:\d+px'>(.*)</div>$", f"top:calc(100% * {ln} / {L});height:calc(100% / {L})'><em class='bx'>\\1</em></div>",
+                               _bar(b, w0, w1, today, hol, ln, y0), count=1)
+                        for ln, xs in enumerate(lanes) for b in xs)
+        return html_, max(38, 30 * L)
     html_ = "".join(_bar(b, w0, w1, today, hol, ln, y0) for ln, xs in enumerate(lanes) for b in xs)
     return html_, 2 * y0 + 24 + 30 * max(len(lanes) - 1, 0)
 
@@ -496,7 +508,7 @@ def _device_board(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
             tag = _today_tag(own, today) if TAGS else ""
             out.append(f"<div class='r dv{'' if own else ' nob'}' style='--gc:{CATS[sec][1]}'><div class='nm' title='{html.escape(head['full'])}'>"
                        f"<b><span class='sd d-{dot(fam_bars[rt])}'></span>{html.escape(head['name'])}</b><small>{html.escape(sub)}{tag}</small></div>"
-                       f"<div class='ln' style='height:{h}px'>{bars}</div></div>")
+                       f"<div class='ln' style='{LNH}:{h}px'>{bars}</div></div>")
             for x in xs[1:]:
                 bs = by_eq.get(x["id"], [])
                 if not bs:  # 이 기간에 실적이 없는 세부장비는 줄을 만들지 않음 (세부 n 으로만)
@@ -504,7 +516,7 @@ def _device_board(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
                 bars, h = lane_html(bs)
                 tag = _today_tag(bs, today) if TAGS else ""
                 out.append(f"<div class='r dv kid' style='--gc:{CATS[sec][1]};--dp:{max(x['depth'] - 1, 0)}'><div class='nm' title='{html.escape(x['full'])}'>"
-                           f"<b>{html.escape(x['name'])}</b>{f'<small>{tag}</small>' if tag else ''}</div><div class='ln' style='height:{h}px'>{bars}</div></div>")
+                           f"<b>{html.escape(x['name'])}</b>{f'<small>{tag}</small>' if tag else ''}</div><div class='ln' style='{LNH}:{h}px'>{bars}</div></div>")
     st.markdown(
         f"<div class='tl2{' vis' if VIS else ''}' style='--nw:{NAME_W}px;--n:{len(_vdays(w0, w1))};--md:{md}px'><div class='tl2-in'>"
         f"<div class='cols'>{''.join(cols)}</div>"
@@ -773,14 +785,14 @@ def _charger_board(center: str, all_open: bool, today: dt.date) -> None:
                 else:
                     tog = f"<b>{html.escape(name)}</b>"
                 out.append(f"<div class='r dv kid cb'><div class='nm'>{tog}<small>{cyc}ch {rng}</small></div>"
-                           f"<div class='ln' style='height:{h}px'>{bars or '<span class=free>비어 있음</span>'}</div></div>")
+                           f"<div class='ln' style='{LNH}:{h}px'>{bars or '<span class=free>비어 있음</span>'}</div></div>")
                 if len(chs) > 1:  # ⊕ 를 누르면 채널마다 한 줄
                     for n in chs:
                         mine = [as_bar({**b, "ch_part": ""}, [n]) for b in by_ch.get(cid, [])
                                 if n in chargers.used_of(b["ch_part"], chs)]
                         cb, chh = lane_html(mine, 3)
                         out.append(f"<div class='r dv kid chx g{cid}'><div class='nm'><b>ch {n}</b></div>"
-                                   f"<div class='ln' style='height:{chh}px'>{cb}</div></div>")
+                                   f"<div class='ln' style='{LNH}:{chh}px'>{cb}</div></div>")
     if out:
         st.markdown(
             "<style>" + "".join(show_css) + "</style>"
