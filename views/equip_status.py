@@ -26,12 +26,7 @@ from views.entry_grid import _BG as COMP_BG, company_color, is_inner
 SPANS = {"1주": 110, "1달": 30}  # 하루 최소 px
 WEEKDAY = "월화수목금토일"
 NAME_W = 300
-LOOK = ""  # 2026-12-14: 막대 모양은 지금 그대로 (A/B 두 줄 막대 시안은 쓰지 않음)
-TAGS = False
-VIEW = "막대"  # '표' = 현황표 시안
-VIS = True  # 2026-12-14 사용자: 지금 모습 그대로, 눈에 더 잘 보이게 = 막대 색은 구분 색(진하게), 구분 띠·왼쪽 색 줄로 나눔
-ROW_H = 52  # 칸 채우기: 장비 한 줄 높이 (주장비·세부 모두 같게)
-LNH = "min-height" if VIS else "height"  # 막대 줄 높이: 칸 채우기면 이름 칸 높이까지 늘어남
+ROW_H = 52  # 장비 한 줄 높이 (2026-12-14 사용자: 주장비·세부 모두 같게, 쓴 날짜 칸은 위아래 꽉 채워 색칠)
 
 # 2026-12-11 사용자: 1주·1달 · 이동 버튼 좌우로 넉넉하게, 엑셀로 내려받기 글자 버튼
 WIDE_CSS = """<style>
@@ -68,28 +63,6 @@ CSS = """<style>
 .tl2 .cols i.wl {top: 6px; width: 0; border-left: 1px solid #E0DCD3;}
 .tl2 .cols i.dl {width: 0; border-left: 1px solid #F0EDE6;}
 .tl2 .cols i.wl {border-left-color: #D8D1C4 !important;}
-.tl2 .bar.b2 {height: 36px; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; justify-content: center; padding: 0 8px; border-radius: 8px;}
-.tl2 .bar.b2 span.cn {line-height: 16px; font-size: .76rem; font-weight: 700; max-width: 100%;}
-.tl2 .bar.b2 small.pd {flex: none; line-height: 15px; font-size: .7rem; font-weight: 650; max-width: 100%; opacity: .85; font-variant-numeric: tabular-nums;}
-.tl2 .bar.b1 {height: 26px; border-radius: 7px;}
-.tl2 .bar.b1 span.cn {line-height: 26px; font-weight: 700;}
-.tl2 .bar.b1 small.pd {line-height: 26px; font-variant-numeric: tabular-nums;}
-.tl2 .nm em.tg {font-style: normal; font-size: .66rem; font-weight: 700; border-radius: 999px; padding: 1px 7px; margin-left: 6px; white-space: nowrap;}
-.tl2 .dv.kid .nm small em.tg {margin-left: 0;}
-.tl2 .nm em.tg-now {background: #EBF2EE; color: #3E5D50;}
-.tl2 .nm em.tg-soon {background: #FBF1DE; color: #8A5A12;}
-.tl2 .bar span.cs, .tl2 .bar small.ph {display: none;}
-.tl2 .bar.b1, .tl2 .bar.b2 {padding: 0 1px;}
-.tl2 .bar.b1 span.cn, .tl2 .bar.b2 span.cn, .tl2 .bar.b2 small.pd {padding-left: 7px;}
-.tl2 .bar.b1 span.cs {line-height: 26px;}
-.tl2 .bar.b2 span.cs {line-height: 16px;}
-.tl2 .bar span.cs, .tl2 .bar small.ph {flex: none; white-space: nowrap; overflow: hidden; padding: 0; margin: 0;}
-.tl2 .bar small.ph {height: 15px;}
-@container (max-width: 92px) {
-  .tl2 .bar.b1 span.cn, .tl2 .bar.b2 span.cn, .tl2 .bar.b1 small.pd, .tl2 .bar.b2 small.pd {display: none;}
-  .tl2 .bar.b1 span.cs, .tl2 .bar.b2 span.cs {display: block; width: 100%; text-align: center; text-overflow: clip; font-size: .64rem; letter-spacing: -.5px; font-weight: 700;}
-  .tl2 .bar.b2 small.ph {display: block; width: 100%; text-align: center; font-size: .76rem; font-weight: 800; line-height: 15px; font-variant-numeric: tabular-nums;}
-}
 .tl2 .r.dv:hover {background: rgba(217,119,87,.035);}
 .tl2.vis .r.dv .bar {background: var(--gc); color: #FFFFFF; box-shadow: none; font-weight: 700;}
 .tl2.vis .r.dv .bar small.pd {opacity: .92; font-weight: 600;}
@@ -226,7 +199,6 @@ CSS = """<style>
   .tl2 .hd .wk span {text-align: center; line-height: 1.15;}
   .tl2 .hd .wk em {display: block; font-size: .6rem;}  /* 휴대폰: (n주차)는 아래 줄 */
   .tl2 .bar small.pd {display: none;}
-  .tl2 .nm em.tg {display: none;}
   .tl2 .bar {padding: 0 4px;}
   .es-idle .ig {grid-template-columns: 1fr;}
   .es-idle .k {height: auto;}
@@ -334,8 +306,7 @@ def _merge(bs: list[dict], hol: set) -> list[dict]:
     return out
 
 
-def _lanes(bs: list[dict], w0: dt.date, w1: dt.date, today: dt.date, hol: set, day_px: float, y0: int = 7,
-           hrs: dict | None = None) -> tuple[str, int]:
+def _lanes(bs: list[dict], w0: dt.date, w1: dt.date, today: dt.date, hol: set, day_px: float, y0: int = 7) -> tuple[str, int]:
     """막대들 → 겹치면 아래 줄로. 글자가 모두 막대 안이라 막대끼리만 안 겹치면 됨."""
     lanes: list[list[dict]] = []
     for b in _merge(bs, hol):
@@ -347,62 +318,12 @@ def _lanes(bs: list[dict], w0: dt.date, w1: dt.date, today: dt.date, hol: set, d
             lanes.append([b])
         else:
             lanes[ln].append(b)
-    if hrs is not None:  # 하루 몇 시간인지도 보이게 (2026-12-11 사용자: 사용 등록 표의 장점)
-        pitch, bh = (42, 36) if LOOK == "B" else (32, 26)
-        html_ = "".join(_bar2(b, w0, w1, today, hol, ln, y0, hrs, day_px, pitch) for ln, xs in enumerate(lanes) for b in xs)
-        return html_, 2 * y0 + bh + pitch * max(len(lanes) - 1, 0)
-    if VIS:  # 2026-12-14 사용자: 둥근 막대보다 날짜 칸이 꽉 차게 색칠 → 줄 높이를 줄 수(겹침)만큼 나눠 위아래 꽉 채움
-        L = max(len(lanes), 1)
-        html_ = "".join(re.sub(r"top:\d+px'>(.*)</div>$", f"top:calc(100% * {ln} / {L});height:calc(100% / {L})'><em class='bx'>\\1</em></div>",
-                               _bar(b, w0, w1, today, hol, ln, y0), count=1)
-                        for ln, xs in enumerate(lanes) for b in xs)
-        return html_, max(ROW_H, 26 * L)  # 줄 높이 모두 같게 (2026-12-14 사용자)
-    html_ = "".join(_bar(b, w0, w1, today, hol, ln, y0) for ln, xs in enumerate(lanes) for b in xs)
-    return html_, 2 * y0 + 24 + 30 * max(len(lanes) - 1, 0)
-
-
-def _per_day(b: dict, hol: set, hrs: dict) -> float:
-    """막대의 하루 평균 시간 = 실적 시간 합 ÷ 쓴 날 수 (주말·공휴일 제외 실적이면 평일만 셈)."""
-    tot = sum(hrs.get(int(i), 0.0) for i in (b.get("log_ids") or []))
-    n = (b["end"] - b["start"]).days + 1
-    days = [b["start"] + dt.timedelta(days=k) for k in range(n)]
-    if b.get("skip_off"):
-        days = [d for d in days if not status.is_off(d, hol)] or days
-    return tot / len(days) if days else 0.0
-
-
-def _bar2(b: dict, w0: dt.date, w1: dt.date, today: dt.date, hol: set, lane: int, y0: int, hrs: dict, day_px: float,
-          pitch: int = 42) -> str:
-    """막대 + 하루 시간. B = 두 줄(윗줄 업체, 아랫줄 기간 · 하루 시간), A = 한 줄. 좁은 막대는 업체 앞 네 글자 (… 대신)."""
-    out = _bar(b, w0, w1, today, hol, lane, y0)
-    if not out:
-        return ""
-    pdh = _per_day(b, hol, hrs)
-    hl = f"{round(pdh, 1):g}h" if pdh else ""
-    one = b["start"] == b["end"]
-    name = bar_name(b["company"])
-    sname = name.replace(" ", "")[:4]
-    when = status_span(b, today).replace(" ", "")
-    sub = (f"{hl} · " if one and hl else (f"하루 {hl} · " if hl else "")) + when  # 시간 먼저 (좁으면 날짜가 줄어듦)
-    hsub = hl if one or not hl else f"{hl}/일"
-    out = out.replace("class='bar ", "class='bar " + ("b2" if LOOK == "B" else "b1") + " ", 1)
-    out = re.sub(r"top:\d+px'", f"top:{y0 + lane * pitch}px'", out, count=1)
-    # 막대 폭에 따라 CSS가 고름 (넓으면 전체 이름 + 기간·하루 시간, 좁으면 업체 앞 네 글자 + 시간): '에…' 대신
-    sp = "\u2002" if LOOK != "B" else ""
-    out = re.sub(r"<span class='cn'>.*</div>$",
-                 f"<span class='cn'>{html.escape(name)}</span><span class='cs'>{html.escape(sname)}</span>"
-                 f"<small class='pd'>{sp}{html.escape(sub)}</small><small class='ph'>{html.escape(hsub)}</small></div>", out)
-    return out
-
-
-def _today_tag(bs: list[dict], today: dt.date) -> str:
-    """이름 칸 오른쪽 오늘 상태 (2026-12-14 시안 C): 사용 중 / 다음 m.d / 없음."""
-    if not bs:
-        return ""
-    if any(b["start"] <= today <= b["end"] for b in bs):
-        return "<em class='tg tg-now'>사용 중</em>"
-    nxt = [b["start"] for b in bs if b["start"] > today]
-    return f"<em class='tg tg-soon'>다음 {min(nxt).month}.{min(nxt).day}</em>" if nxt else ""
+    # 2026-12-14 사용자: 둥근 막대보다 날짜 칸이 꽉 차게 색칠 → 줄 높이를 겹친 줄 수만큼 나눠 위아래 꽉 채움
+    n = max(len(lanes), 1)
+    html_ = "".join(re.sub(r"top:\d+px'>(.*)</div>$", f"top:calc(100% * {ln} / {n});height:calc(100% / {n})'><em class='bx'>\\1</em></div>",
+                           _bar(b, w0, w1, today, hol, ln, y0), count=1)
+                    for ln, xs in enumerate(lanes) for b in xs)
+    return html_, max(ROW_H, 26 * n)  # 줄 높이 모두 같게
 
 
 def week_no(mon: dt.date) -> int:
@@ -481,11 +402,9 @@ def _device_board(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
 
     hol, day_px, cols, hd = _frame(w0, w1, md, today)
 
-    hrs = dict(zip(pd.to_numeric(logs["id"], errors="coerce").fillna(-1).astype(int),
-                   pd.to_numeric(logs["hours"], errors="coerce").fillna(0.0))) if not logs.empty else {}
 
     def lane_html(bs: list[dict], y0: int = 7) -> tuple[str, int]:
-        return _lanes(bs, w0, w1, today, hol, day_px, y0, hrs if LOOK else None)
+        return _lanes(bs, w0, w1, today, hol, day_px, y0)
 
     def dot(bs: list[dict]) -> str:
         ss = {_state(b, today) for b in bs}
@@ -512,20 +431,18 @@ def _device_board(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
             nk = n_kids.get(rt, 0)
             sub = " · ".join(x for x in (head["center"], f"세부 {nk}" if nk else "") if x)
             bars, h = lane_html(own, 14)
-            tag = _today_tag(own, today) if TAGS else ""
             out.append(f"<div class='r dv{'' if own else ' nob'}' style='--gc:{CATS[sec][1]}'><div class='nm' title='{html.escape(head['full'])}'>"
-                       f"<b><span class='sd d-{dot(fam_bars[rt])}'></span>{html.escape(head['name'])}</b><small>{html.escape(sub)}{tag}</small></div>"
-                       f"<div class='ln' style='{LNH}:{h}px'>{bars}</div></div>")
+                       f"<b><span class='sd d-{dot(fam_bars[rt])}'></span>{html.escape(head['name'])}</b><small>{html.escape(sub)}</small></div>"
+                       f"<div class='ln' style='min-height:{h}px'>{bars}</div></div>")
             for x in xs[1:]:
                 bs = by_eq.get(x["id"], [])
                 if not bs:  # 이 기간에 실적이 없는 세부장비는 줄을 만들지 않음 (세부 n 으로만)
                     continue
                 bars, h = lane_html(bs)
-                tag = _today_tag(bs, today) if TAGS else ""
                 out.append(f"<div class='r dv kid' style='--gc:{CATS[sec][1]};--dp:{max(x['depth'] - 1, 0)}'><div class='nm' title='{html.escape(x['full'])}'>"
-                           f"<b>{html.escape(x['name'])}</b>{f'<small>{tag}</small>' if tag else ''}</div><div class='ln' style='{LNH}:{h}px'>{bars}</div></div>")
+                           f"<b>{html.escape(x['name'])}</b></div><div class='ln' style='min-height:{h}px'>{bars}</div></div>")
     st.markdown(
-        f"<div class='tl2{' vis' if VIS else ''}' style='--nw:{NAME_W}px;--n:{len(_vdays(w0, w1))};--md:{md}px'><div class='tl2-in'>"
+        f"<div class='tl2 vis' style='--nw:{NAME_W}px;--n:{len(_vdays(w0, w1))};--md:{md}px'><div class='tl2-in'>"
         f"<div class='cols'>{''.join(cols)}</div>"
         f"<div class='r hd'><div class='nm'></div><div class='ln'>{''.join(hd)}</div></div>"
         + "".join(out) + "</div></div>", unsafe_allow_html=True)
@@ -540,180 +457,10 @@ def _device_board(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
     _legend()
 
 
-ST_COL = {"now": ("#E3EFE8", "#2F5D4A", "사용 중"), "soon": ("#FBF0DA", "#8A5A12", "예약"),
-          "idle": ("#F1EFEA", "#736F66", "비어 있음")}
-ST_CSS = """<style>
-.sx-tiles {display: grid; grid-template-columns: repeat(var(--nt), 1fr); gap: 12px; margin: .4rem 0 14px;}
-.sx-tile {background: #fff; border-radius: 14px; box-shadow: 0 2px 10px rgba(25,25,24,.04); padding: 12px 16px 12px; text-align: center;
-  border-top: 4px solid var(--gc);}
-.sx-tile .t {font-size: .82rem; font-weight: 700; color: #3A3833;}
-.sx-tile .n {font-size: 1.75rem; font-weight: 800; color: #191918; line-height: 1.2; margin-top: 2px; font-variant-numeric: tabular-nums;}
-.sx-tile .n small {font-size: .9rem; color: #736F66; font-weight: 600;}
-.sx-tile .s {font-size: .72rem; color: #55514A; margin-top: 2px;}
-.sx-tile .s b {color: #8A5A12;}
-.sx {background: #fff; border-radius: 14px; box-shadow: 0 2px 10px rgba(25,25,24,.04); overflow-x: auto;}
-.sx table {width: 100%; border-collapse: separate; border-spacing: 0; color: #191918; min-width: 1100px; table-layout: fixed;}
-.sx th {position: sticky; top: 0; z-index: 2; background: #F2EFE9; color: #3A3833; font-weight: 700; font-size: .76rem; padding: 6px 6px;
-  text-align: center; border-bottom: 1px solid #DCD8CE;}
-.sx td {padding: 5px 6px; border-bottom: 1px solid #ECE9E2; text-align: center; vertical-align: middle;}
-.sx tr.gh td {background: color-mix(in srgb, var(--gc) 8%, #fff); border-top: 2px solid var(--gc); text-align: left; padding: 8px 14px;
-  font-weight: 800; font-size: .86rem;}
-.sx tr.gh td span {font-weight: 600; font-size: .74rem; color: #55514A; margin-left: 10px;}
-.sx tr.gh td span b {color: #191918;}
-.sx tr.hd td {background: #FAF9F5; padding-top: 6px; padding-bottom: 6px;}
-.sx td.nm {text-align: left; padding-left: 14px; overflow: hidden;}
-.sx td.nm b {display: block; font-size: .8rem; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
-.sx tr.hd td.nm b {font-weight: 800; color: #3A3833;}
-.sx tr.kid td.nm {padding-left: 28px;}
-.sx tr.kid td.nm b {font-weight: 500; color: #2A2825;}
-.sx td.nm small {display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: .68rem; color: #736F66; white-space: nowrap; overflow: hidden;}
-.sx .bd {display: inline-block; border-radius: 999px; padding: 1px 8px; font-weight: 700; font-size: .66rem; flex: none;}
-.sx .dg, .sx th.dh .dg {display: grid; grid-template-columns: repeat(var(--nd), minmax(0, 1fr)); gap: 3px;}
-.sx .dg i {height: 30px; border-radius: 6px; background: #F4F2ED; font-style: normal; font-size: .72rem; font-weight: 800;
-  display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; letter-spacing: -.3px; overflow: hidden;}
-.sx .dg i.o {background: #FAF9F6; box-shadow: inset 0 0 0 1px #EFECE6;}
-.sx .dg i.u {background: #4A6B5D; color: #fff;}
-.sx .dg i.b {background: #EED6A4; color: #6B4510;}
-.sx .dg i.t {outline: 2.5px solid #D97757; outline-offset: 1px;}
-.sx .dg i.w, .sx th.dh .dg em.w {margin-left: 5px;}
-.sx th.dh .dg em {font-style: normal; font-size: .72rem; line-height: 1.1; color: #2A2825;}
-.sx th.dh .dg em small {display: block; font-size: .6rem; color: #736F66; font-weight: 600;}
-.sx th.dh .dg em.o, .sx th.dh .dg em.o small {color: #C84B31;}
-.sx th.dh .dg em.t {background: #D97757; color: #fff; border-radius: 6px;} .sx th.dh .dg em.t small {color: #FDF2EE;}
-.sx td.days {font-weight: 800; font-size: .84rem; font-variant-numeric: tabular-nums;}
-.sx td.days small {display: block; font-weight: 600; color: #736F66; font-size: .68rem;}
-.sx tr.qt td {background: #FBFAF7;}
-.sx tr.qt .chips {display: flex; flex-wrap: wrap; gap: 6px; align-items: center;}
-.sx tr.qt .chips b {font-size: .74rem; color: #55514A; margin-right: 4px;}
-.sx tr.qt .chips span {font-size: .72rem; background: #F1EFEA; color: #3A3833; border-radius: 999px; padding: 3px 10px;}
-.sx tbody tr td:first-child {box-shadow: inset 5px 0 0 var(--gc, transparent);}
-.sx tr.gh td {box-shadow: inset 5px 0 0 var(--gc);}
-.sx .dg i.u {background: color-mix(in srgb, var(--gc) 82%, #fff);}
-.sx .dg i.b {background: color-mix(in srgb, var(--gc) 16%, #fff); color: var(--gc); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--gc) 45%, #fff);}
-.sx tr.hd td {border-top: 2px solid #E2DDD2;}
-.sx tr.gh + tr.hd td {border-top: none;}
-.sx tr.hd td.nm b::before {content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--gc); margin-right: 7px; vertical-align: 1px;}
-.sx tr.gh td {font-size: .95rem; padding: 10px 16px; color: var(--gc);}
-.sx tr.gh td span {color: #55514A;}
-.sx-leg {display: flex; gap: 16px; justify-content: center; font-size: .74rem; color: #55514A; margin-top: 10px; flex-wrap: wrap;}
-.sx-leg i {display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 5px;}
-</style>"""
-
-
-def _status_table(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str, center: str, today: dt.date) -> None:
-    """현황표 (2026-12-14 사용자: 막대 그림은 '추상적인 그림' 같음 → 한눈에 들어오는 표, 색은 상태 뜻. 날짜 칸이 가장 중요).
-    위 = 구분별 '오늘 사용 중' 타일, 아래 = 장비마다 날짜 칸 (쓴 날 초록 · 예약 노랑, 칸 안에 그날 시간)."""
-    w0, w1, _md = window(today)
-    hol = calc.kr_holidays({w0.year, w1.year, today.year})
-    far = max(w1, today) + dt.timedelta(days=120)
-    bk_all = status.bars(logs, min(w0, today), far)
-    bk = status.bars(logs, w0, w1)
-    rws = status.rows(eq, groups, bk, w0, w1, want, center)
-    by_all: dict[int, list[dict]] = {}
-    for b in (bk_all.to_dict("records") if not bk_all.empty else []):
-        by_all.setdefault(int(b["equip_id"]), []).append(b)
-    days = [w0 + dt.timedelta(days=k) for k in range((w1 - w0).days + 1)]
-    # 날짜별 시간 = 실적 시간을 날짜에 나눈 값 (장비 사용 등록 표와 같은 calc.expand_daily)
-    near = logs[(logs["start_date"] <= pd.Timestamp(w1)) & (logs["end_date"].fillna(logs["start_date"]) >= pd.Timestamp(w0))] \
-        if not logs.empty else logs
-    dh: dict[tuple[int, dt.date], float] = {}
-    who: dict[tuple[int, dt.date], list[str]] = {}
-    if not near.empty:
-        comp = dict(zip(near["id"].astype(int), near["company"]))
-        ex = calc.expand_daily(near.assign(end_date=near["end_date"].fillna(near["start_date"])),
-                               db.get_settings().get("alloc_mode", "spread"))
-        for r in ex.itertuples(index=False):
-            k = (int(r.equip_id), r.day.date() if hasattr(r.day, "date") else r.day)
-            if r.hours > 0:
-                dh[k] = dh.get(k, 0.0) + float(r.hours)
-                nm = bar_name(comp.get(int(r.log_id), ""))
-                if nm not in who.setdefault(k, []):
-                    who[k].append(nm)
-    secs = GROUPS if want == "전체" else [want]
-
-    def state(bs: list[dict]) -> str:
-        if any(b["start"] <= today <= b["end"] for b in bs):
-            return "now"
-        return "soon" if any(today < b["start"] <= today + dt.timedelta(days=7) for b in bs) else "idle"
-
-    mon = {d for d in days if d.weekday() == 0 and d > w0}
-    head_days = "".join(
-        f"<em class='{'t' if d == today else ('o' if status.is_off(d, hol) else '')}{' w' if d in mon else ''}'>{d.day}"
-        f"<small>{WEEKDAY[d.weekday()]}</small></em>" for d in days)
-    tiles, body = [], []
-    for sec in secs:
-        rs = [r for r in rws if r["group"] == sec]
-        if not rs:
-            continue
-        gc = CATS[sec][1]
-        units = [r for r in rs if not r["head"] or r["own"]]
-        sts = {r["id"]: state(by_all.get(r["id"], [])) for r in units}
-        n_now = sum(1 for v in sts.values() if v == "now")
-        n_soon = sum(1 for v in sts.values() if v == "soon")
-        n = len(units)
-        tiles.append(f"<div class='sx-tile' style='--gc:{gc}'><div class='t'>{GROUP_LABEL[sec]}</div>"
-                     f"<div class='n'>{n_now}<small> / {n}</small></div><div class='s'>오늘 사용 중 · 7일 안 예약 <b>{n_soon}</b></div></div>")
-        body.append(f"<tr class='gh' style='--gc:{gc}'><td colspan='3'>{GROUP_LABEL[sec]}"
-                    f"<span>사용 중 <b>{n_now}</b> · 예약 <b>{n_soon}</b> · 비어 있음 <b>{n - n_now - n_soon}</b></span></td></tr>")
-        win_ids = {i for (i, _d) in dh} | (set(bk["equip_id"].astype(int)) if not bk.empty else set())
-        busy = {r["root"] for r in units if r["id"] in win_ids or sts[r["id"]] != "idle"}
-        quiet = [r for r in rs if r["root"] not in busy and r["id"] == r["root"]]
-        for r in rs:
-            if r["root"] not in busy:
-                continue
-            kid = r["id"] != r["root"]
-            nm = html.escape(r["name"])
-            if r["head"] and not r["own"]:
-                body.append(f"<tr class='hd' style='--gc:{gc}'><td class='nm' title='{html.escape(r['full'])}'><b>{nm}</b>"
-                            f"<small>{html.escape(r['center'])}</small></td><td></td><td></td></tr>")
-                continue
-            bs = by_all.get(r["id"], [])
-            stt = sts[r["id"]]
-            bg, fg, lab = ST_COL[stt]
-            cells, nu, hu, pl = [], 0, 0.0, 0
-            for d in days:
-                h = dh.get((r["id"], d), 0.0)
-                off = status.is_off(d, hol)
-                cls = ("u" if d <= today else "b") if h > 0 else ("o" if off else "")
-                if h > 0 and d <= today:
-                    nu, hu = nu + 1, hu + h
-                elif h > 0:
-                    pl += 1
-                tip = f"{d:%m/%d} · {', '.join(who.get((r['id'], d), []))} · {round(h, 1):g}h" if h > 0 else f"{d:%m/%d}"
-                cells.append(f"<i class='{cls}{' t' if d == today else ''}{' w' if d in mon else ''}' title='{html.escape(tip)}'>"
-                             f"{f'{round(h, 1):g}' if h > 0 else ''}</i>")
-            nxt = sorted((b for b in bs if b["start"] > today), key=lambda b: b["start"])
-            cur = [b for b in bs if b["start"] <= today <= b["end"]]
-            note = (f"{html.escape(bar_name(cur[0]['company']))} ~{cur[0]['end']:%m.%d}" if cur else
-                    (f"다음 {nxt[0]['start']:%m.%d} {html.escape(bar_name(nxt[0]['company']))}" if nxt else ""))
-            sub = html.escape(r["center"]) if not kid else ""
-            body.append(f"<tr class='{'kid' if kid else ''}' style='--gc:{gc}'><td class='nm' title='{html.escape(r['full'])}'><b>{nm}</b>"
-                        f"<small><span class='bd' style='background:{bg};color:{fg}'>{lab}</span>{note or sub}</small></td>"
-                        f"<td><div class='dg' style='--nd:{len(days)}'>{''.join(cells)}</div></td>"
-                        f"<td class='days'>{nu}일<small>{round(hu, 1):g}h{f' · 예약 {pl}일' if pl else ''}</small></td></tr>")
-        if quiet:
-            chips = "".join(f"<span title='{html.escape(r['full'])}'>{html.escape(r['name'])}</span>" for r in quiet)
-            body.append(f"<tr class='qt' style='--gc:{gc}'><td colspan='3'><div class='chips'><b>이 기간 안 쓴 장비 {len(quiet)}대</b>{chips}</div></td></tr>")
-    st.markdown(ST_CSS, unsafe_allow_html=True)
-    st.markdown(f"<div class='sx-tiles' style='--nt:{len(tiles)}'>{''.join(tiles)}</div>", unsafe_allow_html=True)
-    per = f"{w0.month}월" if (w1 - w0).days > 7 else "이번 주"
-    st.markdown(
-        f"<div class='sx'><table><colgroup><col style='width:280px'><col><col style='width:92px'></colgroup>"
-        f"<thead><tr><th>장비</th><th class='dh'><div class='dg' style='--nd:{len(days)}'>{head_days}</div></th><th>{per} 사용</th></tr></thead>"
-        f"<tbody>{''.join(body)}</tbody></table></div>", unsafe_allow_html=True)
-    st.markdown("<div class='sx-leg'><span><i style='background:#7A766E'></i>쓴 날 (진한 색, 숫자 = 그날 시간)</span>"
-                "<span><i style='background:#F1EFEA;box-shadow:inset 0 0 0 1.5px #B9B4AA'></i>예약된 날 (옅은 색)</span>"
-                "<span>색 = 구분 (시험(환경)·시험(충방전)·제조·분석)</span>"
-                "<span><i style='background:#FAF9F6;box-shadow:inset 0 0 0 1px #EFECE6'></i>주말·공휴일</span>"
-                "<span><i style='outline:2px solid #D97757;outline-offset:-2px'></i>오늘</span></div>", unsafe_allow_html=True)
-
-
 def _legend() -> None:
-    """막대 색 = 업체 (2026-12-09 사용자). 구분(시험·제조·분석)은 묶음 제목 띠의 색으로."""
-    bg, fg = INNER
-    leg = ("<span>막대 색 = 업체 (같은 업체는 늘 같은 색)</span>"
-           f"<span><i style='background:{bg};box-shadow:inset 0 0 0 1.5px {fg}'></i>내부 (충북테크노파크)</span>"
-           "<span style='margin-left:10px'><i style='background:color-mix(in srgb,#E6F2EC 45%,#F6F4EF)'></i>끝남 (흐린 색)</span>"
+    """2026-12-14 사용자: 칸 색 = 구분 색 (진하게 = 진행 중·예정, 연하게 = 끝남)."""
+    sw = "".join(f"<span><i style='background:{CATS[g][1]}'></i>{GROUP_LABEL[g]}</span>" for g in GROUPS)
+    leg = (sw + "<span style='margin-left:10px'><i style='background:color-mix(in srgb,#4C3575 17%,#FFFFFF)'></i>끝남 (연한 색)</span>"
            "<span><b style='color:#C84B31;font-weight:650'>빨간 날짜</b> = 주말·공휴일 (가동률 제외)</span>")
     st.markdown(f"<div class='es-leg'>{leg}</div>", unsafe_allow_html=True)
 
@@ -792,18 +539,18 @@ def _charger_board(center: str, all_open: bool, today: dt.date) -> None:
                 else:
                     tog = f"<b>{html.escape(name)}</b>"
                 out.append(f"<div class='r dv kid cb'><div class='nm'>{tog}<small>{cyc}ch {rng}</small></div>"
-                           f"<div class='ln' style='{LNH}:{h}px'>{bars or '<span class=free>비어 있음</span>'}</div></div>")
+                           f"<div class='ln' style='min-height:{h}px'>{bars or '<span class=free>비어 있음</span>'}</div></div>")
                 if len(chs) > 1:  # ⊕ 를 누르면 채널마다 한 줄
                     for n in chs:
                         mine = [as_bar({**b, "ch_part": ""}, [n]) for b in by_ch.get(cid, [])
                                 if n in chargers.used_of(b["ch_part"], chs)]
                         cb, chh = lane_html(mine, 3)
                         out.append(f"<div class='r dv kid chx g{cid}'><div class='nm'><b>ch {n}</b></div>"
-                                   f"<div class='ln' style='{LNH}:{chh}px'>{cb}</div></div>")
+                                   f"<div class='ln' style='min-height:{chh}px'>{cb}</div></div>")
     if out:
         st.markdown(
             "<style>" + "".join(show_css) + "</style>"
-            f"<div class='tl2{' all' if all_open else ''}{' vis' if VIS else ''}' style='--gc:{CATS[CHARGER][1]};--nw:{NAME_W}px;--n:{len(_vdays(w0, w1))};--md:{md}px'><div class='tl2-in'>"
+            f"<div class='tl2{' all' if all_open else ''} vis' style='--gc:{CATS[CHARGER][1]};--nw:{NAME_W}px;--n:{len(_vdays(w0, w1))};--md:{md}px'><div class='tl2-in'>"
             f"<div class='cols'>{''.join(cols)}</div>"
             f"<div class='r hd'><div class='nm'></div><div class='ln'>{''.join(hd)}</div></div>"
             + "".join(out) + "</div></div>", unsafe_allow_html=True)
@@ -920,7 +667,7 @@ def render() -> None:
             all_open = st.toggle("채널 모두 펼치기", key="cb_all")
         _charger_board(center, all_open, today)
     else:
-        (_status_table if VIEW == "표" else _device_board)(eq, logs, groups, want, center, today)
+        _device_board(eq, logs, groups, want, center, today)
 
 
 def render_chargers() -> None:
