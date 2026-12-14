@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import bisect
 import datetime as dt
 import html
 import re
@@ -25,9 +26,10 @@ from views.entry_grid import _BG as COMP_BG, company_color, is_inner
 SPANS = {"1주": 110, "1달": 30}  # 하루 최소 px
 WEEKDAY = "월화수목금토일"
 NAME_W = 300
-LOOK = "B"
-TAGS = True
-VIEW = "표"  # 2026-12-14 시안: '표' = 현황표(상태 색), 그 밖 = 막대 타임라인  # 시안 C: 이름 칸 오른쪽에 오늘 상태  # 2026-12-11 시안: A = 한 줄 막대(기간·하루 시간 같은 줄), B = 두 줄 막대
+LOOK = ""  # 2026-12-14: 막대 모양은 지금 그대로 (A/B 두 줄 막대 시안은 쓰지 않음)
+TAGS = False
+VIEW = "막대"  # '표' = 현황표 시안
+VIS = True  # 2026-12-14 사용자: 지금 모습 그대로, 눈에 더 잘 보이게 = 막대 색은 구분 색(진하게), 구분 띠·왼쪽 색 줄로 나눔
 
 # 2026-12-11 사용자: 1주·1달 · 이동 버튼 좌우로 넉넉하게, 엑셀로 내려받기 글자 버튼
 WIDE_CSS = """<style>
@@ -87,6 +89,20 @@ CSS = """<style>
   .tl2 .bar.b2 small.ph {display: block; width: 100%; text-align: center; font-size: .76rem; font-weight: 800; line-height: 15px; font-variant-numeric: tabular-nums;}
 }
 .tl2 .r.dv:hover {background: rgba(217,119,87,.035);}
+.tl2.vis .r.dv .bar {background: var(--gc); color: #FFFFFF; box-shadow: none; font-weight: 700;}
+.tl2.vis .r.dv .bar small.pd {opacity: .92; font-weight: 600;}
+.tl2.vis .r.dv .bar.bdone {background: color-mix(in srgb, var(--gc) 17%, #FFFFFF); color: color-mix(in srgb, var(--gc) 88%, #000000);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gc) 22%, transparent);}
+.tl2.vis .r.dv .nm {box-shadow: inset 4px 0 0 var(--gc);}
+.tl2.vis .r.dv.kid .nm {box-shadow: inset 4px 0 0 color-mix(in srgb, var(--gc) 35%, #FFFFFF);}
+.tl2.vis .r.dv:not(.kid) {border-top: 1.5px solid #D3CCBE;}
+.tl2.vis .grpw {margin-top: 26px; border-top: 3px solid var(--gc); background: color-mix(in srgb, var(--gc) 10%, #FFFFFF);}
+.tl2.vis .grpw.first {margin-top: 0;}
+.tl2.vis .grpw .grp {font-size: 1rem; color: var(--gc); padding: 11px 20px; background: transparent;}
+.tl2.vis .grpw .grp i {width: 12px; height: 12px; border-radius: 3px;}
+.tl2.vis .grpw .grp span {color: #55514A;}
+.tl2.vis .grpw .grp span em {color: var(--gc); font-weight: 750;}
+.tl2.vis .r.dv:hover {background: color-mix(in srgb, var(--gc) 4%, transparent);}
 .tl2 .r.dv:hover .nm {background: color-mix(in srgb, #D97757 3.5%, var(--panel));}
 .tl2 .cols i.off {background: rgba(120,104,72,.06);}
 .tl2 .cols i.tw {top: 4px; background: rgba(217,119,87,.045); box-shadow: inset 2px 0 0 rgba(217,119,87,.38), inset -2px 0 0 rgba(217,119,87,.38);}
@@ -213,6 +229,29 @@ def comp_colors(comp: str) -> tuple[str, str]:
 
 
 
+
+def _hide_we() -> bool:
+    """2026-12-14 사용자: '주말 숨기기' 스위치 — 켜면 토·일 칸을 빼고 평일만 이어 붙여 보여 줌 (공휴일 칸은 그대로)."""
+    return bool(st.session_state.get("es_hidewe", False))
+
+
+def _vdays(w0: dt.date, w1: dt.date) -> list[dt.date]:
+    """화면에 칸이 있는 날들 (주말 숨기기면 평일만)."""
+    ds = [w0 + dt.timedelta(days=k) for k in range((w1 - w0).days + 1)]
+    return [d for d in ds if d.weekday() < 5] or ds if _hide_we() else ds
+
+
+def _xspan(a: dt.date, z: dt.date, w0: dt.date, w1: dt.date) -> tuple[float, float] | None:
+    """a~z 가 차지하는 칸의 (왼쪽 %, 너비 %). 보이는 칸이 하나도 없으면 None (주말만 쓴 실적 + 주말 숨기기)."""
+    vd = _vdays(w0, w1)
+    n = len(vd)
+    i0 = bisect.bisect_left(vd, a)
+    i1 = bisect.bisect_right(vd, z)
+    if i1 <= i0:
+        return None
+    return i0 / n * 100, (i1 - i0) / n * 100
+
+
 def window(today: dt.date) -> tuple[dt.date, dt.date, int]:
     """보는 기간: 1주 = 이번 주 월~일, 1달 = 이번 달 1일~말일 (기본). ‹ › 는 한 주 / 한 달씩."""
     span = st.session_state.get("es_span") or "1달"
@@ -242,7 +281,10 @@ def _bar(b: dict, w0: dt.date, w1: dt.date, today: dt.date, hol: set, lane: int,
     if z < a:
         return ""
     n = (z - a).days + 1
-    left, width = (a - w0).days / span * 100, n / span * 100
+    xs = _xspan(a, z, w0, w1)
+    if xs is None:
+        return ""
+    left, width = xs
     stt = _state(b, today)
     comp = b["company"]
     cbg, color = comp_colors(comp)
@@ -283,7 +325,7 @@ def _lanes(bs: list[dict], w0: dt.date, w1: dt.date, today: dt.date, hol: set, d
     lanes: list[list[dict]] = []
     for b in _merge(bs, hol):
         a, z = max(b["start"], w0), min(b["end"], w1)
-        if z < a:
+        if z < a or _xspan(a, z, w0, w1) is None:
             continue
         ln = next((j for j, xs in enumerate(lanes) if min(xs[-1]["end"], w1) < a), None)
         if ln is None:
@@ -350,32 +392,37 @@ def week_no(mon: dt.date) -> int:
 
 def _frame(w0: dt.date, w1: dt.date, md: int, today: dt.date) -> tuple[set, float, list[str], list[str]]:
     """타임라인 바탕: 주말·공휴일 · 오늘 열 색, 위쪽 날짜 줄."""
-    span = (w1 - w0).days + 1
     hol = calc.kr_holidays({w0.year, w1.year})
+    days = _vdays(w0, w1)  # 주말 숨기기면 평일만
+    span = len(days)
     day_px = max(md, 980 / span)  # 하루 너비 (대략, 좁은 화면 기준으로 조금 작게)
-    pc = lambda d: (d - w0).days / span * 100  # noqa: E731
-    days = [w0 + dt.timedelta(days=k) for k in range(span)]
+    idx = {d: k for k, d in enumerate(days)}
+    pc = lambda d: idx[d] / span * 100  # noqa: E731
+    vis = set(days)
     cols, hd = [], []
     mon = today - dt.timedelta(days=today.weekday())  # 이번 주 (월~일): 보는 기간 안 부분에 옅은 띠
     t0, t1 = max(mon, w0), min(mon + dt.timedelta(days=6), w1)
     if span > 7 and t0 <= t1:
-        cols.append(f"<i class='tw' style='left:{pc(t0):.3f}%;width:{((t1 - t0).days + 1) / span * 100:.3f}%'></i>")
+        tws = [d for d in days if t0 <= d <= t1]
+        if tws:
+            cols.append(f"<i class='tw' style='left:{pc(tws[0]):.3f}%;width:{len(tws) / span * 100:.3f}%'></i>")
     for d in days:
         off = status.is_off(d, hol)
         if off:
             cols.append(f"<i class='off' style='left:{pc(d):.3f}%;width:{100 / span:.3f}%'></i>")
         if d == today:
             cols.append(f"<i class='td' style='left:{pc(d):.3f}%;width:{100 / span:.3f}%'></i>")
-        if d.weekday() == 0 and d > w0:  # 주 구분 선
+        first = d == days[0]
+        if d.weekday() == 0 and not first:  # 주 구분 선
             cols.append(f"<i class='wl' style='left:{pc(d):.3f}%'></i>")
-        elif d > w0:  # 날짜 칸 선 (2026-12-11 사용자: 사용 등록 표처럼 막대가 며칠인지 맞춰 보기 쉽게, 아주 옅게)
+        elif not first:  # 날짜 칸 선 (2026-12-11 사용자: 사용 등록 표처럼 막대가 며칠인지 맞춰 보기 쉽게, 아주 옅게)
             cols.append(f"<i class='dl' style='left:{pc(d):.3f}%'></i>")
         wm = d - dt.timedelta(days=d.weekday())  # 이 날이 든 주의 월요일
         # 주 이름 'n월 n일 (n주차)': 그 주 (보는 기간 안 부분) 가운데. 끝에 걸린 짧은 주는 오른쪽 끝에 붙임.
         # 기간 첫날이 주 중간이면 (예: 12월 1일 화) 그 앞부분 주도 3일 이상이면 이름을 붙임
         e = min(wm + dt.timedelta(days=6), w1)
-        n = (e - d).days + 1
-        if d.weekday() == 0 or (d == w0 and n >= 3):
+        n = sum(1 for k in range((e - d).days + 1) if d + dt.timedelta(days=k) in vis)
+        if d.weekday() == 0 or (first and n >= 3):
             # 주 이름은 언제나 그 주 날짜들 가운데 (2026-12-10 사용자: 달 처음·끝의 잘린 주도).
             # 2일 이하로 짧게 잘린 끝 주만 글자가 잘리지 않게 오른쪽 끝에 붙임
             pos = "c" if n >= 3 else "r"
@@ -417,7 +464,7 @@ def _device_board(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
                    pd.to_numeric(logs["hours"], errors="coerce").fillna(0.0))) if not logs.empty else {}
 
     def lane_html(bs: list[dict], y0: int = 7) -> tuple[str, int]:
-        return _lanes(bs, w0, w1, today, hol, day_px, y0, hrs)
+        return _lanes(bs, w0, w1, today, hol, day_px, y0, hrs if LOOK else None)
 
     def dot(bs: list[dict]) -> str:
         ss = {_state(b, today) for b in bs}
@@ -445,7 +492,7 @@ def _device_board(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
             sub = " · ".join(x for x in (head["center"], f"세부 {nk}" if nk else "") if x)
             bars, h = lane_html(own, 14)
             tag = _today_tag(own, today) if TAGS else ""
-            out.append(f"<div class='r dv{'' if own else ' nob'}'><div class='nm' title='{html.escape(head['full'])}'>"
+            out.append(f"<div class='r dv{'' if own else ' nob'}' style='--gc:{CATS[sec][1]}'><div class='nm' title='{html.escape(head['full'])}'>"
                        f"<b><span class='sd d-{dot(fam_bars[rt])}'></span>{html.escape(head['name'])}</b><small>{html.escape(sub)}{tag}</small></div>"
                        f"<div class='ln' style='height:{h}px'>{bars}</div></div>")
             for x in xs[1:]:
@@ -454,10 +501,10 @@ def _device_board(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
                     continue
                 bars, h = lane_html(bs)
                 tag = _today_tag(bs, today) if TAGS else ""
-                out.append(f"<div class='r dv kid' style='--dp:{max(x['depth'] - 1, 0)}'><div class='nm' title='{html.escape(x['full'])}'>"
+                out.append(f"<div class='r dv kid' style='--gc:{CATS[sec][1]};--dp:{max(x['depth'] - 1, 0)}'><div class='nm' title='{html.escape(x['full'])}'>"
                            f"<b>{html.escape(x['name'])}</b>{f'<small>{tag}</small>' if tag else ''}</div><div class='ln' style='height:{h}px'>{bars}</div></div>")
     st.markdown(
-        f"<div class='tl2' style='--nw:{NAME_W}px;--n:{span};--md:{md}px'><div class='tl2-in'>"
+        f"<div class='tl2{' vis' if VIS else ''}' style='--nw:{NAME_W}px;--n:{len(_vdays(w0, w1))};--md:{md}px'><div class='tl2-in'>"
         f"<div class='cols'>{''.join(cols)}</div>"
         f"<div class='r hd'><div class='nm'></div><div class='ln'>{''.join(hd)}</div></div>"
         + "".join(out) + "</div></div>", unsafe_allow_html=True)
@@ -735,7 +782,7 @@ def _charger_board(center: str, all_open: bool, today: dt.date) -> None:
     if out:
         st.markdown(
             "<style>" + "".join(show_css) + "</style>"
-            f"<div class='tl2{' all' if all_open else ''}' style='--nw:{NAME_W}px;--n:{span};--md:{md}px'><div class='tl2-in'>"
+            f"<div class='tl2{' all' if all_open else ''}{' vis' if VIS else ''}' style='--gc:{CATS[CHARGER][1]};--nw:{NAME_W}px;--n:{len(_vdays(w0, w1))};--md:{md}px'><div class='tl2-in'>"
             f"<div class='cols'>{''.join(cols)}</div>"
             f"<div class='r hd'><div class='nm'></div><div class='ln'>{''.join(hd)}</div></div>"
             + "".join(out) + "</div></div>", unsafe_allow_html=True)
@@ -810,6 +857,7 @@ def render() -> None:
         with hl:
             page_header("장비 가동 현황", "현황")
         with hr, st.container(horizontal=True, horizontal_alignment="right", vertical_alignment="center"):
+            st.toggle("주말 숨기기", key="es_hidewe", help="토·일 칸을 빼고 평일만 보여 줘요 (가동률 계산은 그대로)")
             big = zoom_toggle("es_zoom")
     today = dt.date.today()
     eq = db.load_equipment()
