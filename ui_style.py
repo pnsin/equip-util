@@ -18,7 +18,7 @@ from core.terms import w
 
 SYSTEM_TITLE = "장비 운영 허브"
 SYSTEM_TITLE_EN = "EquipHub"
-SYSTEM_TAB_TITLE = f"{SYSTEM_TITLE} · {SYSTEM_TITLE_EN}"
+SYSTEM_TAB_TITLE = f"{SYSTEM_TITLE_EN} · {SYSTEM_TITLE}"  # 2026-12-14 노신: 영어 이름을 앞에
 TEAM_NAME = "배터리산업팀"
 
 # ------------------------------------------------------------------ 테마 (색 토큰)
@@ -325,14 +325,16 @@ _CSS = """
   }
 
   /* 로고: 카드 왼쪽 위 모서리에 작게 (2026-12-11 노신: 가운데 큰 로고가 부담스럽다고 함) */
+
+  /* 2026-12-14 노신 B안: 접속 화면도 EquipHub 크게 + 장비 운영 허브 작게 */
+  .login-head .t.en-big { font-size: 2.1rem; letter-spacing: -.03em; margin-bottom: .15rem; }
+  .login-head .sub { font-size: .82rem; font-weight: 500; color: #8A857C; margin: 0 0 1.15rem 0; line-height: 1.2; }
   .login-logo-wrap { display: flex; justify-content: center; margin: 8px 0 0 0; }
   .login-logo-center { display: block; width: 150px; transform: translateX(-8px); }
   .st-key-login_card [data-testid="stElementContainer"]:has(.login-hint) { margin: -10px 0 -2px 0; }
   .login-hint { font-size: .8rem; color: #8A857C; text-align: center; margin: 0; line-height: 1.2; font-weight: 500; word-break: keep-all; }
   .login-head { text-align: center; }
   .login-head .t { font-size: 1.75rem; font-weight: 700; color: var(--ink); letter-spacing: -.045em; line-height: 1.3; margin: 0 0 .5rem 0; }
-  .login-head .en { display: table; margin: 0 auto 1rem auto; font-size: .74rem; font-weight: 600; letter-spacing: .02em; line-height: 1;
-        color: #C26344; background: #FDF2EE; border-radius: 999px; padding: 5px 11px; }
   .login-head .d { font-size: 0.95rem; color: #6B7385; margin: 0 0 2rem 0; font-weight: 500; word-break: keep-all; }
   .st-key-login_card [data-testid="stForm"] { border: none; padding: 0; }
   .st-key-login_card [data-testid="stTextInputRootElement"] { border-radius: 12px; min-height: 3.4rem; background: #FFFFFF;
@@ -371,7 +373,6 @@ _CSS = """
     .login-hint { font-size: .74rem; }
     .st-key-login_card [data-testid="stElementContainer"]:has(.login-hint) { margin: -7px 0 1px 0; }
     .login-head .t { font-size: 1.3rem; margin-bottom: .4rem; }
-    .login-head .en { margin-bottom: .95rem; }
     .login-head .d { font-size: .82rem; margin-bottom: 1.2rem; }
     .st-key-login_card [data-testid="stTextInputRootElement"] { min-height: 2.8rem; border-radius: 10px; }
     .st-key-login_card [data-testid="stTextInputRootElement"] input { font-size: 1rem; }
@@ -592,10 +593,10 @@ _SLATE_CSS = """<style>
   [data-testid="stSidebar"] .cbtp-icon-equip { width: 46px; height: 46px; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center;
         justify-content: center; background: rgba(217,119,87,.12); border: 1px solid rgba(217,119,87,.28); }
   [data-testid="stSidebar"] .cbtp-text-group { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-  [data-testid="stSidebar"] .cbtp-dept-label { font-size: 13px; font-weight: 600; color: #55514A; letter-spacing: .03em; line-height: 1.3; }
   [data-testid="stSidebar"] .cbtp-sys-title { font-size: 20px; font-weight: 700; color: #191918; letter-spacing: -.02em; line-height: 1.2; white-space: nowrap; }
-  [data-testid="stSidebar"] .cbtp-sys-en { align-self: flex-start; font-size: 10.5px; font-weight: 600; color: #C26344; letter-spacing: .02em; line-height: 1;
-        background: #FDF2EE; border-radius: 999px; padding: 3px 8px; margin-top: 2px; }
+  /* 2026-12-14 노신 B안: EquipHub 크게 + 장비 운영 허브 작게 */
+  [data-testid="stSidebar"] .cbtp-sys-title.en-big { font-size: 25px; letter-spacing: -.025em; line-height: 1.1; }
+  [data-testid="stSidebar"] .cbtp-sys-sub { font-size: 12px; font-weight: 500; color: #8A857C; letter-spacing: 0; line-height: 1.2; }
   .ph { border-bottom: 1px solid #DCD8CE !important; } .ph .t { font-size: 24px !important; }
   .stButton button[kind="primary"], .stDownloadButton button[kind="primary"], .stFormSubmitButton button[kind="primary"] { background: #D97757 !important; color: #fff !important; }
   .stButton button[kind="primary"] p, .stDownloadButton button[kind="primary"] p, .stFormSubmitButton button[kind="primary"] p { color: #fff !important; }
@@ -641,7 +642,6 @@ _SLATE_CSS = """<style>
   .st-key-login_card .stButton button, .st-key-login_card [data-testid="stFormSubmitButton"] button { background: #D97757 !important; border: 0 !important; }
   .login-head .s, .login-head p, .login-head .d { color: #55514A !important; }
   .login-head .t { color: #191918 !important; }
-  .login-head .en { color: #C26344 !important; }
   .login-foot span { background: #EBF2EE !important; color: #4A6B5D !important; border-radius: 20px !important; }
   /* 2026-11-10 숫자 카드 안 글자는 모두 가운데 (st.metric · 대시보드 카드 · 충방전기 카드) */
   [data-testid="stMetric"] { text-align: center; align-items: center; }
@@ -884,11 +884,11 @@ _CHIP_SVG = ('<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke
 
 
 def sidebar_brand():
-    """왼쪽 메뉴 맨 위 머리글 (2026-11-17 노신 시안, 전극 공정 앱과 같은 모양): 배터리 아이콘 + 팀 이름 + 시스템 이름."""
+    """왼쪽 메뉴 맨 위 머리글: 배터리 아이콘 + EquipHub(크게) + 장비 운영 허브(작게).
+    2026-12-14 노신 B안: 팀 이름 줄은 뺌 (맨 아래 CBTP 로고에 배터리산업팀이 있음)."""
     st.markdown(f'<div class="cbtp-header-equip"><div class="cbtp-icon-equip">{_CHIP_SVG}</div>'
-                '<div class="cbtp-text-group"><span class="cbtp-dept-label">배터리산업팀</span>'
-                f'<span class="cbtp-sys-title">{html.escape(SYSTEM_TITLE)}</span>'
-                f'<span class="cbtp-sys-en">{html.escape(SYSTEM_TITLE_EN)}</span></div></div>', unsafe_allow_html=True)
+                f'<div class="cbtp-text-group"><span class="cbtp-sys-title en-big">{html.escape(SYSTEM_TITLE_EN)}</span>'
+                f'<span class="cbtp-sys-sub">{html.escape(SYSTEM_TITLE)}</span></div></div>', unsafe_allow_html=True)
 
 
 def sidebar_logo():
@@ -975,8 +975,8 @@ def login_bg():
 
 def login_head(failed: bool = False):
     """접속 화면 위쪽: 착시 보정 로고 + 제목."""
-    st.markdown(f'<div class="login-head"><div class="t">{html.escape(SYSTEM_TITLE)}</div>'
-                f'<div class="en">{html.escape(SYSTEM_TITLE_EN)}</div></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="login-head"><div class="t en-big">{html.escape(SYSTEM_TITLE_EN)}</div>'
+                f'<div class="sub">{html.escape(SYSTEM_TITLE)}</div></div>', unsafe_allow_html=True)
 
 
 def login_hint():
