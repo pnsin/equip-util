@@ -476,65 +476,82 @@ ST_COL = {"now": ("#E3EFE8", "#2F5D4A", "사용 중"), "soon": ("#FBF0DA", "#8A5
           "idle": ("#F1EFEA", "#736F66", "비어 있음")}
 ST_CSS = """<style>
 .sx-tiles {display: grid; grid-template-columns: repeat(var(--nt), 1fr); gap: 12px; margin: .4rem 0 14px;}
-.sx-tile {background: #fff; border-radius: 14px; box-shadow: 0 2px 10px rgba(25,25,24,.04); padding: 14px 16px 12px; text-align: center;
+.sx-tile {background: #fff; border-radius: 14px; box-shadow: 0 2px 10px rgba(25,25,24,.04); padding: 12px 16px 12px; text-align: center;
   border-top: 4px solid var(--gc);}
 .sx-tile .t {font-size: .82rem; font-weight: 700; color: #3A3833;}
-.sx-tile .n {font-size: 1.9rem; font-weight: 800; color: #191918; line-height: 1.2; margin-top: 2px; font-variant-numeric: tabular-nums;}
-.sx-tile .n small {font-size: .95rem; color: #736F66; font-weight: 600;}
-.sx-tile .s {font-size: .74rem; color: #55514A; margin-top: 2px;}
+.sx-tile .n {font-size: 1.75rem; font-weight: 800; color: #191918; line-height: 1.2; margin-top: 2px; font-variant-numeric: tabular-nums;}
+.sx-tile .n small {font-size: .9rem; color: #736F66; font-weight: 600;}
+.sx-tile .s {font-size: .72rem; color: #55514A; margin-top: 2px;}
 .sx-tile .s b {color: #8A5A12;}
-.sx-bar {height: 6px; border-radius: 99px; background: #EEEBE4; margin: 8px 8px 0; overflow: hidden; display: flex;}
-.sx-bar i {display: block; height: 100%;}
 .sx {background: #fff; border-radius: 14px; box-shadow: 0 2px 10px rgba(25,25,24,.04); overflow-x: auto;}
-.sx table {width: 100%; border-collapse: separate; border-spacing: 0; font-size: .8rem; color: #191918; min-width: 1100px;}
-.sx th {position: sticky; top: 0; background: #F2EFE9; color: #3A3833; font-weight: 700; font-size: .76rem; padding: 8px 6px; text-align: center;
-  border-bottom: 1px solid #DCD8CE; white-space: nowrap;}
-.sx td {padding: 7px 6px; border-bottom: 1px solid #ECE9E2; text-align: center; vertical-align: middle;}
-.sx tr.gh td {background: color-mix(in srgb, var(--gc) 8%, #fff); border-top: 2px solid var(--gc); text-align: left; padding: 9px 14px;
+.sx table {width: 100%; border-collapse: separate; border-spacing: 0; color: #191918; min-width: 1100px; table-layout: fixed;}
+.sx th {position: sticky; top: 0; z-index: 2; background: #F2EFE9; color: #3A3833; font-weight: 700; font-size: .76rem; padding: 6px 6px;
+  text-align: center; border-bottom: 1px solid #DCD8CE;}
+.sx td {padding: 5px 6px; border-bottom: 1px solid #ECE9E2; text-align: center; vertical-align: middle;}
+.sx tr.gh td {background: color-mix(in srgb, var(--gc) 8%, #fff); border-top: 2px solid var(--gc); text-align: left; padding: 8px 14px;
   font-weight: 800; font-size: .86rem;}
 .sx tr.gh td span {font-weight: 600; font-size: .74rem; color: #55514A; margin-left: 10px;}
 .sx tr.gh td span b {color: #191918;}
-.sx tr.hd td {background: #FAF9F5; font-weight: 700; color: #3A3833;}
-.sx tr.hd td.nm {text-align: left;}
-.sx td.nm {text-align: left; padding-left: 14px; font-weight: 600; max-width: 330px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
-.sx tr.kid td.nm {padding-left: 30px; font-weight: 500; color: #3A3833;}
-.sx td.cen {color: #55514A; font-size: .74rem; white-space: nowrap;}
-.sx .bd {display: inline-block; min-width: 62px; border-radius: 999px; padding: 3px 10px; font-weight: 700; font-size: .74rem;}
-.sx td.who b {font-weight: 700; white-space: nowrap;}
-.sx td.who small {display: block; color: #736F66; font-size: .7rem; margin-top: 1px; font-variant-numeric: tabular-nums;}
-.sx td.who.no {color: #B0ABA1;}
-.sx td.days {font-weight: 800; font-variant-numeric: tabular-nums;}
-.sx td.days small {font-weight: 500; color: #736F66;}
-.sx .strip {display: grid; grid-template-columns: repeat(var(--nd), 1fr); gap: 2px; min-width: 260px;}
-.sx .strip i {height: 16px; border-radius: 3px; background: #F1EFEA;}
-.sx .strip i.o {background: #F7F5F0; box-shadow: inset 0 0 0 1px #EEEBE4;}
-.sx .strip i.u {background: #4A6B5D;}
-.sx .strip i.b {background: #E8C98C;}
-.sx .strip i.t {outline: 2px solid #D97757; outline-offset: 1px;}
-.sx th.stp div {display: grid; grid-template-columns: repeat(var(--nd), 1fr); gap: 2px; font-size: .6rem; font-weight: 600; color: #736F66;}
-.sx th.stp div em {font-style: normal;} .sx th.stp div em.o {color: #C84B31;} .sx th.stp div em.t {color: #fff; background: #D97757; border-radius: 3px;}
+.sx tr.hd td {background: #FAF9F5; padding-top: 6px; padding-bottom: 6px;}
+.sx td.nm {text-align: left; padding-left: 14px; overflow: hidden;}
+.sx td.nm b {display: block; font-size: .8rem; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+.sx tr.hd td.nm b {font-weight: 800; color: #3A3833;}
+.sx tr.kid td.nm {padding-left: 28px;}
+.sx tr.kid td.nm b {font-weight: 500; color: #2A2825;}
+.sx td.nm small {display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: .68rem; color: #736F66; white-space: nowrap; overflow: hidden;}
+.sx .bd {display: inline-block; border-radius: 999px; padding: 1px 8px; font-weight: 700; font-size: .66rem; flex: none;}
+.sx .dg, .sx th.dh .dg {display: grid; grid-template-columns: repeat(var(--nd), minmax(0, 1fr)); gap: 3px;}
+.sx .dg i {height: 30px; border-radius: 6px; background: #F4F2ED; font-style: normal; font-size: .72rem; font-weight: 800;
+  display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; letter-spacing: -.3px; overflow: hidden;}
+.sx .dg i.o {background: #FAF9F6; box-shadow: inset 0 0 0 1px #EFECE6;}
+.sx .dg i.u {background: #4A6B5D; color: #fff;}
+.sx .dg i.b {background: #EED6A4; color: #6B4510;}
+.sx .dg i.t {outline: 2.5px solid #D97757; outline-offset: 1px;}
+.sx .dg i.w, .sx th.dh .dg em.w {margin-left: 5px;}
+.sx th.dh .dg em {font-style: normal; font-size: .72rem; line-height: 1.1; color: #2A2825;}
+.sx th.dh .dg em small {display: block; font-size: .6rem; color: #736F66; font-weight: 600;}
+.sx th.dh .dg em.o, .sx th.dh .dg em.o small {color: #C84B31;}
+.sx th.dh .dg em.t {background: #D97757; color: #fff; border-radius: 6px;} .sx th.dh .dg em.t small {color: #FDF2EE;}
+.sx td.days {font-weight: 800; font-size: .84rem; font-variant-numeric: tabular-nums;}
+.sx td.days small {display: block; font-weight: 600; color: #736F66; font-size: .68rem;}
 .sx tr.qt td {background: #FBFAF7;}
-.sx tr.qt .chips {display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-start;}
-.sx tr.qt .chips b {font-size: .76rem; color: #55514A; margin-right: 4px;}
-.sx tr.qt .chips span {font-size: .74rem; background: #F1EFEA; color: #3A3833; border-radius: 999px; padding: 3px 10px;}
+.sx tr.qt .chips {display: flex; flex-wrap: wrap; gap: 6px; align-items: center;}
+.sx tr.qt .chips b {font-size: .74rem; color: #55514A; margin-right: 4px;}
+.sx tr.qt .chips span {font-size: .72rem; background: #F1EFEA; color: #3A3833; border-radius: 999px; padding: 3px 10px;}
 .sx-leg {display: flex; gap: 16px; justify-content: center; font-size: .74rem; color: #55514A; margin-top: 10px; flex-wrap: wrap;}
 .sx-leg i {display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 5px;}
 </style>"""
 
 
 def _status_table(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str, center: str, today: dt.date) -> None:
-    """현황표 (2026-12-14 사용자: 막대 그림은 예쁘지만 '추상적인 그림' 같음 → 한눈에 들어오는 표, 색은 상태 뜻).
-    위 = 구분별 '오늘 사용 중 n / 전체 N대' 타일, 아래 = 장비마다 상태 · 지금 사용 · 다음 예약 · 이번 기간 칸 띠 · 사용일."""
+    """현황표 (2026-12-14 사용자: 막대 그림은 '추상적인 그림' 같음 → 한눈에 들어오는 표, 색은 상태 뜻. 날짜 칸이 가장 중요).
+    위 = 구분별 '오늘 사용 중' 타일, 아래 = 장비마다 날짜 칸 (쓴 날 초록 · 예약 노랑, 칸 안에 그날 시간)."""
     w0, w1, _md = window(today)
     hol = calc.kr_holidays({w0.year, w1.year, today.year})
     far = max(w1, today) + dt.timedelta(days=120)
     bk_all = status.bars(logs, min(w0, today), far)
     bk = status.bars(logs, w0, w1)
-    rws = status.rows(eq, groups, bk, w0, w1, want, center)  # 이번 기간에 쓴 묶음이 위로
+    rws = status.rows(eq, groups, bk, w0, w1, want, center)
     by_all: dict[int, list[dict]] = {}
     for b in (bk_all.to_dict("records") if not bk_all.empty else []):
         by_all.setdefault(int(b["equip_id"]), []).append(b)
     days = [w0 + dt.timedelta(days=k) for k in range((w1 - w0).days + 1)]
+    # 날짜별 시간 = 실적 시간을 날짜에 나눈 값 (장비 사용 등록 표와 같은 calc.expand_daily)
+    near = logs[(logs["start_date"] <= pd.Timestamp(w1)) & (logs["end_date"].fillna(logs["start_date"]) >= pd.Timestamp(w0))] \
+        if not logs.empty else logs
+    dh: dict[tuple[int, dt.date], float] = {}
+    who: dict[tuple[int, dt.date], list[str]] = {}
+    if not near.empty:
+        comp = dict(zip(near["id"].astype(int), near["company"]))
+        ex = calc.expand_daily(near.assign(end_date=near["end_date"].fillna(near["start_date"])),
+                               db.get_settings().get("alloc_mode", "spread"))
+        for r in ex.itertuples(index=False):
+            k = (int(r.equip_id), r.day.date() if hasattr(r.day, "date") else r.day)
+            if r.hours > 0:
+                dh[k] = dh.get(k, 0.0) + float(r.hours)
+                nm = bar_name(comp.get(int(r.log_id), ""))
+                if nm not in who.setdefault(k, []):
+                    who[k].append(nm)
     secs = GROUPS if want == "전체" else [want]
 
     def state(bs: list[dict]) -> str:
@@ -542,11 +559,11 @@ def _status_table(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
             return "now"
         return "soon" if any(today < b["start"] <= today + dt.timedelta(days=7) for b in bs) else "idle"
 
-    def used(bs: list[dict], d: dt.date) -> bool:
-        return any(b["start"] <= d <= b["end"] and not (b.get("skip_off") and status.is_off(d, hol)) for b in bs)
-
+    mon = {d for d in days if d.weekday() == 0 and d > w0}
+    head_days = "".join(
+        f"<em class='{'t' if d == today else ('o' if status.is_off(d, hol) else '')}{' w' if d in mon else ''}'>{d.day}"
+        f"<small>{WEEKDAY[d.weekday()]}</small></em>" for d in days)
     tiles, body = [], []
-    head_days = "".join(f"<em class='{'t' if d == today else ('o' if status.is_off(d, hol) else '')}'>{d.day}</em>" for d in days)
     for sec in secs:
         rs = [r for r in rws if r["group"] == sec]
         if not rs:
@@ -558,67 +575,58 @@ def _status_table(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
         n_soon = sum(1 for v in sts.values() if v == "soon")
         n = len(units)
         tiles.append(f"<div class='sx-tile' style='--gc:{gc}'><div class='t'>{GROUP_LABEL[sec]}</div>"
-                     f"<div class='n'>{n_now}<small> / {n}</small></div><div class='s'>오늘 사용 중 (세부장비 포함) · 7일 안 예약 <b>{n_soon}</b></div>"
-                     f"<div class='sx-bar'><i style='width:{n_now / n * 100 if n else 0:.1f}%;background:#4A6B5D'></i>"
-                     f"<i style='width:{n_soon / n * 100 if n else 0:.1f}%;background:#E8C98C'></i></div></div>")
-        body.append(f"<tr class='gh' style='--gc:{gc}'><td colspan='7'>{GROUP_LABEL[sec]}"
+                     f"<div class='n'>{n_now}<small> / {n}</small></div><div class='s'>오늘 사용 중 · 7일 안 예약 <b>{n_soon}</b></div></div>")
+        body.append(f"<tr class='gh' style='--gc:{gc}'><td colspan='3'>{GROUP_LABEL[sec]}"
                     f"<span>사용 중 <b>{n_now}</b> · 예약 <b>{n_soon}</b> · 비어 있음 <b>{n - n_now - n_soon}</b></span></td></tr>")
-        win_ids = set(bk["equip_id"].astype(int)) if not bk.empty else set()
+        win_ids = {i for (i, _d) in dh} | (set(bk["equip_id"].astype(int)) if not bk.empty else set())
         busy = {r["root"] for r in units if r["id"] in win_ids or sts[r["id"]] != "idle"}
         quiet = [r for r in rs if r["root"] not in busy and r["id"] == r["root"]]
         for r in rs:
             if r["root"] not in busy:
-                continue  # 이번 기간에 안 쓰고 예약도 없는 묶음은 아래 한 줄로 모음
-            bs = by_all.get(r["id"], [])
-            nm = html.escape(r["name"])
-            kid = r["id"] != r["root"]
-            if r["head"] and not r["own"]:
-                body.append(f"<tr class='hd'><td></td><td class='nm' title='{html.escape(r['full'])}'>{nm}</td>"
-                            f"<td class='cen'>{html.escape(r['center'])}</td><td colspan='4'></td></tr>")
                 continue
+            kid = r["id"] != r["root"]
+            nm = html.escape(r["name"])
+            if r["head"] and not r["own"]:
+                body.append(f"<tr class='hd'><td class='nm' title='{html.escape(r['full'])}'><b>{nm}</b>"
+                            f"<small>{html.escape(r['center'])}</small></td><td></td><td></td></tr>")
+                continue
+            bs = by_all.get(r["id"], [])
             stt = sts[r["id"]]
             bg, fg, lab = ST_COL[stt]
-            cur = [b for b in bs if b["start"] <= today <= b["end"]]
-            nxt = sorted((b for b in bs if b["start"] > today), key=lambda b: b["start"])
-            if cur:
-                c = cur[0]
-                who = (f"<td class='who'><b>{html.escape(bar_name(c['company']))}</b>"
-                       f"<small>{c['start']:%m.%d} ~ {c['end']:%m.%d}{' 외 ' + str(len(cur) - 1) + '건' if len(cur) > 1 else ''}</small></td>")
-            else:
-                who = "<td class='who no'>—</td>"
-            if nxt:
-                x = nxt[0]
-                nx = (f"<td class='who'><b>{html.escape(bar_name(x['company']))}</b>"
-                      f"<small>{x['start']:%m.%d}부터</small></td>")
-            else:
-                nx = "<td class='who no'>—</td>"
-            cells, nu = [], 0
+            cells, nu, hu, pl = [], 0, 0.0, 0
             for d in days:
-                u = used(bs, d)
-                cls = ("u" if d <= today else "b") if u else ("o" if status.is_off(d, hol) else "")
-                nu += 1 if (u and d <= today) else 0
-                cells.append(f"<i class='{cls}{' t' if d == today else ''}'></i>")
-            pl = sum(1 for d in days if d > today and used(bs, d))
-            body.append(f"<tr class='{'kid' if kid else ''}'><td><span class='bd' style='background:{bg};color:{fg}'>{lab}</span></td>"
-                        f"<td class='nm' title='{html.escape(r['full'])}'>{nm}</td><td class='cen'>{html.escape(r['center'] if not kid else '')}</td>"
-                        f"{who}{nx}<td><div class='strip' style='--nd:{len(days)}'>{''.join(cells)}</div></td>"
-                        f"<td class='days'>{nu}일{f'<small><br>예약 {pl}일</small>' if pl else ''}</td></tr>")
+                h = dh.get((r["id"], d), 0.0)
+                off = status.is_off(d, hol)
+                cls = ("u" if d <= today else "b") if h > 0 else ("o" if off else "")
+                if h > 0 and d <= today:
+                    nu, hu = nu + 1, hu + h
+                elif h > 0:
+                    pl += 1
+                tip = f"{d:%m/%d} · {', '.join(who.get((r['id'], d), []))} · {round(h, 1):g}h" if h > 0 else f"{d:%m/%d}"
+                cells.append(f"<i class='{cls}{' t' if d == today else ''}{' w' if d in mon else ''}' title='{html.escape(tip)}'>"
+                             f"{f'{round(h, 1):g}' if h > 0 else ''}</i>")
+            nxt = sorted((b for b in bs if b["start"] > today), key=lambda b: b["start"])
+            cur = [b for b in bs if b["start"] <= today <= b["end"]]
+            note = (f"{html.escape(bar_name(cur[0]['company']))} ~{cur[0]['end']:%m.%d}" if cur else
+                    (f"다음 {nxt[0]['start']:%m.%d} {html.escape(bar_name(nxt[0]['company']))}" if nxt else ""))
+            sub = html.escape(r["center"]) if not kid else ""
+            body.append(f"<tr class='{'kid' if kid else ''}'><td class='nm' title='{html.escape(r['full'])}'><b>{nm}</b>"
+                        f"<small><span class='bd' style='background:{bg};color:{fg}'>{lab}</span>{note or sub}</small></td>"
+                        f"<td><div class='dg' style='--nd:{len(days)}'>{''.join(cells)}</div></td>"
+                        f"<td class='days'>{nu}일<small>{round(hu, 1):g}h{f' · 예약 {pl}일' if pl else ''}</small></td></tr>")
         if quiet:
             chips = "".join(f"<span title='{html.escape(r['full'])}'>{html.escape(r['name'])}</span>" for r in quiet)
-            body.append(f"<tr class='qt'><td><span class='bd' style='background:{ST_COL['idle'][0]};color:{ST_COL['idle'][1]}'>비어 있음</span></td>"
-                        f"<td colspan='6'><div class='chips'><b>{len(quiet)}대</b>{chips}</div></td></tr>")
+            body.append(f"<tr class='qt'><td colspan='3'><div class='chips'><b>이 기간 안 쓴 장비 {len(quiet)}대</b>{chips}</div></td></tr>")
     st.markdown(ST_CSS, unsafe_allow_html=True)
     st.markdown(f"<div class='sx-tiles' style='--nt:{len(tiles)}'>{''.join(tiles)}</div>", unsafe_allow_html=True)
     per = f"{w0.month}월" if (w1 - w0).days > 7 else "이번 주"
     st.markdown(
-        f"<div class='sx'><table><colgroup><col style='width:92px'><col><col style='width:150px'><col style='width:170px'>"
-        f"<col style='width:150px'><col style='width:34%'><col style='width:70px'></colgroup>"
-        f"<thead><tr><th>상태</th><th>장비</th><th>센터</th><th>지금 사용</th><th>다음 예약</th>"
-        f"<th class='stp'><div style='--nd:{len(days)}'>{head_days}</div></th><th>{per} 사용일</th></tr></thead>"
+        f"<div class='sx'><table><colgroup><col style='width:280px'><col><col style='width:92px'></colgroup>"
+        f"<thead><tr><th>장비</th><th class='dh'><div class='dg' style='--nd:{len(days)}'>{head_days}</div></th><th>{per} 사용</th></tr></thead>"
         f"<tbody>{''.join(body)}</tbody></table></div>", unsafe_allow_html=True)
-    st.markdown("<div class='sx-leg'><span><i style='background:#4A6B5D'></i>쓴 날</span>"
-                "<span><i style='background:#E8C98C'></i>예약된 날</span>"
-                "<span><i style='background:#F7F5F0;box-shadow:inset 0 0 0 1px #EEEBE4'></i>주말·공휴일</span>"
+    st.markdown("<div class='sx-leg'><span><i style='background:#4A6B5D'></i>쓴 날 (숫자 = 그날 시간)</span>"
+                "<span><i style='background:#EED6A4'></i>예약된 날</span>"
+                "<span><i style='background:#FAF9F6;box-shadow:inset 0 0 0 1px #EFECE6'></i>주말·공휴일</span>"
                 "<span><i style='outline:2px solid #D97757;outline-offset:-2px'></i>오늘</span></div>", unsafe_allow_html=True)
 
 
