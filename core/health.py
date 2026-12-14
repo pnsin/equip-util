@@ -168,33 +168,39 @@ def run(logs: pd.DataFrame, eq: pd.DataFrame, ch: pd.DataFrame, companies: pd.Da
     # 같은 장비·같은 업체가 기간이 겹치게 따로 들어간 것 (다른 경로로 두 번 입력했을 수 있음)
     k["skey"] = [to_str(sv) or f"#{i}" for sv, i in zip(k["series"], k["id"])]
     over_ids: set = set()
-    for _, g in k[k["company"] != ""].groupby(["eid", "company"]):
-        if g["skey"].nunique() < 2:
+    dup_ids = set(dup["id"])  # 2026-12-14 속도: 줄마다 다시 만들지 않게 한 번만
+    # 2026-12-14 속도: pandas 묶음(groupby)마다 표를 만들지 않고 줄 목록으로 (결과는 같음, 0.5초 → 수십 ms)
+    grp: dict = {}
+    kc = k[k["company"] != ""]
+    for r in zip(kc["eid"], kc["company"], kc["start_date"], kc["end_date"], kc["id"], kc["skey"]):
+        grp.setdefault((r[0], r[1]), []).append(r)
+    for g in grp.values():
+        if len({r[5] for r in g}) < 2:
             continue
-        g = g.sort_values(["start_date", "id"]).to_dict("records")
+        g.sort(key=lambda r: (r[2], r[4]))
         for i, r in enumerate(g):
             for q in g[i + 1:]:
-                if q["start_date"] > r["end_date"]:
+                if q[2] > r[3]:
                     break
-                if q["skey"] != r["skey"] and q["id"] not in set(dup["id"]):
-                    over_ids.update((r["id"], q["id"]))
+                if q[5] != r[5] and q[4] not in dup_ids:
+                    over_ids.update((r[4], q[4]))
     add("overlap", NOTE, "같은 장비·같은 업체 실적의 기간이 겹침",
         "시료를 나눠 넣은 것이면 괜찮아요. 같은 일을 두 번 입력했다면 하나를 지워 주세요.",
         ok[ok["id"].isin(over_ids)].sort_values(["eid", "start_date"]))
 
     # 2026-11-24 점검: 세부장비 시간은 주장비에 더해지므로, 주장비와 그 세부장비에 같은 기간 실적이 따로 있으면 두 번 셀 수 있음
     anc_pairs: set = set()
-    by_e = {e: g for e, g in ok.groupby("eid")}
-    for e, g in by_e.items():
+    # 2026-12-14 속도: 줄마다 표를 거르지 않고 (세부장비 줄 × 주장비 줄) 겹침을 한 번에 비교 (결과는 같음)
+    by_e = {e: (g["start_date"].to_numpy(), g["end_date"].to_numpy(), g["id"].to_numpy()) for e, g in ok.groupby("eid")}
+    for e, (gs, ge, gid) in by_e.items():
         for a in _chain(e, parent)[1:]:
-            pg = by_e.get(a)
-            if pg is None:
+            pa = by_e.get(a)
+            if pa is None:
                 continue
-            for r in g.itertuples():
-                hit = pg[(pg["start_date"] <= r.end_date) & (pg["end_date"] >= r.start_date)]
-                if len(hit):
-                    anc_pairs.add(r.id)
-                    anc_pairs.update(hit["id"])
+            ps, pe, pid = pa
+            hit = (ps[None, :] <= ge[:, None]) & (pe[None, :] >= gs[:, None])
+            anc_pairs.update(gid[hit.any(axis=1)].tolist())
+            anc_pairs.update(pid[hit.any(axis=0)].tolist())
     add("parent_child", NOTE, "주장비와 그 세부장비에 같은 기간 실적",
         "세부장비 시간은 주장비에 더해져요. 같은 일을 주장비와 세부장비에 한 번씩 넣었다면 두 번 세어져요. 다른 일이면 괜찮아요.",
         ok[ok["id"].isin(anc_pairs)].sort_values(["start_date", "eid"]))
@@ -278,14 +284,17 @@ def fee_without_usage(ledger: pd.DataFrame, logs: pd.DataFrame, eq: pd.DataFrame
     num = lambda v: "".join(c for c in to_str(v) if c.isdigit())  # noqa: E731
     lg = logs.assign(cat=logs["equip_id"].map(lambda v: cats.get(int(v), report.OTHER)),
                      b=[num(b) or brn_of.get(to_str(c), "") for b, c in zip(logs["brn"], logs["company"])])
+    # 2026-12-14 속도: 매출장 줄마다 실적 표 전체를 거르지 않고, (분류, 사업자번호)별 날짜만 모아 비교 (결과는 같음)
+    by_key = {k: (g["start_date"].to_numpy(), g["end_date"].to_numpy()) for k, g in lg.groupby(["cat", "b"], sort=False)}
     out = []
     for r, c in zip(fl.to_dict("records"), report.ledger_cats(fl)):
         if c in (report.OTHER, report.CHECK):
             continue
         t = pd.Timestamp(r["tax_date"])
-        hit = lg[(lg["cat"] == c) & (lg["b"] == num(r["brn"])) & (lg["start_date"] <= t + pd.Timedelta(days=31))
-                 & (lg["end_date"] >= t - pd.Timedelta(days=200))]
-        if hit.empty:
+        se = by_key.get((c, num(r["brn"])))
+        hit = se is not None and bool(((se[0] <= (t + pd.Timedelta(days=31)).to_datetime64())
+                                      & (se[1] >= (t - pd.Timedelta(days=200)).to_datetime64())).any())
+        if not hit:
             out.append({"ID": int(r["id"]), "장비": c, "시작일": r["tax_date"], "종료일": r["tax_date"],
                         "업체": to_str(r["company"]), "시간": 0.0,
                         "내용": f"{to_str(r['item'])} · {int(r['supply'] or 0):,}원"})

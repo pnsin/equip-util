@@ -22,7 +22,7 @@ import streamlit as st
 
 from core import db, rules, seed
 from core import period as per
-from core.calc import expand_daily
+from core.calc import expand_daily, expand_daily_raw
 from core.period import kr_holidays
 
 WEEK = "월화수목금토일"
@@ -76,7 +76,7 @@ def device_logs(logs: pd.DataFrame, eq: pd.DataFrame, eid: int) -> pd.DataFrame:
 def _rec_days(r: dict, mode: str) -> tuple[dict, list]:
     """실적 한 건 → ({날짜: 그날 시간·사용료}, [시간이 안 나뉘는 날 = 주말 제외 실적의 주말·공휴일])."""
     row = pd.DataFrame([r])
-    dd = expand_daily(row, mode)
+    dd = expand_daily_raw(row, mode)
     share = {d.date(): (float(h), float(f)) for d, h, f in zip(dd["day"], dd["hours"], dd["fee"])}
     s, e = db.to_date(r["start_date"]), db.to_date(r.get("end_date")) or db.to_date(r["start_date"])
     if e is None or e < s:

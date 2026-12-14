@@ -183,6 +183,22 @@ NAV_COLORS = [("#5B6CFF", "#E9EBFF"), ("#E0628F", "#FDE8F0"), ("#17936A", "#DFF5
               ("#D9821A", "#FDEFD9"), ("#8B5CF6", "#EFE8FE"), ("#5F6B85", "#ECEFF5")]
 
 
+_LATE: dict = {}  # 화면을 다 그린 뒤 채울 '데이터 점검 (n)' 메뉴 자리
+
+
+def _late_badge() -> None:
+    """화면을 다 그린 뒤 데이터 점검 건수를 세어 메뉴 글자를 고침 (실패해도 화면은 그대로)."""
+    slot, p = _LATE.pop("slot", None), _LATE.pop("page", None)
+    if slot is None:
+        return
+    try:
+        n = health_view.badge()
+    except Exception:  # noqa: BLE001
+        return
+    st.session_state["_chk_n"] = n
+    slot.page_link(p, label=p.title + (f" ({n})" if n else ""))
+
+
 def sidebar(local: bool) -> None:
     with st.sidebar:
         ui_style.sidebar_brand()
@@ -193,11 +209,19 @@ def sidebar(local: bool) -> None:
             for p in pages:
                 label = p.title
                 if p.url_path == "check":  # 확인할 실적이 있으면 메뉴에 건수 (2026-11-20)
+                    # 2026-12-14 속도: 저장 직후처럼 아직 안 센 때는 화면을 먼저 그리고, 건수는 화면 뒤에 셈 (_late_badge)
                     try:
-                        n_chk = health.summary(health_view.findings())[0]
-                        label += f" ({n_chk})" if n_chk else ""
+                        n_chk = health_view.badge_ready()
                     except Exception:  # noqa: BLE001 - 점검이 실패해도 메뉴는 그대로
-                        pass
+                        n_chk = 0
+                    if n_chk is None:
+                        n_chk = st.session_state.get("_chk_n", 0)
+                        _LATE["slot"] = st.empty()
+                        _LATE["page"] = p
+                    st.session_state["_chk_n"] = n_chk
+                    label += f" ({n_chk})" if n_chk else ""
+                    (_LATE["slot"] if "slot" in _LATE else st).page_link(p, label=label)
+                    continue
                 st.page_link(p, label=label)  # 2026-11-10 아이콘 없이 글자만 (깔끔하게)
                 css.append(f'[data-testid="stSidebar"] a[href="{p.url_path}"] {{--nc:{fg};--nb:{bg};}}')
         # 지금 화면 메뉴 강조 (Streamlit 은 aria-current 를 달지 않아 주소로 고름)
@@ -250,3 +274,4 @@ if check_password():
         st.session_state["_page"] = pg.url_path
     common.conflict_notice()
     pg.run()
+    _late_badge()

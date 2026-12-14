@@ -77,8 +77,7 @@ def kr_holidays(years) -> set[dt.date]:
         return set()
 
 
-@st.cache_data(ttl=3600, max_entries=16, show_spinner=False)
-def expand_daily(logs: pd.DataFrame, mode: str = "spread", caps: dict | None = None) -> pd.DataFrame:
+def expand_daily_raw(logs: pd.DataFrame, mode: str = "spread", caps: dict | None = None) -> pd.DataFrame:
     """실적을 날짜별 시간으로 나눕니다.
 
     caps = {장비ID: 하루 최대 시간 또는 (하루 최대 시간, 묶음ID)} 이면 (충방전기) 챔버·채널이 여러 개 돌아도
@@ -123,6 +122,11 @@ def expand_daily(logs: pd.DataFrame, mode: str = "spread", caps: dict | None = N
         df = cap_daily(df, caps, hol)
     df["day"] = pd.to_datetime(df["day"])
     return df
+
+
+# 실적 전체처럼 큰 표는 캐시 (같은 표면 다시 나누지 않음). 실적 한두 건은 캐시 열쇠를 만드는 게 더 오래 걸려
+# (2026-12-14 측정: 한 건 8ms vs 바로 계산 1ms 안쪽) 화면에서 한 건씩 나눌 때는 expand_daily_raw 를 씀. 결과는 같음.
+expand_daily = st.cache_data(ttl=3600, max_entries=16, show_spinner=False)(expand_daily_raw)
 
 
 def cap_daily(df: pd.DataFrame, caps: dict, hol: set | None = None) -> pd.DataFrame:
