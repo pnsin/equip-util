@@ -25,7 +25,8 @@ from views.entry_grid import _BG as COMP_BG, company_color, is_inner
 SPANS = {"1주": 110, "1달": 30}  # 하루 최소 px
 WEEKDAY = "월화수목금토일"
 NAME_W = 300
-LOOK = "B"  # 2026-12-11 시안: A = 한 줄 막대(기간·하루 시간 같은 줄), B = 두 줄 막대
+LOOK = "B"
+TAGS = True  # 시안 C: 이름 칸 오른쪽에 오늘 상태  # 2026-12-11 시안: A = 한 줄 막대(기간·하루 시간 같은 줄), B = 두 줄 막대
 
 # 2026-12-11 사용자: 1주·1달 · 이동 버튼 좌우로 넉넉하게, 엑셀로 내려받기 글자 버튼
 WIDE_CSS = """<style>
@@ -68,6 +69,10 @@ CSS = """<style>
 .tl2 .bar.b1 {height: 26px; border-radius: 7px;}
 .tl2 .bar.b1 span.cn {line-height: 26px; font-weight: 700;}
 .tl2 .bar.b1 small.pd {line-height: 26px; font-variant-numeric: tabular-nums;}
+.tl2 .nm em.tg {font-style: normal; font-size: .66rem; font-weight: 700; border-radius: 999px; padding: 1px 7px; margin-left: 6px; white-space: nowrap;}
+.tl2 .dv.kid .nm small em.tg {margin-left: 0;}
+.tl2 .nm em.tg-now {background: #EBF2EE; color: #3E5D50;}
+.tl2 .nm em.tg-soon {background: #FBF1DE; color: #8A5A12;}
 .tl2 .bar span.cs, .tl2 .bar small.ph {display: none;}
 .tl2 .bar.b1, .tl2 .bar.b2 {padding: 0 1px;}
 .tl2 .bar.b1 span.cn, .tl2 .bar.b2 span.cn, .tl2 .bar.b2 small.pd {padding-left: 7px;}
@@ -189,6 +194,7 @@ CSS = """<style>
   .tl2 .hd .wk span {text-align: center; line-height: 1.15;}
   .tl2 .hd .wk em {display: block; font-size: .6rem;}  /* 휴대폰: (n주차)는 아래 줄 */
   .tl2 .bar small.pd {display: none;}
+  .tl2 .nm em.tg {display: none;}
   .tl2 .bar {padding: 0 4px;}
   .es-idle .ig {grid-template-columns: 1fr;}
   .es-idle .k {height: auto;}
@@ -313,7 +319,7 @@ def _bar2(b: dict, w0: dt.date, w1: dt.date, today: dt.date, hol: set, lane: int
     name = bar_name(b["company"])
     sname = name.replace(" ", "")[:4]
     when = status_span(b, today).replace(" ", "")
-    sub = when + (f" · {hl}" if one and hl else (f" · 하루 {hl}" if hl else ""))
+    sub = (f"{hl} · " if one and hl else (f"하루 {hl} · " if hl else "")) + when  # 시간 먼저 (좁으면 날짜가 줄어듦)
     hsub = hl if one or not hl else f"{hl}/일"
     out = out.replace("class='bar ", "class='bar " + ("b2" if LOOK == "B" else "b1") + " ", 1)
     out = re.sub(r"top:\d+px'", f"top:{y0 + lane * pitch}px'", out, count=1)
@@ -323,6 +329,16 @@ def _bar2(b: dict, w0: dt.date, w1: dt.date, today: dt.date, hol: set, lane: int
                  f"<span class='cn'>{html.escape(name)}</span><span class='cs'>{html.escape(sname)}</span>"
                  f"<small class='pd'>{sp}{html.escape(sub)}</small><small class='ph'>{html.escape(hsub)}</small></div>", out)
     return out
+
+
+def _today_tag(bs: list[dict], today: dt.date) -> str:
+    """이름 칸 오른쪽 오늘 상태 (2026-12-14 시안 C): 사용 중 / 다음 m.d / 없음."""
+    if not bs:
+        return ""
+    if any(b["start"] <= today <= b["end"] for b in bs):
+        return "<em class='tg tg-now'>사용 중</em>"
+    nxt = [b["start"] for b in bs if b["start"] > today]
+    return f"<em class='tg tg-soon'>다음 {min(nxt).month}.{min(nxt).day}</em>" if nxt else ""
 
 
 def week_no(mon: dt.date) -> int:
@@ -427,16 +443,18 @@ def _device_board(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
             nk = n_kids.get(rt, 0)
             sub = " · ".join(x for x in (head["center"], f"세부 {nk}" if nk else "") if x)
             bars, h = lane_html(own, 14)
+            tag = _today_tag(own, today) if TAGS else ""
             out.append(f"<div class='r dv{'' if own else ' nob'}'><div class='nm' title='{html.escape(head['full'])}'>"
-                       f"<b><span class='sd d-{dot(fam_bars[rt])}'></span>{html.escape(head['name'])}</b><small>{html.escape(sub)}</small></div>"
+                       f"<b><span class='sd d-{dot(fam_bars[rt])}'></span>{html.escape(head['name'])}</b><small>{html.escape(sub)}{tag}</small></div>"
                        f"<div class='ln' style='height:{h}px'>{bars}</div></div>")
             for x in xs[1:]:
                 bs = by_eq.get(x["id"], [])
                 if not bs:  # 이 기간에 실적이 없는 세부장비는 줄을 만들지 않음 (세부 n 으로만)
                     continue
                 bars, h = lane_html(bs)
+                tag = _today_tag(bs, today) if TAGS else ""
                 out.append(f"<div class='r dv kid' style='--dp:{max(x['depth'] - 1, 0)}'><div class='nm' title='{html.escape(x['full'])}'>"
-                           f"<b>{html.escape(x['name'])}</b></div><div class='ln' style='height:{h}px'>{bars}</div></div>")
+                           f"<b>{html.escape(x['name'])}</b>{f'<small>{tag}</small>' if tag else ''}</div><div class='ln' style='height:{h}px'>{bars}</div></div>")
     st.markdown(
         f"<div class='tl2' style='--nw:{NAME_W}px;--n:{span};--md:{md}px'><div class='tl2-in'>"
         f"<div class='cols'>{''.join(cols)}</div>"
