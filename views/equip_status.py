@@ -56,11 +56,13 @@ CSS = """<style>
 .st-key-es_nav button {min-height: 34px; padding: 0 10px;}
 .st-key-es_span {flex: none; width: auto !important;}
 .st-key-cb_edit {margin-top: .8rem;}
+.stElementContainer:has([data-testid=stMarkdownContainer] > style:only-child) {display: none;}
+.tl2 {margin-top: 0 !important;}
 .tl2 {background: var(--panel); border-radius: 18px; overflow-x: auto; padding: 4px 0 10px; margin-top: .3rem;}
 .tl2-in {position: relative; min-width: calc(var(--nw) + var(--n) * var(--md));}
 .tl2 .cols {position: absolute; top: 0; bottom: 0; left: var(--nw); right: 0; pointer-events: none;}
-.tl2 .cols i {position: absolute; top: 72px; bottom: 0;}
-.tl2 .cols i.wl {top: 6px; width: 0; border-left: 1px solid #E0DCD3;}
+.tl2 .cols i {position: absolute; top: 56px; bottom: 0;}
+.tl2 .cols i.wl {top: 3px; width: 0; border-left: 1px solid #E0DCD3;}
 .tl2 .cols i.dl {width: 0; border-left: 1px solid #F0EDE6;}
 .tl2 .cols i.wl {border-left-color: #D8D1C4 !important;}
 .tl2 .r.dv:hover {background: rgba(217,119,87,.035);}
@@ -73,7 +75,7 @@ CSS = """<style>
 .tl2.vis .r.dv:not(.kid) {border-top: 1.5px solid #D3CCBE;}
 .tl2.vis .grpw {margin-top: 0; border-top: 3px solid var(--gc); background: color-mix(in srgb, var(--gc) 10%, #FFFFFF);}
 .tl2.vis .grpw.first {margin-top: 0;}
-.tl2.vis .grpw .grp {font-size: 1rem; color: var(--gc); padding: 11px 20px;}
+.tl2.vis .grpw .grp {font-size: 1rem; color: var(--gc); padding: 6px 20px;}
 .tl2.vis .grpw .grp i {width: 12px; height: 12px; border-radius: 3px;}
 .tl2.vis .grpw .grp span {color: #55514A;}
 .tl2.vis .grpw .grp span em {color: var(--gc); font-weight: 750;}
@@ -86,14 +88,14 @@ CSS = """<style>
 .tl2.vis .r.dv > .nm {min-height: 52px; box-sizing: border-box; padding-top: 4px; padding-bottom: 4px;}
 .tl2.vis .r.dv .ln {min-height: 52px;}
 .tl2.vis .chx .ln {min-height: 0;}
-.tl2.vis .cols i.dl {top: 40px;}
+.tl2.vis .cols i.dl {top: 24px;}
 .tl2.vis .grpw {background: color-mix(in srgb, var(--gc) 10%, transparent);}
 .tl2.vis .grpw .grp {background: color-mix(in srgb, var(--gc) 10%, var(--panel)); padding-right: 16px;}
 .tl2.vis .cols i.dl {border-left: 1px solid #E3DED4;}
 .tl2.vis .cols i.wl {border-left: 2px solid #B8AE9C !important; margin-left: -1px;}
 .tl2 .r.dv:hover .nm {background: color-mix(in srgb, #D97757 3.5%, var(--panel));}
 .tl2 .cols i.off {background: rgba(120,104,72,.06);}
-.tl2 .cols i.tw {top: 4px; background: rgba(217,119,87,.045); box-shadow: inset 2px 0 0 rgba(217,119,87,.38), inset -2px 0 0 rgba(217,119,87,.38);}
+.tl2 .cols i.tw {top: 2px; background: rgba(217,119,87,.045); box-shadow: inset 2px 0 0 rgba(217,119,87,.38), inset -2px 0 0 rgba(217,119,87,.38);}
 .tl2 .cols i.td {background: rgba(217,119,87,.13); box-shadow: inset 1px 0 0 rgba(217,119,87,.5), inset -1px 0 0 rgba(217,119,87,.5);}
 .tl2 .r {display: grid; grid-template-columns: var(--nw) 1fr; position: relative;}
 .tl2 .nm {position: sticky; left: 0; z-index: 2; background: var(--panel); padding: 6px 14px 6px 20px; min-width: 0;
@@ -103,15 +105,16 @@ CSS = """<style>
 .tl2 .nm .sd {display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; background: #DCD8CE;}
 .tl2 .nm .sd.d-now {background: #4A6B5D; box-shadow: 0 0 0 3px rgba(74,107,93,.18);}
 .tl2 .nm .sd.d-soon {background: #D4A359;}
-.tl2 .hd {height: 72px; border-bottom: 1px solid #E0DCD3;}
+.tl2 .hd {height: 56px; border-bottom: 1px solid #E0DCD3;}
+.tl2 .hd .nm.mo {font-size: 1.05rem; font-weight: 750; color: var(--ink); text-align: center; align-items: center; letter-spacing: -.01em;}
 .tl2 .hd .dy small {display: block; font-size: .64rem; line-height: 1.15; font-weight: 600; color: #55514A;}
 .tl2 .hd .ln {position: relative;}
-.tl2 .hd .wk {position: absolute; top: 6px; font-size: .76rem; color: #2A2825; font-weight: 700; white-space: nowrap; display: flex; justify-content: center;}
+.tl2 .hd .wk {position: absolute; top: 3px; font-size: .76rem; color: #2A2825; font-weight: 700; white-space: nowrap; display: flex; justify-content: center;}
 .tl2 .hd .wk em {font-style: normal;}
 .tl2 .hd .wk.tw span {background: #F6DED3; color: #A9472A; border-radius: 999px; padding: 1px 9px; margin-top: -2px;}
 .tl2 .hd .wk.r {justify-content: flex-end; padding-right: 4px;}
 .tl2 .hd .wk.l {justify-content: flex-start; padding-left: 4px;}
-.tl2 .hd .dy {position: absolute; bottom: 7px; font-size: .72rem; color: #2A2825; font-weight: 600; text-align: center;}
+.tl2 .hd .dy {position: absolute; bottom: 3px; font-size: .72rem; color: #2A2825; font-weight: 600; text-align: center;}
 .tl2 .hd .dy.off, .tl2 .hd .dy.off small {color: #B23A22; font-weight: 700;}
 .tl2 .hd .dy.td small {color: #fff;}
 .tl2 .hd .dy.td b {display: block; margin: 0 2px; border-radius: 6px; padding: 1px 0; background: #D97757; color: #fff; font-weight: 700;}
@@ -195,9 +198,8 @@ CSS = """<style>
   .tl2 .nm {padding-left: 14px;}
   .tl2 .grp {padding-left: 14px;}
   .tl2 .grp span {font-size: .7rem;}
-  .tl2 .hd .wk {font-size: .66rem; top: 4px;}
+  .tl2 .hd .wk {font-size: .66rem; top: 3px;}
   .tl2 .hd .wk span {text-align: center; line-height: 1.15;}
-  .tl2 .hd .wk em {display: block; font-size: .6rem;}  /* 휴대폰: (n주차)는 아래 줄 */
   .tl2 .bar small.pd {display: none;}
   .tl2 .bar {padding: 0 4px;}
   .es-idle .ig {grid-template-columns: 1fr;}
@@ -332,6 +334,13 @@ def week_no(mon: dt.date) -> int:
     return mon.isocalendar()[1]
 
 
+def _months(w0: dt.date, w1: dt.date) -> str:
+    """머리 줄 왼쪽 칸의 달 이름: '12월', 달이 걸치면 '11월 · 12월', 해가 바뀌면 '12월 · 2027년 1월'."""
+    if (w0.year, w0.month) == (w1.year, w1.month):
+        return f"{w0.month}월"
+    return f"{w0.month}월 · " + (f"{w1.year}년 " if w1.year != w0.year else "") + f"{w1.month}월"
+
+
 def _frame(w0: dt.date, w1: dt.date, md: int, today: dt.date) -> tuple[set, float, list[str], list[str]]:
     """타임라인 바탕: 주말·공휴일 · 오늘 열 색, 위쪽 날짜 줄."""
     hol = calc.kr_holidays({w0.year, w1.year})
@@ -360,7 +369,7 @@ def _frame(w0: dt.date, w1: dt.date, md: int, today: dt.date) -> tuple[set, floa
         elif not first:  # 날짜 칸 선 (2026-12-11 사용자: 사용 등록 표처럼 막대가 며칠인지 맞춰 보기 쉽게, 아주 옅게)
             cols.append(f"<i class='dl' style='left:{pc(d):.3f}%'></i>")
         wm = d - dt.timedelta(days=d.weekday())  # 이 날이 든 주의 월요일
-        # 주 이름 'n월 n일 (n주차)': 그 주 (보는 기간 안 부분) 가운데. 끝에 걸린 짧은 주는 오른쪽 끝에 붙임.
+        # 주 이름 'n주차' (2026-12-14 사용자: 날짜는 빼고 주차만, 달은 왼쪽 칸에 '12월'): 그 주 (보는 기간 안 부분) 가운데. 끝에 걸린 짧은 주는 오른쪽 끝에 붙임.
         # 기간 첫날이 주 중간이면 (예: 12월 1일 화) 그 앞부분 주도 3일 이상이면 이름을 붙임
         e = min(wm + dt.timedelta(days=6), w1)
         n = sum(1 for k in range((e - d).days + 1) if d + dt.timedelta(days=k) in vis)
@@ -369,7 +378,7 @@ def _frame(w0: dt.date, w1: dt.date, md: int, today: dt.date) -> tuple[set, floa
             # 2일 이하로 짧게 잘린 끝 주만 글자가 잘리지 않게 오른쪽 끝에 붙임
             pos = "c" if n >= 3 else "r"
             tw = " tw" if wm == mon else ""
-            hd.append(f"<div class='wk {pos}{tw}' style='left:{pc(d):.3f}%;width:{n / span * 100:.3f}%'><span>{d.month}월 {d.day}일<em> ({week_no(wm)}주차)</em></span></div>")
+            hd.append(f"<div class='wk {pos}{tw}' style='left:{pc(d):.3f}%;width:{n / span * 100:.3f}%'><span>{week_no(wm)}주차</span></div>")
         if span <= 35:  # 날짜 줄 (1주는 요일도)
             lab = f"{d.day} {WEEKDAY[d.weekday()]}" if span <= 7 else f"{d.day}<small>{WEEKDAY[d.weekday()]}</small>"
             lab = f"<b>{lab}</b>" if d == today else lab
@@ -444,7 +453,7 @@ def _device_board(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
     st.markdown(
         f"<div class='tl2 vis' style='--nw:{NAME_W}px;--n:{len(_vdays(w0, w1))};--md:{md}px'><div class='tl2-in'>"
         f"<div class='cols'>{''.join(cols)}</div>"
-        f"<div class='r hd'><div class='nm'></div><div class='ln'>{''.join(hd)}</div></div>"
+        f"<div class='r hd'><div class='nm mo'>{_months(w0, w1)}</div><div class='ln'>{''.join(hd)}</div></div>"
         + "".join(out) + "</div></div>", unsafe_allow_html=True)
 
     n_idle = sum(len(v) for v in idle.values())
@@ -552,7 +561,7 @@ def _charger_board(center: str, all_open: bool, today: dt.date) -> None:
             "<style>" + "".join(show_css) + "</style>"
             f"<div class='tl2{' all' if all_open else ''} vis' style='--gc:{CATS[CHARGER][1]};--nw:{NAME_W}px;--n:{len(_vdays(w0, w1))};--md:{md}px'><div class='tl2-in'>"
             f"<div class='cols'>{''.join(cols)}</div>"
-            f"<div class='r hd'><div class='nm'></div><div class='ln'>{''.join(hd)}</div></div>"
+            f"<div class='r hd'><div class='nm mo'>{_months(w0, w1)}</div><div class='ln'>{''.join(hd)}</div></div>"
             + "".join(out) + "</div></div>", unsafe_allow_html=True)
     if idle:
         n_ch = sum(int(r["ch_count"] or 0) for _, _, urs in idle for r in urs)
@@ -662,8 +671,8 @@ def render() -> None:
     # 확대 모드: 화면 가득 (2026-12-07 사용자: 글자가 엄청 커질 필요는 없음). 처음엔 1.08배였는데
     # 2026-12-14 사용자: "이 화면 전체 크기를 약 10%만 줄여 주세요, 너무 거대한 느낌" → 이 화면의 표만 10% 작게 (1.08 → 0.97, 작게 보기 1 → 0.9).
     # 다른 메뉴는 그대로. 휴대폰(≤640px)은 원래대로.
-    st.markdown("<style>@media (min-width:641px){.tl2,.es-idle,.es-leg{zoom:%s}}</style>" % (".97" if big else ".9"),
-                unsafe_allow_html=True)
+    # st.html(스타일만) = 화면에 빈 줄을 만들지 않음 (2026-12-14 사용자: 버튼 줄과 표 사이 빈 공간 줄이기)
+    st.html("<style>@media (min-width:641px){.tl2,.es-idle,.es-leg{zoom:%s}}</style>" % (".97" if big else ".9"))
 
     if want == CHARGER:
         with st.container(key="es_chg", horizontal=True, gap="small", vertical_alignment="center"):
