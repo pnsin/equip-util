@@ -34,6 +34,24 @@ def _split() -> tuple[list[dict], list[dict]]:
     return health.split_confirmed(_run(db.data_version()), db.get_settings().get("health_ok") or {})
 
 
+_BADGE: dict = globals().get("_BADGE") or {}  # 데이터 번호 → 메뉴에 보일 '확인할 실적' 건수
+
+
+def badge_ready() -> int | None:
+    """메뉴 건수를 이미 세어 두었으면 그 수, 아직이면 None (2026-12-14 속도: 저장 직후엔 화면부터 그리고 나중에 셈)."""
+    return _BADGE.get(db.data_version())
+
+
+def badge() -> int:
+    ver = db.data_version()
+    if ver not in _BADGE:
+        n = health.summary(findings())[0]
+        if len(_BADGE) > 20:
+            _BADGE.clear()
+        _BADGE[ver] = n
+    return _BADGE[ver]
+
+
 def findings() -> list[dict]:
     """아직 볼 것만 ('확인'한 참고 실적은 빼고). 메뉴의 건수도 이것으로 셈."""
     return _split()[0]

@@ -17,7 +17,7 @@ import streamlit as st
 
 from core import db
 from core import period as per
-from core.calc import expand_daily
+from core.calc import expand_daily_raw
 from core.period import kr_holidays
 from ui_style import zoom_css, zoom_toggle
 
@@ -171,7 +171,7 @@ def build(eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, month: dt.date, group
             comp = db.to_str(first.get("company"))
             # 날짜별 시간 (기간 실적도 칸마다 보이게; 주말 제외 실적은 주말 칸이 비어 있음)
             if period:
-                dd = expand_daily(g, cfg.get("alloc_mode", "spread"))
+                dd = expand_daily_raw(g, cfg.get("alloc_mode", "spread"))
                 per_day = {d.date(): float(h) for d, h in dd.groupby("day")["hours"].sum().items() if h > 0}
             else:
                 per_day = {s: hours}
@@ -656,7 +656,7 @@ def _paste(items: list[dict]) -> None:
         hours = db.to_num(src.get("hours"), 0) or 0
         if per.is_period(src):
             rows = per.series_rows(full, lid)
-            dd = expand_daily(rows, mode)
+            dd = expand_daily_raw(rows, mode)
             dd = dd[dd["day"] == pd.Timestamp(src_day)]
             hours = float(dd["hours"].sum()) if not dd.empty else 0
         if hours <= 0:
@@ -729,7 +729,7 @@ def _cut_plan(full: pd.DataFrame, items: list[dict], mode: str) -> tuple[dict, l
     for rid, days in rm.items():
         row = full[full["id"] == rid]
         r = row.iloc[0].to_dict()
-        dd = expand_daily(row, mode)
+        dd = expand_daily_raw(row, mode)
         dd = dd[dd["hours"] > 0] if (dd["hours"] > 0).any() else dd
         all_days = [d.date() for d in dd["day"]]
         hours = dict(zip(all_days, dd["hours"].astype(float)))

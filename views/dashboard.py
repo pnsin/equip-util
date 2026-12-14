@@ -292,42 +292,19 @@ def _filters(years: list[int]) -> tuple[int, int | None]:
 
 # ── 화면 ─────────────────────────────────────────────────────
 
-def render() -> None:
-    st.markdown(CSS, unsafe_allow_html=True)
+# 2026-12-14 속도: 이 화면의 가동률 숫자는 데이터 번호·연도·월·기준일이 같으면 늘 같으므로 한 번만 계산해 모든 분이 같이 씀
+# (예전엔 열 때마다 실적 표를 날짜별로 펼치고 기간 여섯 개를 다시 계산). 계산식은 그대로.
+@st.cache_data(max_entries=12, show_spinner=False)
+def _numbers(ver: int, year: int, cm: int, cutoff, ye_eff):
     cfg = db.get_settings()
-    logs_all = db.load_logs()
-    eq_all = db.load_equipment()
+    logs = db.load_logs()
+    eq = eq_all = db.load_equipment()
     annual = float(cfg.get("annual_hours") or 2000)
-    today = dt.date.today()
-    years = sorted({d.year for d in logs_all["start_date"].dropna()} | {today.year}) if not logs_all.empty else [today.year]
-
-    year, pick_m = _filters(years)
-    kpi = report.kpi(cfg, year)  # 2026-11-19 설정 › KPI 목표 (연도별)
-    target = float(kpi["util_total"] or 0)
-    cats = report.equip_cats(eq_all)
-    eq, logs = eq_all, logs_all
-    SHORT.clear()
-    SHORT.update(zip(eq_all["id"].astype(int), eq_all["short"]))  # 같은 이름 장비는 'n호기'로
-    if logs_all.empty:
-        empty_state("아직 사용실적이 없습니다", "'장비 사용 등록'에서 입력하거나 '가져오기 · 백업'에서 기존 엑셀을 가져오세요.", "◷")
-
-    this_year = year == today.year
-    cutoff = today if this_year else None
-    ys, ye = dt.date(year, 1, 1), dt.date(year, 12, 31)
-    ye_eff = calc.effective_end(ys, ye, cutoff) if this_year else ye
-    cm = pick_m or (today.month if this_year else 12)  # '이번 달' (월을 고르면 그 달)
-    cq = (cm - 1) // 3 + 1                              # '이번 분기'
-    period = f"{year}년 · {today:%m/%d} 기준" if this_year else f"{year}년"
-    if pick_m:
-        period = f"{year}년 {pick_m}월"
-    months = [f"{m}월" for m in range(1, 13)]
-
+    ys = dt.date(year, 1, 1)
     daily = calc.expand_daily(logs, cfg.get("alloc_mode", "spread"), db.charger_caps())
     ref = dt.date(year, 12, 31)
     tr_m = calc.trend(daily, eq, "월", ref, 12, annual, cutoff, eq_all)
     tr_q = calc.trend(daily, eq, "분기", ref, 4, annual, cutoff, eq_all)
-    m_of = {r["시작"].month: r for r in tr_m.to_dict("records")} if not tr_m.empty else {}
-    q_of = {(r["시작"].month - 1) // 3 + 1: r for r in tr_q.to_dict("records")} if not tr_q.empty else {}
 
     def summ(s, e):
         return calc.equipment_summary(daily, eq, s, e, annual, eq_all)
@@ -347,6 +324,41 @@ def render() -> None:
     m_ref = dt.date(year, cm, 1)
     m_sum, m_tot, pm_tot = cur_and_prev("월", m_ref)
     q_sum, q_tot, pq_tot = cur_and_prev("분기", m_ref)
+    return tr_m, tr_q, year_sum, y_tot, py_tot, m_sum, m_tot, pm_tot, q_sum, q_tot, pq_tot
+
+
+def render() -> None:
+    st.markdown(CSS, unsafe_allow_html=True)
+    cfg = db.get_settings()
+    logs_all = db.load_logs()
+    eq_all = db.load_equipment()
+    today = dt.date.today()
+    years = sorted({d.year for d in logs_all["start_date"].dropna()} | {today.year}) if not logs_all.empty else [today.year]
+
+    year, pick_m = _filters(years)
+    kpi = report.kpi(cfg, year)  # 2026-11-19 설정 › KPI 목표 (연도별)
+    target = float(kpi["util_total"] or 0)
+    cats = report.equip_cats(eq_all)
+    SHORT.clear()
+    SHORT.update(zip(eq_all["id"].astype(int), eq_all["short"]))  # 같은 이름 장비는 'n호기'로
+    if logs_all.empty:
+        empty_state("아직 사용실적이 없습니다", "'장비 사용 등록'에서 입력하거나 '가져오기 · 백업'에서 기존 엑셀을 가져오세요.", "◷")
+
+    this_year = year == today.year
+    cutoff = today if this_year else None
+    ys, ye = dt.date(year, 1, 1), dt.date(year, 12, 31)
+    ye_eff = calc.effective_end(ys, ye, cutoff) if this_year else ye
+    cm = pick_m or (today.month if this_year else 12)  # '이번 달' (월을 고르면 그 달)
+    cq = (cm - 1) // 3 + 1                              # '이번 분기'
+    period = f"{year}년 · {today:%m/%d} 기준" if this_year else f"{year}년"
+    if pick_m:
+        period = f"{year}년 {pick_m}월"
+    months = [f"{m}월" for m in range(1, 13)]
+
+    (tr_m, tr_q, year_sum, y_tot, py_tot, m_sum, m_tot, pm_tot, q_sum, q_tot, pq_tot) = _numbers(
+        db.data_version(), year, cm, cutoff, ye_eff)
+    m_of = {r["시작"].month: r for r in tr_m.to_dict("records")} if not tr_m.empty else {}
+    q_of = {(r["시작"].month - 1) // 3 + 1: r for r in tr_q.to_dict("records")} if not tr_q.empty else {}
 
     ref_day = min(today, (pd.Timestamp(year, cm, 1) + pd.offsets.MonthEnd(0)).date())  # 주간·월간 표의 기준일
     # 2026-11-23 사용자: 다시 설계한 시안 적용 (목표 대비 지금 + 보조 정보 한 줄)

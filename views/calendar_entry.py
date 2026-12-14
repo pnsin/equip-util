@@ -11,7 +11,7 @@ import streamlit as st
 
 from core import chargers as chg, db, rules, seed
 from core import period as per
-from core.calc import expand_daily, kr_holidays
+from core.calc import expand_daily, expand_daily_raw, kr_holidays
 from ui_style import T, page_header
 from views.common import new_company_dialog, num_input
 
@@ -1169,7 +1169,7 @@ def _toggle_pick(day: dt.date, log_id: int) -> None:
         rec = lg.to_dict() | {"id": log_id}
         multi = lg["start_date"] != lg["end_date"]
         if multi:  # 기간 실적은 그날 몫만
-            daily = expand_daily(row, db.get_settings().get("alloc_mode", "spread"))
+            daily = expand_daily_raw(row, db.get_settings().get("alloc_mode", "spread"))
             dd = daily[daily["day"] == pd.Timestamp(day)]
             if not dd.empty:
                 rec.update(hours=round(float(dd["hours"].iloc[0]), 1), fee=round(float(dd["fee"].iloc[0])))

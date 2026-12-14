@@ -374,26 +374,85 @@ class SheetStore:
     def _frame(t: str, values: list[list]) -> pd.DataFrame:
         return _frame(t, values)
 
+    def _keep_order(self, t: str, values: list[list]) -> None:
+        """시트의 줄 순서(ID)를 기억: 다음 저장 때 고칠 줄만 골라 읽는 데 씀 (2026-12-14)."""
+        if not hasattr(self, "_order"):
+            self._order = {}
+        self._order[t] = [str(r[0]).strip() if r else "" for r in values[1:]]
+
     def read_rows(self, t: str) -> tuple[pd.DataFrame, dict[str, int]]:
         """탭 내용과 ID → 행 번호를 요청 한 번으로 (지우기·고치기 전에 따로 두 번 읽지 않게)."""
         values = _call(self.ws[t].get_all_values)
+        self._keep_order(t, values)
         where = {str(r[0]).strip(): i for i, r in enumerate(values, start=1) if i > 1 and r and str(r[0]).strip()}
         return _frame(t, values), where
 
+    def read_some(self, t: str, ids) -> tuple[pd.DataFrame, dict[str, int]]:
+        """2026-12-14 속도: 고치거나 지울 줄만 읽음 (탭 전체 대신 ID 열 + 그 줄들, 보통 구글 요청 한 번).
+        돌려주는 값은 read_rows 와 같음: (그 줄들의 지금 값, 지금 시트의 ID → 행 번호 전체).
+        줄 위치는 기억해 둔 순서로 짐작해 같이 읽고, ID 열로 맞는지 확인해 틀린 줄만 한 번 더 읽음."""
+        from gspread.utils import rowcol_to_a1
+        want = [str(i).strip() for i in ids if str(i).strip()]
+        q = "'" + self.ws[t].title.replace("'", "''") + "'"
+        end = "".join(ch for ch in rowcol_to_a1(1, len(cols(t))) if ch.isalpha())
+        order = getattr(self, "_order", {}).get(t)
+        guess: list[int] = []
+        if order is not None:
+            at: dict[str, int] = {}
+            for i, k in enumerate(order, start=2):
+                at[k] = i  # read_rows 와 같게 같은 ID면 마지막 줄
+            guess = sorted({at[k] for k in want if k in at})
+        res = _call(self.ss.values_batch_get, [f"{q}!A:A"] + [f"{q}!A{r}:{end}{r}" for r in guess])
+        vrs = res.get("valueRanges", [])
+        col = (vrs[0].get("values") or []) if vrs else []
+        self._keep_order(t, col)
+        where = {str(r[0]).strip(): i for i, r in enumerate(col, start=1) if i > 1 and r and str(r[0]).strip()}
+        got = {r: ((vrs[n].get("values") or [[]])[0] if n < len(vrs) else []) for n, r in enumerate(guess, start=1)}
+        rows, miss = {}, []
+        for k in want:
+            r = where.get(k)
+            if r is None:
+                continue  # 시트에 없음 (그 사이 지워짐)
+            row = got.get(r)
+            if row and str(row[0]).strip() == k:
+                rows[k] = row
+            else:
+                miss.append((k, r))
+        if miss:  # 짐작이 틀린 줄(시트를 직접 고쳐 줄이 밀림 등)만 한 번 더
+            res2 = _call(self.ss.values_batch_get, [f"{q}!A{r}:{end}{r}" for _, r in miss])
+            vr2 = res2.get("valueRanges", [])
+            for n, (k, r) in enumerate(miss):
+                row = (vr2[n].get("values") or [[]])[0] if n < len(vr2) else []
+                if row and str(row[0]).strip() == k:
+                    rows[k] = row
+        width = len(cols(t))
+        vals = [heads(t)] + [(list(rows[k]) + [""] * width)[:width] for k in want if k in rows]
+        return _frame(t, vals), where
+
     def read(self, t: str) -> pd.DataFrame:
-        return self._frame(t, _call(self.ws[t].get_all_values))
+        values = _call(self.ws[t].get_all_values)
+        self._keep_order(t, values)
+        return self._frame(t, values)
 
     def read_many(self, ts: list[str]) -> dict[str, pd.DataFrame]:
         """여러 탭을 구글 API 요청 한 번으로 읽습니다 (탭마다 따로 읽으면 그만큼 기다림)."""
         ranges = ["'" + self.ws[t].title.replace("'", "''") + "'" for t in ts]
         res = _call(self.ss.values_batch_get, ranges)
         vrs = res.get("valueRanges", [])
-        return {t: self._frame(t, (vrs[i].get("values", []) if i < len(vrs) else [])) for i, t in enumerate(ts)}
+        out = {}
+        for i, t in enumerate(ts):
+            vals = vrs[i].get("values", []) if i < len(vrs) else []
+            self._keep_order(t, vals)
+            out[t] = self._frame(t, vals)
+        return out
 
     def append(self, t: str, rows: list[list]) -> None:
         tok = _dirty(t)
         if rows:
             _call(self.ws[t].append_rows, rows, value_input_option="RAW", table_range="A1")
+            order = getattr(self, "_order", {}).get(t)
+            if order is not None:  # 아래에 붙음 (빈 줄이 끼어 있으면 짐작이 틀릴 수 있으나 저장 때 ID로 다시 확인함)
+                order.extend(str(r[0]).strip() for r in rows)
         _applied(t, tok, lambda df: _apply_append(t, df, rows))
         _saw(t, rows)
 
@@ -412,6 +471,7 @@ class SheetStore:
         if ws.row_count < len(values):
             _call(ws.add_rows, len(values) - ws.row_count)
         _call(ws.update, values=values, range_name="A1", value_input_option="RAW")
+        self._keep_order(t, [heads(t)] + rows)
 
     def _row_numbers(self, t: str) -> dict[str, int]:
         """지금 시트에 있는 ID → 행 번호 (저장 직전에 다시 읽어 다른 사람이 추가한 행도 반영)."""
@@ -450,6 +510,13 @@ class SheetStore:
                                                     "startIndex": r - 1, "endIndex": r}}} for r in nums]
         if reqs:
             _call(self.ss.batch_update, {"requests": reqs})
+        order = getattr(self, "_order", {}).get(t)
+        if order is not None and nums:
+            for r in nums:  # 아래 줄부터 (번호가 밀리지 않게)
+                if 0 <= r - 2 < len(order):
+                    del order[r - 2]
+        if trash_rows and getattr(self, "_order", {}).get("trash") is not None:
+            self._order["trash"].extend(str(r[0]).strip() for r in trash_rows)
         gone = set(ids)
         _applied(t, tok, lambda df: df[~df["id"].astype(str).str.strip().isin(gone)].reset_index(drop=True))
         _saw(t, gone=ids)
@@ -492,6 +559,11 @@ class CsvStore:
     def read_rows(self, t: str) -> tuple[pd.DataFrame, dict[str, int]]:
         df = self.read(t)
         return df, {str(v).strip(): i + 2 for i, v in enumerate(df["id"]) if str(v).strip()}
+
+    def read_some(self, t: str, ids) -> tuple[pd.DataFrame, dict[str, int]]:
+        df, where = self.read_rows(t)
+        want = {str(i).strip() for i in ids}
+        return df[df["id"].astype(str).str.strip().isin(want)].reset_index(drop=True), where
 
     def update_rows(self, t: str, rows: dict[str, list], where: dict | None = None) -> int:
         df = self.read(t)
@@ -704,16 +776,150 @@ def _seen() -> dict:
         return {}
 
 
-def _note(t: str, df: pd.DataFrame) -> None:
-    """처음 보는 행만 기억 (이미 본 행은 처음 본 값을 그대로 둠)."""
+# 2026-12-14 속도: 화면을 열 때마다 표 전체(실적 1,200여 줄 × 30칸)의 '본 값'을 만들어 두지 않고,
+# 본 표(묶음 안의 표, 서버가 같이 씀)만 가리켜 두었다가 저장할 때 그 줄의 값만 꺼냄 (메뉴 이동·저장 뒤 0.3~0.6초 줄임).
+# 기억하는 내용은 예전과 같음: 줄마다 '처음 본 값' (입력 카드로 연 줄·내가 쓴 줄은 그때 값).
+_IDX: dict = globals().get("_IDX") or {}  # id(표) → (약한 참조, {ID: 줄 위치})
+_FRAMES_KEEP = 8  # 한 화면이 가리켜 둘 표 수 (넘치면 가장 오래된 표는 값으로 바꿔 둠)
+
+
+def _frame_index(df: pd.DataFrame) -> dict:
+    """표의 {ID: 첫 줄 위치} (같은 표는 한 번만 만듦)."""
+    import weakref
+    hit = _IDX.get(id(df))
+    if hit is not None and hit[0]() is df:
+        return hit[1]
+    out: dict = {}
+    for pos, v in enumerate(df["id"].tolist()):
+        k = _norm(v)
+        if k and k not in out:
+            out[k] = pos
+    if len(_IDX) > 64:
+        for key in [key for key, (ref, _) in _IDX.items() if ref() is None] or list(_IDX)[:32]:
+            _IDX.pop(key, None)
+    try:
+        _IDX[id(df)] = (weakref.ref(df), out)
+    except TypeError:
+        pass
+    return out
+
+
+class _Gone:
+    """내가 지운 줄: 그 뒤에 본 표(idx 부터)에서만 다시 찾음."""
+    __slots__ = ("idx",)
+
+    def __init__(self, idx: int):
+        self.idx = idx
+
+
+class SeenMap:
+    """한 탭에 대해 이 세션이 본 값: {ID: 값 묶음} 처럼 씀. 값은 필요할 때 본 표에서 꺼냄."""
+
+    def __init__(self, t: str, explicit: dict | None = None):
+        self.t = t
+        self.explicit: dict = dict(explicit or {})  # 입력 카드로 연 줄·내가 쓴 줄 (본 표보다 먼저)
+        self.frames: list = []  # 본 표 (본 순서대로)
+
+    # 기억에 더하기
+    def add_frame(self, df: pd.DataFrame) -> None:
+        if self.frames and self.frames[-1] is df:
+            return
+        self.frames.append(df)
+        if len(self.frames) > _FRAMES_KEEP:  # 가장 오래된 표는 그 표에서 처음 본 줄의 값으로 바꿔 두고 뺌
+            old = self.frames.pop(0)
+            self.absorb(old, gone_from=0)
+            for v in self.explicit.values():
+                if isinstance(v, _Gone) and v.idx > 0:
+                    v.idx -= 1
+
+    def absorb(self, df: pd.DataFrame, gone_from: int | None = None) -> None:
+        """표의 값을 바로 기억 (아직 기억 없는 줄만). gone_from: 그 표 순서 — 지운 뒤 본 표면 다시 기억."""
+        rows = df.reindex(columns=cols(self.t), fill_value="").values.tolist()
+        for row in rows:
+            k = _norm(row[0])
+            if not k:
+                continue
+            v = self.explicit.get(k)
+            if v is None or (isinstance(v, _Gone) and (gone_from is None or v.idx <= gone_from)):
+                self.explicit[k] = _sig(row)
+
+    def _row_sig(self, df: pd.DataFrame, pos: int) -> tuple:
+        return _sig(df.iloc[[pos]].reindex(columns=cols(self.t), fill_value="").values.tolist()[0])
+
+    def _find(self, k: str, start: int = 0):
+        for df in self.frames[start:]:
+            pos = _frame_index(df).get(k)
+            if pos is not None:
+                return self._row_sig(df, pos)
+        return None
+
+    # dict 처럼
+    def get(self, k, default=None):
+        v = self.explicit.get(k)
+        if isinstance(v, _Gone):
+            got = self._find(k, v.idx)
+        elif v is not None:
+            return v
+        else:
+            got = self._find(k)
+        return default if got is None else got
+
+    def __getitem__(self, k):
+        v = self.get(k)
+        if v is None:
+            raise KeyError(k)
+        return v
+
+    def __contains__(self, k) -> bool:
+        return self.get(k) is not None
+
+    def __setitem__(self, k, v) -> None:
+        self.explicit[k] = v
+
+    def pop(self, k, default=None):
+        v = self.get(k)
+        self.explicit[k] = _Gone(len(self.frames))
+        return default if v is None else v
+
+    def keys(self) -> set:
+        out = {k for k, v in self.explicit.items() if not isinstance(v, _Gone)}
+        for i, df in enumerate(self.frames):
+            for k in _frame_index(df):
+                v = self.explicit.get(k)
+                if v is None or (isinstance(v, _Gone) and i >= v.idx):
+                    out.add(k)
+        return out
+
+    def __iter__(self):
+        return iter(self.keys())
+
+    def __len__(self) -> int:
+        return len(self.keys())
+
+    def __bool__(self) -> bool:
+        return any(not isinstance(v, _Gone) for v in self.explicit.values()) or any(
+            len(_frame_index(df)) for df in self.frames)
+
+
+def _seen_map(t: str) -> SeenMap:
+    seen = _seen()
+    m = seen.get(t)
+    if not isinstance(m, SeenMap):
+        m = SeenMap(t, m)
+        seen[t] = m
+    return m
+
+
+def _note(t: str, df: pd.DataFrame, eager: bool = False) -> None:
+    """처음 보는 행만 기억 (이미 본 행은 처음 본 값을 그대로 둠).
+    eager = 부를 때마다 새 표가 오는 경우(캐시 복사본: 장비 정보 탭)는 값을 바로 기억 (가리켜 둘 표가 쌓이지 않게)."""
     if t in GUARD_SKIP or t not in TABLES or df is None or "id" not in df:
         return
-    seen = _seen()
-    m = seen.setdefault(t, {})
-    for row in df.reindex(columns=cols(t), fill_value="").values.tolist():
-        k = _norm(row[0])
-        if k and k not in m:
-            m[k] = _sig(row)
+    m = _seen_map(t)
+    if eager:
+        m.absorb(df)
+    else:
+        m.add_frame(df)
 
 
 def _note_snapshot() -> None:
@@ -744,7 +950,7 @@ def reset_seen(keep_opened: bool = False) -> None:
         kept = {}
         if keep_opened:
             old = ss.get("_seen") or {}
-            kept = {t: {i: old[t][i] for i in ids if i in old.get(t, {})}
+            kept = {t: {i: old[t][i] for i in ids if old.get(t) is not None and i in old[t]}
                     for t, ids in (ss.get("_seen_keep") or {}).items()}
         else:
             ss.pop("_seen_keep", None)
@@ -758,7 +964,7 @@ def reset_seen(keep_opened: bool = False) -> None:
 
 def mark_seen(t: str, ids) -> None:
     """입력 카드를 새로 열 때: 그 행은 지금 값을 본 것으로 (예전에 기억한 값은 버림)."""
-    m = _seen().setdefault(t, {})
+    m = _seen_map(t)
     want = {_norm(i) for i in ids}
     try:
         keep = _state().setdefault("_seen_keep", {})
@@ -768,10 +974,10 @@ def mark_seen(t: str, ids) -> None:
     df = _tab(t) if t in SNAPSHOT_TABS else (load_info().get(t) if t in INFO_TABS else None)
     if df is None:
         return
-    for row in df.reindex(columns=cols(t), fill_value="").values.tolist():
-        k = _norm(row[0])
-        if k in want:
-            m[k] = _sig(row)
+    idx = _frame_index(df)
+    for k in want:
+        if k in idx:
+            m[k] = m._row_sig(df, idx[k])
 
 
 def seen_ids(t: str) -> set[str] | None:
@@ -786,8 +992,8 @@ def _saw(t: str, rows: list[list] | None = None, gone=None, whole: bool = False)
         return
     seen = _seen()
     if whole:
-        seen[t] = {}
-    m = seen.setdefault(t, {})
+        seen[t] = SeenMap(t)
+    m = _seen_map(t)
     for r in rows or []:
         k = _norm(r[0])
         if k:
@@ -919,7 +1125,7 @@ def precheck(t: str, updates: dict | None = None, deletes=None, clean=None) -> N
     if not (updates or deletes) or not _seen().get(t):
         return
     clean = clean or (_clean_log if t == "usage" else dict)
-    cur = get_store().read(t)
+    cur = get_store().read_some(t, [_norm(i) for i in list(updates or {}) + list(deletes or [])])[0]
     have = {_norm(i): r for i, r in zip(cur["id"], cur.to_dict("records"))}
     writes: dict[str, list | None] = {}
     for rid, vals in (updates or {}).items():
@@ -992,9 +1198,13 @@ def refresh_data() -> None:
     cs.load.clear()
 
 
-def clear_caches() -> None:
-    _snapshot.clear()
-    _SNAP_REF[0] = None
+def clear_caches(keep_snapshot: bool = False) -> None:
+    """keep_snapshot = 시트 묶음은 그대로 두고 화면용 표만 새로 (앱에서 쓴 내용은 묶음에 이미 반영됨)."""
+    if keep_snapshot:
+        refresh_data()
+    else:
+        _snapshot.clear()
+        _SNAP_REF[0] = None
     for f in ("load_rates", "load_quotes"):  # 아래(견적서)에 정의
         if f in globals():
             globals()[f].clear()
@@ -1166,7 +1376,7 @@ def trash_and_delete(t: str, keys: set[str]) -> tuple[pd.DataFrame, list[str], i
     """ID 행을 휴지통에 넣고 지움. 구글 요청 2번 (읽기 1 + 휴지통·지우기 한 번에), 예전엔 4번 (2026-11-18).
     돌려주는 값: (지운 행, 휴지통 ID, 지운 수)."""
     store = get_store()
-    cur, where = store.read_rows(t)
+    cur, where = store.read_some(t, keys)  # 2026-12-14: 지울 줄만 읽음 (탭 전체 대신)
     cur = cur.astype(str)
     _guard(t, cur, {k: None for k in keys})
     gone = cur[cur["id"].str.strip().isin(keys)]
@@ -1196,11 +1406,13 @@ def _apply(step: tuple) -> None:
         store.delete_ids(t, step[2])
     elif kind == "put":  # 고치기 전 값으로
         rows: dict[str, list] = step[2]
-        have = set(store.read(t)["id"].astype(str).str.strip())
-        store.update_rows(t, {k: v for k, v in rows.items() if k in have})
+        _, where = store.read_some(t, list(rows))  # 2026-12-14: 탭 전체 대신 ID 열만 (행 번호도 같이)
+        have = set(where)
+        store.update_rows(t, {k: v for k, v in rows.items() if k in have}, where=where)
         store.append(t, [v for k, v in rows.items() if k not in have])
     elif kind == "readd":  # 지운 것 되살리기
-        have = set(store.read(t)["id"].astype(str).str.strip())
+        _, where = store.read_some(t, [])
+        have = set(where)
         store.append(t, [r for r in step[2] if str(r[0]).strip() not in have])
         if step[3]:
             store.delete_ids("trash", step[3])
@@ -1219,7 +1431,8 @@ def undo_last() -> str | None:
     entry = stack.pop()
     for step in reversed(entry["steps"]):
         _apply(step)
-    clear_caches()
+    # 2026-12-14 속도: 되돌린 내용은 쓰면서 묶음에 바로 반영되므로 시트 전체를 다시 읽지 않음 (약 2초 줄임)
+    clear_caches(keep_snapshot=True)
     log("되돌리기", "", entry["label"])
     return entry["label"]
 
@@ -1334,11 +1547,12 @@ def load_info() -> dict[str, pd.DataFrame]:
     """장비 정보 화면에서만 읽는 네 탭 (사진이 커서 다른 화면의 묶음 읽기에는 넣지 않음)."""
     out = _load_info()
     for t, df in out.items():  # 이 화면이 본 값 기억 (동시에 고치기 막기)
-        _note(t, df)
+        _note(t, df, eager=True)
     return out
 
 
-@st.cache_data(ttl=120, show_spinner=False)
+# 2026-12-14 속도: 2분 → 30분 (다른 표와 같게). 앱에서 고치면 바로 새로 읽고, 시트를 직접 고친 건 ?reload=1 이나 30분 뒤
+@st.cache_data(ttl=1800, show_spinner=False)
 def _load_info() -> dict[str, pd.DataFrame]:
     out = get_store().read_many(list(INFO_TABS))
     for t, df in out.items():
@@ -2381,7 +2595,8 @@ def update_logs(changes: dict[int, dict]) -> int:
     if not changes:
         return 0
     store = get_store()
-    df, where = store.read_rows("usage")  # 내용과 행 번호를 한 번에 (예전엔 두 번 읽음)
+    # 내용과 행 번호를 한 번에 (2026-12-14: 탭 전체 대신 고칠 줄만)
+    df, where = store.read_some("usage", [str(int(i)) for i in changes])
     names = _equip_names()
     now = dt.datetime.now().replace(microsecond=0)
     ids = df["id"].astype(str).str.strip()

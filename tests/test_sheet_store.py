@@ -82,7 +82,15 @@ class FakeSS:
         for r in ranges:
             title, _, rng = r.partition("!")
             vals = self.tabs[title.strip("'").replace("''", "'")].values
-            out.append({"values": vals[:1] if rng == "1:1" else [list(x) for x in vals]})
+            if rng == "1:1":
+                out.append({"values": vals[:1]})
+            elif rng == "A:A":
+                out.append({"values": [[x[0]] if x and x[0] != "" else [] for x in vals]})
+            elif rng:  # 'A5:AD5' 한 줄
+                n = int(rng.split(":")[0][1:])
+                out.append({"values": [list(vals[n - 1])] if n <= len(vals) else []})
+            else:
+                out.append({"values": [list(x) for x in vals]})
         return {"valueRanges": out}
 
     def batch_update(self, body):
@@ -136,12 +144,13 @@ def test_save_edit_delete_request_counts(sheet):
     ss.calls.clear()
     db.update_logs({int(ids[0]): {"hours": 7}})
     db.load_logs()
-    assert ss.calls == ["get_all_values", "ws.batch_update"]  # 예전: 읽기 2 + 쓰기 1 + 다시 읽기 1
+    # 2026-12-14: 탭 전체 대신 ID 열 + 고칠 줄만 한 번에 읽음 (예전: 읽기 2 + 쓰기 1 + 다시 읽기 1)
+    assert ss.calls == ["values_batch_get", "ws.batch_update"]
 
     ss.calls.clear()
     assert db.delete_logs([int(ids[1])]) == 1
     logs = db.load_logs()
-    assert ss.calls == ["get_all_values", "ss.batch_update"]  # 예전: 읽기 2 + 휴지통 1 + 지우기 1 + 다시 읽기 1
+    assert ss.calls == ["values_batch_get", "ss.batch_update"]  # 예전: 읽기 2 + 휴지통 1 + 지우기 1 + 다시 읽기 1
     assert list(logs["hours"]) == [7]
     assert len(ss.tabs[db.TABLES["trash"][0]].values) == 2  # 휴지통에 한 줄
     # 시트 실제 내용과 화면용 묶음이 같음
@@ -161,3 +170,49 @@ def test_header_mismatch_still_detected(monkeypatch):
     with pytest.raises(db.StorageError):
         db.SheetStore({"x": 1}, "sid")
 
+
+
+def test_read_some_checks_rows_moved_outside_app(sheet):
+    """시트를 직접 고쳐 줄이 밀려도(맨 위에 줄 끼워 넣기 등) 고칠 줄을 ID로 다시 찾아 엉뚱한 줄을 고치지 않음."""
+    ss, store = sheet
+    db._snapshot()
+    rec = dict(equip_id=1, start_date=dt.date(2026, 7, 1), end_date=dt.date(2026, 7, 1), hours=2,
+               purpose="시험", usage_type="내부", company="업체A")
+    db.insert_logs([rec, dict(rec, hours=3), dict(rec, hours=4)], "tester")
+    tab = ss.tabs[db.TABLES["usage"][0]].values
+    ids = [r[0] for r in tab[1:]]
+    # 앱 밖에서 맨 위에 다른 줄을 끼워 넣음 → 앱이 기억한 줄 위치가 하나씩 밀림
+    extra = [str(x) for x in db._rows("usage", [dict(rec, id="999", hours=9)])[0]]
+    tab.insert(1, extra)
+    ss.calls.clear()
+    db.update_logs({int(ids[1]): {"hours": 8}})
+    assert ss.calls == ["values_batch_get", "values_batch_get", "ws.batch_update"]  # 짐작이 틀린 줄만 한 번 더
+    by_id = {r[0]: r for r in tab[1:]}
+    h = db.cols("usage").index("hours")
+    assert by_id[ids[1]][h] == "8" and by_id[ids[0]][h] == "2" and by_id[ids[2]][h] == "4" and by_id["999"][h] == "9"
+    # 지우기도 ID로 찾은 줄만
+    assert db.delete_logs([int(ids[2])]) == 1
+    assert [r[0] for r in tab[1:]] == ["999", ids[0], ids[1]]
+    # 다음 고치기는 다시 한 번에 (줄 위치를 새로 기억함)
+    ss.calls.clear()
+    db.update_logs({int(ids[0]): {"hours": 5}})
+    assert ss.calls == ["values_batch_get", "ws.batch_update"]
+    assert {r[0]: r for r in tab[1:]}[ids[0]][h] == "5"
+
+
+def test_undo_does_not_reread_whole_sheet(sheet):
+    ss, store = sheet
+    db._snapshot()
+    rec = dict(equip_id=1, start_date=dt.date(2026, 7, 1), end_date=dt.date(2026, 7, 1), hours=2,
+               purpose="시험", usage_type="내부", company="업체A")
+    db.insert_logs([rec], "tester")
+    rid = int(ss.tabs[db.TABLES["usage"][0]].values[1][0])
+    db.update_logs({rid: {"hours": 6}})
+    ss.calls.clear()
+    assert db.undo_last()
+    assert "get_all_values" not in ss.calls and ss.calls.count("values_batch_get") == 1
+    assert list(db.load_logs()["hours"]) == [2]
+    assert db.undo_last()  # 추가도 되돌림
+    assert db.load_logs().empty
+    fresh = store.read("usage")
+    assert fresh.empty
