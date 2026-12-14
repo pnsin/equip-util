@@ -2113,7 +2113,7 @@ def charger_family(eq: pd.DataFrame | None = None, ch: pd.DataFrame | None = Non
     """충방전기 + 충방전기를 세부장비로 둔 상위 장비 (예: 'MV급 배터리 구동시험 시스템', '이동형 충방전기').
 
     2026-11-20: 시험파트 자료처럼 어느 충방전기인지 모르고 상위 장비에 넣은 실적도 달력에서 '시험(충방전)'으로 보이게.
-    입력 카드의 장비 고르기·가동률 계산은 charger_ids 를 그대로 씀.
+    입력 카드의 장비 고르기는 charger_ids 를 그대로 씀. 가동률 하루 8시간 규칙(charger_caps)은 이 묶음 전체에 적용 (2026-12-14).
     """
     eq = load_equipment() if eq is None else eq
     ids = charger_ids(eq, ch)
@@ -2137,7 +2137,9 @@ def charger_caps() -> dict[int, tuple[float, int]]:
     lim = float(to_num(get_settings().get("charger_day_max"), CHARGER_DAY_MAX) or CHARGER_DAY_MAX)
     eq = load_equipment()
     root = dict(zip(eq["id"].astype(int), eq["root_id"])) if "root_id" in eq else {}
-    return {i: (lim, int(root.get(i, i)) if pd.notna(root.get(i, i)) else i) for i in charger_ids(eq)}
+    # 2026-12-14 사용자: 어느 충방전기인지 모르고 상위 장비(예: 배터리 완제품 활성화/평가 시스템)에 넣은 실적도
+    # 챔버 안 채널을 합산하지 않도록 같은 하루 8시간 규칙을 적용 (같은 묶음 = 맨 위 주장비).
+    return {i: (lim, int(root.get(i, i)) if pd.notna(root.get(i, i)) else i) for i in charger_family(eq)}
 
 
 def chamber_ids(v) -> list[int]:
