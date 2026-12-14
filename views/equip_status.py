@@ -30,6 +30,7 @@ LOOK = ""  # 2026-12-14: 막대 모양은 지금 그대로 (A/B 두 줄 막대 �
 TAGS = False
 VIEW = "막대"  # '표' = 현황표 시안
 VIS = True  # 2026-12-14 사용자: 지금 모습 그대로, 눈에 더 잘 보이게 = 막대 색은 구분 색(진하게), 구분 띠·왼쪽 색 줄로 나눔
+ROW_H = 52  # 칸 채우기: 장비 한 줄 높이 (주장비·세부 모두 같게)
 LNH = "min-height" if VIS else "height"  # 막대 줄 높이: 칸 채우기면 이름 칸 높이까지 늘어남
 
 # 2026-12-11 사용자: 1주·1달 · 이동 버튼 좌우로 넉넉하게, 엑셀로 내려받기 글자 버튼
@@ -97,9 +98,9 @@ CSS = """<style>
 .tl2.vis .r.dv .nm {box-shadow: inset 4px 0 0 var(--gc);}
 .tl2.vis .r.dv.kid .nm {box-shadow: inset 4px 0 0 color-mix(in srgb, var(--gc) 35%, #FFFFFF);}
 .tl2.vis .r.dv:not(.kid) {border-top: 1.5px solid #D3CCBE;}
-.tl2.vis .grpw {margin-top: 26px; border-top: 3px solid var(--gc); background: color-mix(in srgb, var(--gc) 10%, #FFFFFF);}
+.tl2.vis .grpw {margin-top: 0; border-top: 3px solid var(--gc); background: color-mix(in srgb, var(--gc) 10%, #FFFFFF);}
 .tl2.vis .grpw.first {margin-top: 0;}
-.tl2.vis .grpw .grp {font-size: 1rem; color: var(--gc); padding: 11px 20px; background: transparent;}
+.tl2.vis .grpw .grp {font-size: 1rem; color: var(--gc); padding: 11px 20px;}
 .tl2.vis .grpw .grp i {width: 12px; height: 12px; border-radius: 3px;}
 .tl2.vis .grpw .grp span {color: #55514A;}
 .tl2.vis .grpw .grp span em {color: var(--gc); font-weight: 750;}
@@ -109,6 +110,12 @@ CSS = """<style>
 .tl2.vis .r.dv .bar {align-items: center; flex-wrap: nowrap;}
 .tl2.vis .r.dv .bar em.bx {display: flex; flex-wrap: wrap; align-content: flex-start; height: 24px; overflow: hidden; width: 100%; min-width: 0; font-style: normal;}
 .tl2.vis .chx .bar em.bx {height: 20px;}
+.tl2.vis .r.dv > .nm {min-height: 52px; box-sizing: border-box; padding-top: 4px; padding-bottom: 4px;}
+.tl2.vis .r.dv .ln {min-height: 52px;}
+.tl2.vis .chx .ln {min-height: 0;}
+.tl2.vis .cols i.dl {top: 40px;}
+.tl2.vis .grpw {background: color-mix(in srgb, var(--gc) 10%, transparent);}
+.tl2.vis .grpw .grp {background: color-mix(in srgb, var(--gc) 10%, var(--panel)); padding-right: 16px;}
 .tl2.vis .cols i.dl {border-left: 1px solid #E3DED4;}
 .tl2.vis .cols i.wl {border-left: 2px solid #B8AE9C !important; margin-left: -1px;}
 .tl2 .r.dv:hover .nm {background: color-mix(in srgb, #D97757 3.5%, var(--panel));}
@@ -349,7 +356,7 @@ def _lanes(bs: list[dict], w0: dt.date, w1: dt.date, today: dt.date, hol: set, d
         html_ = "".join(re.sub(r"top:\d+px'>(.*)</div>$", f"top:calc(100% * {ln} / {L});height:calc(100% / {L})'><em class='bx'>\\1</em></div>",
                                _bar(b, w0, w1, today, hol, ln, y0), count=1)
                         for ln, xs in enumerate(lanes) for b in xs)
-        return html_, max(38, 30 * L)
+        return html_, max(ROW_H, 26 * L)  # 줄 높이 모두 같게 (2026-12-14 사용자)
     html_ = "".join(_bar(b, w0, w1, today, hol, ln, y0) for ln, xs in enumerate(lanes) for b in xs)
     return html_, 2 * y0 + 24 + 30 * max(len(lanes) - 1, 0)
 
