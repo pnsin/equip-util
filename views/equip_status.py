@@ -518,6 +518,15 @@ ST_CSS = """<style>
 .sx tr.qt .chips {display: flex; flex-wrap: wrap; gap: 6px; align-items: center;}
 .sx tr.qt .chips b {font-size: .74rem; color: #55514A; margin-right: 4px;}
 .sx tr.qt .chips span {font-size: .72rem; background: #F1EFEA; color: #3A3833; border-radius: 999px; padding: 3px 10px;}
+.sx tbody tr td:first-child {box-shadow: inset 5px 0 0 var(--gc, transparent);}
+.sx tr.gh td {box-shadow: inset 5px 0 0 var(--gc);}
+.sx .dg i.u {background: color-mix(in srgb, var(--gc) 82%, #fff);}
+.sx .dg i.b {background: color-mix(in srgb, var(--gc) 16%, #fff); color: var(--gc); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--gc) 45%, #fff);}
+.sx tr.hd td {border-top: 2px solid #E2DDD2;}
+.sx tr.gh + tr.hd td {border-top: none;}
+.sx tr.hd td.nm b::before {content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--gc); margin-right: 7px; vertical-align: 1px;}
+.sx tr.gh td {font-size: .95rem; padding: 10px 16px; color: var(--gc);}
+.sx tr.gh td span {color: #55514A;}
 .sx-leg {display: flex; gap: 16px; justify-content: center; font-size: .74rem; color: #55514A; margin-top: 10px; flex-wrap: wrap;}
 .sx-leg i {display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 5px;}
 </style>"""
@@ -587,7 +596,7 @@ def _status_table(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
             kid = r["id"] != r["root"]
             nm = html.escape(r["name"])
             if r["head"] and not r["own"]:
-                body.append(f"<tr class='hd'><td class='nm' title='{html.escape(r['full'])}'><b>{nm}</b>"
+                body.append(f"<tr class='hd' style='--gc:{gc}'><td class='nm' title='{html.escape(r['full'])}'><b>{nm}</b>"
                             f"<small>{html.escape(r['center'])}</small></td><td></td><td></td></tr>")
                 continue
             bs = by_all.get(r["id"], [])
@@ -610,13 +619,13 @@ def _status_table(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
             note = (f"{html.escape(bar_name(cur[0]['company']))} ~{cur[0]['end']:%m.%d}" if cur else
                     (f"다음 {nxt[0]['start']:%m.%d} {html.escape(bar_name(nxt[0]['company']))}" if nxt else ""))
             sub = html.escape(r["center"]) if not kid else ""
-            body.append(f"<tr class='{'kid' if kid else ''}'><td class='nm' title='{html.escape(r['full'])}'><b>{nm}</b>"
+            body.append(f"<tr class='{'kid' if kid else ''}' style='--gc:{gc}'><td class='nm' title='{html.escape(r['full'])}'><b>{nm}</b>"
                         f"<small><span class='bd' style='background:{bg};color:{fg}'>{lab}</span>{note or sub}</small></td>"
                         f"<td><div class='dg' style='--nd:{len(days)}'>{''.join(cells)}</div></td>"
                         f"<td class='days'>{nu}일<small>{round(hu, 1):g}h{f' · 예약 {pl}일' if pl else ''}</small></td></tr>")
         if quiet:
             chips = "".join(f"<span title='{html.escape(r['full'])}'>{html.escape(r['name'])}</span>" for r in quiet)
-            body.append(f"<tr class='qt'><td colspan='3'><div class='chips'><b>이 기간 안 쓴 장비 {len(quiet)}대</b>{chips}</div></td></tr>")
+            body.append(f"<tr class='qt' style='--gc:{gc}'><td colspan='3'><div class='chips'><b>이 기간 안 쓴 장비 {len(quiet)}대</b>{chips}</div></td></tr>")
     st.markdown(ST_CSS, unsafe_allow_html=True)
     st.markdown(f"<div class='sx-tiles' style='--nt:{len(tiles)}'>{''.join(tiles)}</div>", unsafe_allow_html=True)
     per = f"{w0.month}월" if (w1 - w0).days > 7 else "이번 주"
@@ -624,8 +633,9 @@ def _status_table(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
         f"<div class='sx'><table><colgroup><col style='width:280px'><col><col style='width:92px'></colgroup>"
         f"<thead><tr><th>장비</th><th class='dh'><div class='dg' style='--nd:{len(days)}'>{head_days}</div></th><th>{per} 사용</th></tr></thead>"
         f"<tbody>{''.join(body)}</tbody></table></div>", unsafe_allow_html=True)
-    st.markdown("<div class='sx-leg'><span><i style='background:#4A6B5D'></i>쓴 날 (숫자 = 그날 시간)</span>"
-                "<span><i style='background:#EED6A4'></i>예약된 날</span>"
+    st.markdown("<div class='sx-leg'><span><i style='background:#7A766E'></i>쓴 날 (진한 색, 숫자 = 그날 시간)</span>"
+                "<span><i style='background:#F1EFEA;box-shadow:inset 0 0 0 1.5px #B9B4AA'></i>예약된 날 (옅은 색)</span>"
+                "<span>색 = 구분 (시험(환경)·시험(충방전)·제조·분석)</span>"
                 "<span><i style='background:#FAF9F6;box-shadow:inset 0 0 0 1px #EFECE6'></i>주말·공휴일</span>"
                 "<span><i style='outline:2px solid #D97757;outline-offset:-2px'></i>오늘</span></div>", unsafe_allow_html=True)
 
