@@ -659,8 +659,11 @@ def render() -> None:
                            file_name=f"{today.year}_장비 가동률_{tag}_{today:%y%m%d}.xlsx",
                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     zoom_css("es_zoom", big)
-    if big:  # 확대 모드: 화면 가득 + 아주 조금만 크게 (2026-12-07 사용자: 글자가 엄청 커질 필요는 없음)
-        st.markdown("<style>@media (min-width:641px){.tl2,.es-idle,.es-leg{zoom:1.08}}</style>", unsafe_allow_html=True)
+    # 확대 모드: 화면 가득 (2026-12-07 사용자: 글자가 엄청 커질 필요는 없음). 처음엔 1.08배였는데
+    # 2026-12-14 사용자: "이 화면 전체 크기를 약 10%만 줄여 주세요, 너무 거대한 느낌" → 이 화면의 표만 10% 작게 (1.08 → 0.97, 작게 보기 1 → 0.9).
+    # 다른 메뉴는 그대로. 휴대폰(≤640px)은 원래대로.
+    st.markdown("<style>@media (min-width:641px){.tl2,.es-idle,.es-leg{zoom:%s}}</style>" % (".97" if big else ".9"),
+                unsafe_allow_html=True)
 
     if want == CHARGER:
         with st.container(key="es_chg", horizontal=True, gap="small", vertical_alignment="center"):
