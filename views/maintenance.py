@@ -43,7 +43,7 @@ CSS = """<style>
   border-radius: 12px; font-weight: 700; box-shadow: 0 3px 10px rgba(217, 119, 87, .25);}
 .st-key-mt_tools .st-key-mt_add button p, .st-key-mt_tools .st-key-mt_add button span {color: #fff !important; font-weight: 700;}
 .st-key-mt_tools .st-key-mt_add button:hover {filter: brightness(.96);}
-[data-testid='stMarkdownContainer'] p.mt-lb {font-size: .72rem !important; font-weight: 700 !important; color: #55514A; margin: 0 0 -.5rem;}
+[data-testid='stMarkdownContainer'] p.mt-lb {font-size: .72rem !important; font-weight: 700 !important; color: #55514A !important; margin: -.7rem 0 -.5rem;}
 .st-key-mt_subpick [data-testid='stPopoverButton'] {justify-content: flex-start; text-align: left;}
 .st-key-mt_subpick button {justify-content: space-between; font-weight: 400; background: var(--panel); border: 1px solid #DCD8CE; border-radius: 11px; min-height: 40px;}
 .st-key-mt_subpick button p {font-size: .82rem; text-align: left;}

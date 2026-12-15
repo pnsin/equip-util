@@ -423,7 +423,7 @@ def render() -> None:
     if right is None:
         return
     with right, st.container(key="pk_panel"):
-        if pick_card_head("실적 등록" if rid == "new" else "활동 고치기", "새로 입력" if rid == "new" else "선택한 활동 고치기"):
+        if pick_card_head("실적 등록" if rid == "new" else "활동 고치기", "" if rid == "new" else "선택한 활동 고치기"):
             _close()
             st.rerun()
         with st.container(key="pk_form"):

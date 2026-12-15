@@ -590,6 +590,29 @@ div[class*="st-key-numr_"] input {text-align: center; font-weight: 700; padding:
   color: var(--accent) !important; box-shadow: 0 1px 4px rgba(25,25,24,.15); border: none !important;}
 .st-key-pk_form div[class*="st-key-pk_mode_"] [data-testid="stButtonGroup"] button p {font-weight: 700 !important; font-size: .84rem !important; color: var(--muted) !important;}
 .st-key-pk_form div[class*="st-key-pk_mode_"] [data-testid="stButtonGroup"] button[aria-checked="true"] p {color: var(--accent) !important;}
+
+/* 2026-12-15 사용자: 나머지 입력 카드도 '장비 사용 등록' 카드처럼 — 고르기 알약 줄은 카드 폭에 맞춰 같은 너비로 고르게,
+   안 고른 알약도 연한 바탕으로 버튼처럼 보이게, 제목 아래 '새로 입력' 없음 */
+@media (min-width: 641px) {
+  .st-key-pk_form [data-testid="stButtonGroup"] > div:has(> button):not(:has(> button:nth-of-type(7))) {
+    display: grid !important; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px !important; width: 100% !important; max-width: none !important;}
+}
+@media (max-width: 640px) {
+  .st-key-pk_form [data-testid="stButtonGroup"] > div:has(> button):not(:has(> button:nth-of-type(5))) {
+    display: grid !important; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px !important; width: 100% !important; max-width: none !important;}
+}
+.st-key-pk_head:not(:has(.pk-n)) {align-items: center !important;}
+.st-key-pk_form [data-testid="stElementContainer"]:has(> [data-testid="stButtonGroup"]):not([class*="st-key-pk_mode_"]),
+.st-key-pk_form [data-testid="stButtonGroup"] {width: 100% !important;}
+.st-key-pk_form [data-testid="stButtonGroup"] button {background: #F5F2EC !important; height: 32px !important; padding: 0 8px !important; width: 100%;}
+.st-key-pk_form [data-testid="stButtonGroup"] button:hover {background: rgba(217,119,87,0.14) !important;}
+.st-key-pk_form [data-testid="stButtonGroup"] button p {font-size: .8rem !important; white-space: nowrap;}
+.st-key-pk_form [data-testid="stButtonGroup"] button[aria-checked="true"] {background: #D97757 !important;}
+/* 단기/장기 같은 스위치(pk_mode_)는 장비 사용 등록처럼 회색 띠 안 흰 알약 그대로 */
+.st-key-pk_form div[class*="st-key-pk_mode_"] [data-testid="stButtonGroup"] > div:has(> button) {display: flex !important; width: auto; gap: 0 !important;}
+.st-key-pk_form div[class*="st-key-pk_mode_"] [data-testid="stButtonGroup"] {width: fit-content;}
+.st-key-pk_form div[class*="st-key-pk_mode_"] [data-testid="stButtonGroup"] button {background: transparent !important; width: auto; height: 30px !important; padding: 0 22px !important;}
+.st-key-pk_form div[class*="st-key-pk_mode_"] [data-testid="stButtonGroup"] button[aria-checked="true"] {background: var(--panel) !important;}
 </style>"""
 
 
@@ -634,9 +657,10 @@ def close_cards() -> None:
 
 
 def pick_card_head(title: str, sub: str, key: str = "pk_close") -> bool:
-    """오른쪽 입력 카드 머리 (제목 + 작은 주황 부제 + 닫기). 닫기를 누르면 True."""
+    """오른쪽 입력 카드 머리 (제목 + 작은 주황 부제 + 닫기). 닫기를 누르면 True. sub 가 비면 제목만."""
     with st.container(key="pk_head", horizontal=True, vertical_alignment="top"):
-        st.markdown(f"<div class='pk-h'><span class='pk-d'>{title}</span><span class='pk-n'>{sub}</span></div>",
+        sub_html = f"<span class='pk-n'>{sub}</span>" if sub else ""
+        st.markdown(f"<div class='pk-h'><span class='pk-d'>{title}</span>{sub_html}</div>",
                     unsafe_allow_html=True, width="stretch")
         return st.button("", icon=":material/close:", key=key, help="닫기")
 
@@ -768,7 +792,8 @@ def pick_table(view: pd.DataFrame, key: str, *, column_config: dict, column_orde
             row = part.iloc[0]
             with card_at.container(key="pk_panel"):
                 title = add_label if n_new else (str(row.get(name_col)) if not _blank(row.get(name_col)) else "고치기")
-                if pick_card_head(title, "새로 입력" if n_new else "선택한 줄 고치기"):
+                # 2026-12-15 사용자: 새 줄 카드는 '새로 입력' 글씨 없이 제목만
+                if pick_card_head(title, "" if n_new else "선택한 줄 고치기"):
                     ss[f"{key}_ver"] = ver + 1
                     st.rerun()
                 with st.container(key="pk_form"):
