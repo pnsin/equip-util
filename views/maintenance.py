@@ -16,7 +16,7 @@ import streamlit as st
 
 from core import db, maint_export
 from ui_style import page_header
-from views.common import center_counts, center_pick, in_center, num_input, pick_done, pick_table
+from views.common import center_pick, in_center, num_input, pick_done, pick_table
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 COLS = {"id": "id", "date": "date", "year": "연도", "equip": "장비", "sub": "세부장비", "fail_date": "고장일",
@@ -91,10 +91,7 @@ def render() -> None:
     # 2026-12-10 사용자: 찾기 칸은 짧게, '기록 추가'는 칸 안에 크게, 옆에 같은 크기 '엑셀로 내려받기' (CS·교육 활동과 같은 줄)
     # 2026-12-10 사용자: 센터 버튼과 찾기·기록 추가·엑셀을 크기를 줄여 한 줄로
     with st.container(key="mt_tools", horizontal=True, vertical_alignment="center"):
-        eqc = db.equip_centers(eq)
-        yr_rows = df[df["year"] == year]
-        center = center_pick("maint_center", counts=center_counts(
-            [eqc.get(int(e)) if pd.notna(e) else "" for e in yr_rows["equip_id"]]))
+        center = center_pick("maint_center")
         st.space("stretch")
         q = st.text_input("검색", placeholder="장비·고장·업체로 찾기", key="maint_q",
                           label_visibility="collapsed", icon=":material/search:", width=200)
