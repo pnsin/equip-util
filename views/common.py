@@ -444,68 +444,6 @@ def _as_text(cfg: dict) -> dict:
     return out
 
 
-def _blank(v) -> bool:
-    if isinstance(v, (list, tuple, dict)):
-        return False
-    try:
-        return v is None or bool(pd.isna(v))
-    except (TypeError, ValueError):
-        return False
-
-
-def card_form(row: pd.Series, key: str, fields: list[str], cfg: dict, disabled=None) -> dict:
-    """표 한 줄을 세로 입력 카드로 (2026-12-15 사용자: 장비 사용 등록 카드와 같은 모양, 두 칸씩 나란히).
-
-    칸 모양은 표의 column_config 를 따름: 고르기 → 고르기 상자, 숫자 → 숫자 칸, 날짜 → 날짜 칸, 체크 → 켜기/끄기.
-    """
-    out = {}
-    locked = set(disabled) if isinstance(disabled, (list, tuple, set)) else set()
-    show = [f for f in fields if f in row.index]
-    for n in range(0, len(show), 2):
-        cols = st.columns(2)
-        for col, f in zip(cols, show[n:n + 2]):
-            c = cfg.get(f) or {}
-            c = c if isinstance(c, dict) else {}
-            tc = c.get("type_config") or {}
-            t = tc.get("type", "text")
-            v = row.get(f)
-            lab = c.get("label") or f
-            kw = {"key": f"{key}_f{n}_{f}", "help": c.get("help"), "disabled": f in locked or bool(c.get("disabled"))}
-            with col:
-                if t == "selectbox":
-                    opts = list(tc.get("options") or [])
-                    if not _blank(v) and v not in opts:
-                        opts = [v] + opts
-                    out[f] = st.selectbox(lab, opts, index=None if _blank(v) else opts.index(v),
-                                          placeholder="고르기", **kw)
-                elif t == "number":
-                    x = pd.to_numeric(v, errors="coerce")
-                    step = tc.get("step")
-                    whole = step is not None and float(step).is_integer()
-                    conv = (lambda a: int(a)) if whole else float
-                    out[f] = st.number_input(
-                        lab, min_value=None if tc.get("min_value") is None else conv(tc["min_value"]),
-                        max_value=None if tc.get("max_value") is None else conv(tc["max_value"]),
-                        step=conv(step) if step is not None else None,
-                        value=None if pd.isna(x) else conv(x), placeholder="", **kw)
-                elif t == "date":
-                    d = None if _blank(v) else pd.Timestamp(v).date()
-                    out[f] = st.date_input(lab, d, format="YYYY.MM.DD", **kw)
-                elif t == "checkbox":
-                    out[f] = st.toggle(lab, bool(v) if not _blank(v) else False, **kw)
-                elif t == "multiselect":
-                    opts = [o["value"] if isinstance(o, dict) else o for o in tc.get("options") or []]
-                    cur = list(v) if isinstance(v, (list, tuple)) else ([] if _blank(v) else [v])
-                    out[f] = st.multiselect(lab, opts + [o for o in cur if o not in opts], default=cur,
-                                            placeholder="여러 개 골라도 돼요", **kw)
-                elif t in ("text", "link"):
-                    txt = st.text_input(lab, "" if _blank(v) else str(v), **kw)
-                    out[f] = txt.strip() or None
-                else:  # 그림 등: 카드에서는 고치지 않고 그대로
-                    out[f] = v
-    return out
-
-
 def pick_table(view: pd.DataFrame, key: str, *, column_config: dict, column_order: list[str], name_col: str,
                mask=None, height: int | None = None, can_add: bool = True, add_label: str = "새로 추가",
                edit_order: list[str] | None = None, disabled: list[str] | None = None,
@@ -520,8 +458,8 @@ def pick_table(view: pd.DataFrame, key: str, *, column_config: dict, column_orde
     누르면 반영한 표 자리에 '고른 줄'(view 그대로)을 돌려줍니다. extra_ui()는 그 버튼 줄 바로 위에 그림.
     add_at: '새로 추가' 버튼을 놓을 자리 (표 위 줄에 미리 만든 st.container). 없으면 표 아래.
     edit_at: 고치는 칸(저장·취소 상자)을 놓을 자리 (예: 표 위에 미리 만든 st.container). 없으면 표 아래.
-    edit_top(row, key) → {열: 값}: 한 줄만 고칠 때 표 대신(또는 위에) 그리는 입력 칸 (예: 유지보수 입력 카드).
-    돌려준 열은 아래 표에서 빼고 그 값으로 저장합니다. 모든 열을 돌려주면 표는 그리지 않습니다.
+    edit_top(row, key) → {열: 값}: 한 줄만 고칠 때 표 위에 따로 그리는 고르기 칸 (예: 장비 → 세부장비).
+    돌려준 열은 아래 표에서 빼고 그 값으로 저장합니다.
     """
     ss = st.session_state
     tname = table  # 저장할 탭 이름 (아래 table 은 화면 표)
@@ -550,14 +488,11 @@ def pick_table(view: pd.DataFrame, key: str, *, column_config: dict, column_orde
         part = pd.concat([view.loc[sel], blank]) if n_new else view.loc[sel]
         with (edit_at or st.container()).container(border=True, key=f"{key}_editbox"):
             ekey = f"{key}_edit_{ver}_{'_'.join(map(str, sel))}_{n_new}"
-            # 2026-12-15 사용자: 한 줄을 추가·고칠 때는 모든 메뉴에서 '장비 사용 등록'처럼 칸이 세로로 놓인 입력 카드
-            # (여러 줄을 한꺼번에 고를 때만 표)
-            fields = edit_order or [c for c in column_order if c in part.columns]
-            top = (edit_top or (lambda r, k: card_form(r, k, fields, column_config, disabled)))(part.iloc[0], ekey) \
-                if len(part) == 1 else None
-            left = [c for c in (edit_order or [c for c in column_order if c in part.columns]) if c not in (top or {})]
-            ed = st.data_editor(part, key=ekey, hide_index=True, width="stretch", column_order=left,
-                                column_config=column_config, disabled=disabled or False) if left else part.copy()
+            top = edit_top(part.iloc[0], ekey) if edit_top and len(part) == 1 else None
+            ed = st.data_editor(part, key=ekey, hide_index=True, width="stretch",
+                                column_order=[c for c in (edit_order or [c for c in column_order if c in part.columns])
+                                              if c not in (top or {})],
+                                column_config=column_config, disabled=disabled or False)
             for c, v in (top or {}).items():
                 ed[c] = v
             if sel and extra_ui:
