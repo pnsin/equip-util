@@ -890,7 +890,8 @@ _CHIP_SVG = ('<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke
 
 
 # 2026-12-15 노신: EquipHub 로고 = 본인이 가져온 그림(EquipHub + 장비 운영 허브) 그대로. 다시 그리지 말 것.
-# 흰 바탕만 투명으로, 바깥 여백만 잘라냄. 주황색 안은 static/equiphub_logo_orange.png (비교용 보관).
+# 흰 바탕만 투명으로, 바깥 여백만 잘라냄. 2026-12-15 주황색 로고로 다시 교체, 위 EquipHub 글자만 위아래 12.5% 늘림.
+# 남색 안(원래 비율)은 static/equiphub_logo_navy.png 로 보관.
 BRAND_WORD_PATH = os.path.join(_DIR, "static", "equiphub_logo.png")
 
 
