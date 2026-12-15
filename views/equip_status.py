@@ -26,7 +26,8 @@ from views.entry_grid import is_inner
 SPANS = {"1주": 110, "1달": 30}  # 하루 최소 px
 WEEKDAY = "월화수목금토일"
 from ui_style import NAME_W  # 이름 칸 폭 = 장비 사용 등록 표와 같게 (2026-12-15)
-ROW_H = 40  # 2026-12-15 사용자: 장비 사용 등록 표와 같은 줄 높이·글씨·칸 폭 (52 → 40, 배율 .97 → 1, 주말 숨기기 기본 켬).
+ROW_H = 36  # 2026-12-15 사용자 두 번째: 조금 더 작게 (40 → 36, 약 10%).
+# 2026-12-15 사용자: 장비 사용 등록 표와 같은 줄 높이·글씨·칸 폭 (52 → 40, 배율 .97 → 1, 주말 숨기기 기본 켬).
 # 장비 한 줄 높이 (2026-12-14 사용자: 주장비·세부 모두 같게, 쓴 날짜 칸은 위아래 꽉 채워 색칠)
 
 # 2026-12-11 사용자: 1주·1달 · 이동 버튼 좌우로 넉넉하게, 엑셀로 내려받기 글자 버튼
@@ -83,9 +84,9 @@ CSS = """<style>
 .tl2.vis .r.dv .bar {align-items: center; flex-wrap: nowrap;}
 .tl2.vis .r.dv .bar em.bx {display: flex; flex-wrap: wrap; align-content: flex-start; height: 24px; overflow: hidden; width: 100%; min-width: 0; font-style: normal;}
 .tl2.vis .chx .bar em.bx {height: 20px;}
-.tl2.vis .r.dv > .nm {min-height: 40px; box-sizing: border-box; padding-top: 4px; padding-bottom: 4px;}
-.tl2.vis .r.dv .ln {min-height: 40px;}
-@media (min-width:641px){.tl2 .nm b {font-size: 13px;} .tl2 .hd .dy {font-size: 13px;} .tl2 .hd .dy small {font-size: 11px;} .tl2 .bar {font-size: 12px;}}
+.tl2.vis .r.dv > .nm {min-height: 36px; box-sizing: border-box; padding-top: 4px; padding-bottom: 4px;}
+.tl2.vis .r.dv .ln {min-height: 36px;}
+@media (min-width:641px){.tl2 .nm b {font-size: 12px;} .tl2 .hd .dy {font-size: 12px;} .tl2 .hd .dy small {font-size: 10px;} .tl2 .bar {font-size: 11px;} .tl2 .hd {height: 50px;} .tl2 .grpw .grp {padding: 5px 20px; font-size: .92rem;}}
 .tl2.vis .chx .ln {min-height: 0;}
 .tl2.vis .cols i.dl {top: 24px;}
 .tl2.vis .grpw {background: color-mix(in srgb, var(--gc) 10%, transparent);}

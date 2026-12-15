@@ -1111,7 +1111,7 @@ def zoom_toggle(key: str) -> bool:
 # 막대 색은 여기서만 정함 — 장비 사용 등록 표·장비 가동 현황·충방전기 막대 모두 bar_colors 를 씀.
 BAR_INNER = ("#FBEBE1", "#9A4A26")  # (바탕, 글씨)
 BAR_OUTER = ("#F0EAF6", "#5B3F7A")
-NAME_W = 300  # 일정 표 왼쪽 이름 칸 폭: 장비 사용 등록·장비 가동 현황 같게
+NAME_W = 270  # 2026-12-15 사용자: 조금 더 작게 (300 → 270). 일정 표 왼쪽 이름 칸 폭: 장비 사용 등록·장비 가동 현황 같게
 
 
 def bar_colors(inner: bool) -> tuple[str, str]:

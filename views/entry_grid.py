@@ -417,7 +417,7 @@ table.eg{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%
 .eg-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .eg-note{font-size:12px;color:#736F66}
 /* 2026-12-15 사용자: 장비 가동 현황 표와 같은 크기로 조금 작게 (줄 43 → 40px, 글씨 14 → 13) */
-@media (min-width:641px){.eg-root.big .eg th,.eg-root.big .eg td{height:40px}.eg-root.big .eg thead tr.dtr th{height:38px;top:20px}.eg-root.big .eg thead tr.wkr th.wkl{height:20px}.eg-root.big .eg td.dev{font-size:13px}.eg-root.big .eg td.sec,.eg-root.big .eg td.grp{font-size:12.5px}.eg-root.big .eg thead th{font-size:13px}.eg-root.big .cell b{font-size:13px}.eg-root.big .cell span{font-size:10px}.eg-root.big .bar{font-size:12px}.eg-root.big .cell{inset:2px}}
+@media (min-width:641px){.eg-root.big .eg th,.eg-root.big .eg td{height:36px}.eg-root.big .eg thead tr.dtr th{height:32px;top:18px}.eg-root.big .eg thead tr.wkr th.wkl{height:18px}.eg-root.big .eg td.dev{font-size:12px}.eg-root.big .eg td.sec,.eg-root.big .eg td.grp{font-size:11.5px}.eg-root.big .eg thead th{font-size:12px}.eg-root.big .cell b{font-size:12px}.eg-root.big .cell span{font-size:9.5px}.eg-root.big .bar{font-size:11px}.eg-root.big .cell{inset:2px}}
 .eg-empty{padding:40px;text-align:center;color:#55514A;border:1px dashed #DCD8CE;border-radius:14px}
 @media (max-width:640px){
   .eg col.c-sec{width:26px}.eg td.sec{writing-mode:vertical-rl;padding:4px 0;font-size:10px;letter-spacing:.5px}
