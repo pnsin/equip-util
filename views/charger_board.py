@@ -106,6 +106,7 @@ def _book_new() -> None:
     """'충방전기 예약': 달력 화면에서 오늘 입력 카드를 '시험(충방전기)' 장비로 엶."""
     st.session_state.cb_go_input = True
     st.session_state.cal_open = True
+    st.session_state.ep_unfold = True  # 2026-12-15 사용자: 처음 들어올 땐 입력 칸 접힘, 날짜·실적을 누르면 펼침
     st.session_state.cal_lane = CHARGER_GROUP
     st.session_state.pop("cal_pick", None)
     st.session_state.cal_day = dt.date.today()
@@ -117,6 +118,7 @@ def _edit(b: dict) -> None:
     d = b["start"]
     st.session_state.cb_go_input = True
     st.session_state.cal_open = True
+    st.session_state.ep_unfold = True  # 2026-12-15 사용자: 처음 들어올 땐 입력 칸 접힘, 날짜·실적을 누르면 펼침
     st.session_state.pop("cal_lane", None)
     st.session_state.cal_day = d
     st.session_state.cal_month = d.replace(day=1)

@@ -798,6 +798,7 @@ def _on_pick() -> None:
     ce._clear_sel()
     st.session_state.pop("cal_delask", None)  # 다른 칸을 누르면 '삭제할까요?'는 접음
     st.session_state.cal_open = True
+    st.session_state.ep_unfold = True  # 2026-12-15 사용자: 처음 들어올 땐 입력 칸 접힘, 날짜·실적을 누르면 펼침
     # 입력 카드의 장비 구분·사용목적 기본값도 그 구분으로
     lane = {"시험(환경)": "시험", "시험(충방전)": ce.CHARGER_GROUP, "제조(오창)": "제조",
             "분석": "분석"}.get(st.session_state.get("eg_last", ""))
