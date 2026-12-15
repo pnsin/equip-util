@@ -16,7 +16,7 @@ import streamlit as st
 
 from core import db, maint_export
 from ui_style import page_header
-from views.common import center_counts, center_pick, in_center, num_input, pick_done, pick_table
+from views.common import center_counts, center_pick, in_center, list_area, num_input, pick_done, pick_table
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 COLS = {"id": "id", "date": "date", "year": "연도", "equip": "장비", "sub": "세부장비", "fail_date": "고장일",
@@ -90,7 +90,8 @@ def render() -> None:
 
     # 2026-12-10 사용자: 찾기 칸은 짧게, '기록 추가'는 칸 안에 크게, 옆에 같은 크기 '엑셀로 내려받기' (CS·교육 활동과 같은 줄)
     # 2026-12-10 사용자: 센터 버튼과 찾기·기록 추가·엑셀을 크기를 줄여 한 줄로
-    with st.container(key="mt_tools", horizontal=True, vertical_alignment="center"):
+    panel, card_at = list_area("maint_tbl")  # 2026-12-15 사용자: 장비 사용 등록처럼 도구 줄도 흰 판 안 맨 위
+    with panel, st.container(key="mt_tools", horizontal=True, vertical_alignment="center"):
         eqc = db.equip_centers(eq)
         yr_rows = df[df["year"] == year]
         center = center_pick("maint_center", counts=center_counts(
@@ -119,9 +120,8 @@ def render() -> None:
     edit_top = _equip_picker(eq, label_of, center, staff, year)
     equip_opts = list(label_of.values()) + sorted({v for v in view["장비"].dropna() if v and v not in id_of})
     purposes = sorted({p for p in df["purpose"] if p})
-    edit_at = st.container()  # 2026-12-10 사용자: 입력 칸은 기록 표 위에
     action, out, gone = pick_table(
-        view, "maint_tbl", table="maint", mask=mask, name_col="장비", add_label="기록 추가", add_at=add_at, edit_at=edit_at,
+        view, "maint_tbl", table="maint", mask=mask, name_col="장비", add_label="기록 추가", add_at=add_at, area=(panel, card_at),
         edit_top=edit_top, column_order=SHOW,  # 2026-12-11 사용자: 열 너비를 줄여 넓은 화면에서 옆으로 밀지 않아도 끝까지 보이게
         column_config={
             "연도": st.column_config.NumberColumn(min_value=2000, max_value=2100, step=1, format="%d", default=year,

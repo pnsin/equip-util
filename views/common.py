@@ -484,14 +484,16 @@ def _as_text(cfg: dict) -> dict:
     return out
 
 
-LIST_CSS = """<style>
+LIST_CSS = """<style data-la="1">
+/* 이 틀의 스타일 칸(data-la)이 만드는 줄 간격 없앰 → 제목과 흰 판 사이 간격이 장비 사용 등록과 같게 */
+[data-testid="stElementContainer"]:has(style[data-la]) {display: none !important;}
 /* 표를 담는 흰 둥근 판 (장비 사용 등록 달력 판 calcard 와 같은 모양) */
 div[class*="st-key-listcard_"] {background: var(--panel); border-radius: 22px; padding: 16px 16px 14px;
   box-shadow: 0 1px 2px rgba(25,25,24,.04), 0 10px 30px rgba(25,25,24,.06); gap: .5rem;}
 </style>"""
 
 
-PICK_CARD_CSS = """<style>
+PICK_CARD_CSS = """<style data-la="1">
 /* 2026-12-15 사용자: 추가·고치기 카드는 '장비 사용 등록' 입력 카드(calendar_entry ep_*)와 같은 모양으로 표 오른쪽에 */
 .st-key-pk_panel {position: sticky !important; top: 4.2rem; max-height: calc(100vh - 5.2rem); overflow-y: auto !important;
   scrollbar-width: thin; animation: pkIn .18s ease-out;}
@@ -579,6 +581,15 @@ div[class*="st-key-numr_"] input {text-align: center; font-weight: 700; padding:
 .st-key-pk_form [data-testid="stButtonGroup"] button {background: transparent !important;}
 .st-key-pk_form [data-testid="stButtonGroup"] button[aria-checked="true"] {background: #D97757 !important; border-color: #D97757 !important;}
 .st-key-pk_form [data-testid="stButtonGroup"] button[aria-checked="true"] p {color: #fff !important;}
+
+/* 입력 카드: 단기/장기 같은 스위치 (장비 사용 등록 ep_mode 와 같은 모양) */
+.st-key-pk_form div[class*="st-key-pk_mode_"] [data-testid="stButtonGroup"] {background: #F2EFE9; border-radius: 999px; padding: 3px; width: fit-content;}
+.st-key-pk_form div[class*="st-key-pk_mode_"] [data-testid="stButtonGroup"] button {border: none !important; border-radius: 999px !important;
+  min-height: 30px !important; height: auto !important; padding: 0 20px !important; background: transparent !important; color: var(--muted) !important;}
+.st-key-pk_form div[class*="st-key-pk_mode_"] [data-testid="stButtonGroup"] button[aria-checked="true"] {background: var(--panel) !important;
+  color: var(--accent) !important; box-shadow: 0 1px 4px rgba(25,25,24,.15); border: none !important;}
+.st-key-pk_form div[class*="st-key-pk_mode_"] [data-testid="stButtonGroup"] button p {font-weight: 700 !important; font-size: .84rem !important; color: var(--muted) !important;}
+.st-key-pk_form div[class*="st-key-pk_mode_"] [data-testid="stButtonGroup"] button[aria-checked="true"] p {color: var(--accent) !important;}
 </style>"""
 
 
@@ -586,6 +597,40 @@ def pick_layout():
     """표 | 오른쪽 입력 카드 자리 (장비 사용 등록 달력과 같은 2.6 : 1 배치). (왼쪽, 오른쪽) 을 돌려줌."""
     st.markdown(PICK_CARD_CSS, unsafe_allow_html=True)
     return st.container(key="pkwrap").columns([2.6, 1], gap="medium")
+
+
+def _pick_open(key: str) -> bool:
+    """고르기 표의 오른쪽 입력 카드가 열려 있는지 (한 줄 고름 또는 '추가' 한 줄)."""
+    ss = st.session_state
+    ver = ss.get(f"{key}_ver", 0)
+    n_new = ss.get(f"{key}_new_{ver}", 0)
+    picked0 = [r for r, v in ((ss.get(f"{key}_lock_{ver}") or {}).get("edited_rows") or {}).items() if (v or {}).get(PICK)]
+    return (len(picked0) == 1 and not n_new) or (n_new == 1 and not picked0)
+
+
+def list_area(key: str, is_open: bool | None = None):
+    """장비 사용 등록과 같은 틀: 흰 둥근 판(맨 위 도구 줄 + 표) | 오른쪽 입력 카드 자리.
+    (판, 카드 자리 또는 None) 을 돌려줌. 도구 줄은 판 안에 그리고 pick_table(area=...) 에 넘김."""
+    st.markdown(LIST_CSS, unsafe_allow_html=True)
+    # 화면 폭 = 장비 사용 등록과 같게 (카드가 닫혀도 열려도 넓게; ui_style.zoom_css 와 같은 규칙)
+    st.markdown('<style data-la="1">@media (min-width:641px){.block-container{max-width:none !important;'
+                'padding-left:2rem !important;padding-right:2rem !important}}</style>', unsafe_allow_html=True)
+    if is_open is None:
+        is_open = _pick_open(key)
+    if is_open:
+        left, right = pick_layout()
+    else:
+        left, right = st.container(), None
+    return left.container(key=f"listcard_{key}"), right
+
+
+def close_cards() -> None:
+    """다른 메뉴에서 막 들어오면 입력 카드는 닫힌 채로 시작 (2026-12-15 사용자: 시작은 다 닫혀 있게)."""
+    ss = st.session_state
+    ss.pop("cs_open", None)
+    for k in [str(k) for k in ss if ("_new_" in str(k) and isinstance(ss[k], int) and not isinstance(ss[k], bool))
+              or "_lock_" in str(k)]:
+        ss.pop(k, None)
 
 
 def pick_card_head(title: str, sub: str, key: str = "pk_close") -> bool:
@@ -676,7 +721,7 @@ def pick_table(view: pd.DataFrame, key: str, *, column_config: dict, column_orde
                edit_order: list[str] | None = None, disabled: list[str] | None = None,
                extra_actions: list[tuple[str, str, str]] | None = None,
                extra_ui=None, add_at=None, table: str | None = None,
-               edit_at=None, edit_top=None) -> tuple[str | None, pd.DataFrame, list[str]]:
+               edit_at=None, edit_top=None, area=None) -> tuple[str | None, pd.DataFrame, list[str]]:
     """평소에는 읽기만 되는 표. 맨 앞 '선택'을 체크한 줄만 아래 칸에서 고치고 [저장] / [삭제].
 
     돌려주는 값: (누른 버튼 'save' · 'delete' · extra_actions의 이름 · None, 반영한 전체 표, 지운 줄 이름).
@@ -697,17 +742,11 @@ def pick_table(view: pd.DataFrame, key: str, *, column_config: dict, column_orde
     table.insert(0, PICK, False)
     # 2026-12-11 사용자: 줄을 고르면 뜨는 고치는 칸은 모든 메뉴에서 표 위에 (유지보수와 같은 자리)
     # 2026-12-15 사용자: 한 줄을 추가·고칠 때는 표 오른쪽에 '장비 사용 등록'과 같은 둥근 입력 카드. 여러 줄을 고를 때만 표 위 칸
-    edit_at = edit_at if edit_at is not None else st.container()
     n_new = ss.get(f"{key}_new_{ver}", 0)
-    picked0 = [r for r, v in ((ss.get(f"{key}_lock_{ver}") or {}).get("edited_rows") or {}).items() if (v or {}).get(PICK)]
-    card = (len(picked0) == 1 and not n_new) or (n_new == 1 and not picked0)
-    if card:
-        tbl_at, card_at = pick_layout()
-    else:
-        tbl_at, card_at = st.container(), None
+    # 2026-12-15 사용자: 표는 장비 사용 등록처럼 흰 둥근 판 안에 (도구 줄도 판 안 맨 위), 입력 카드는 오른쪽
+    tbl_at, card_at = area if area is not None else list_area(key)
+    edit_at = edit_at if edit_at is not None else tbl_at.container()
     order = [PICK] + [c for c in column_order if c in table.columns]
-    st.markdown(LIST_CSS, unsafe_allow_html=True)
-    tbl_at = tbl_at.container(key=f"listcard_{key}")  # 2026-12-15 사용자: 표는 장비 사용 등록처럼 흰 둥근 판 안에
     with tbl_at:  # st.data_editor 로 불러야 빈 칸 None 숨김(ui_style._blank_none)이 먹음
         locked = st.data_editor(
             table, key=f"{key}_lock_{ver}", hide_index=True, width="stretch", column_order=order,

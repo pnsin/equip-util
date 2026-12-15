@@ -287,15 +287,14 @@ def _panel(df: pd.DataFrame, label_of: dict, id_of: dict, companies: list[str], 
         cat0 = pre.get("category") if pre.get("category") in cs.CATS else cs.CATS[0]
         part0 = pre.get("kind") if pre.get("kind") in PARTS else None
         cen0 = pre.get("center") if pre.get("center") in db.CENTERS else None
-        # 2026-12-10 사용자: ① CS·교육/투어 ② 제조·시험파트 ③ 센터 — 한 줄로 묶어 입력 칸 바로 위에
-        with st.container(key="cs_top", horizontal=True, gap="small", vertical_alignment="center"):
-            v_cat = st.segmented_control("구분", cs.CATS, default=cat0, key=f"cs_g_{k}",
+        # 2026-12-15 사용자: 장비 사용 등록 카드처럼 회색 띠 없이 — 구분은 단기/장기 같은 스위치, 파트·센터는 알약 줄
+        with st.container(key="pk_top"):
+            v_cat = st.segmented_control("구분", cs.CATS, default=cat0, key=f"pk_mode_cs_{k}",
                                          label_visibility="collapsed") or cat0
-            st.markdown('<span class="cs-sep"></span>', unsafe_allow_html=True)
-            v_part = st.segmented_control("파트", PARTS, default=part0, key=f"cs_p_{k}", label_visibility="collapsed")
-            st.markdown('<span class="cs-sep"></span>', unsafe_allow_html=True)
-            v_cen = st.selectbox("센터", db.CENTERS, index=db.CENTERS.index(cen0) if cen0 else None,
-                                 placeholder="센터 선택", key=f"cs_cen_{k}", label_visibility="collapsed", width=230)
+        v_part = st.segmented_control("파트", PARTS, default=part0, key=f"cs_p_{k}")
+        cen_s = [db.center_short(c) for c in db.CENTERS]
+        v_cen = st.pills("센터", cen_s, default=db.center_short(cen0) if cen0 else None, key=f"cs_cen_{k}")
+        v_cen = db.CENTERS[cen_s.index(v_cen)] if v_cen in cen_s else None
         edu = v_cat == "교육/투어"
         v_end, v_people = None, None
         ks, ke = f"cs_d_{k}", f"cs_de_{k}"
@@ -399,7 +398,10 @@ def render() -> None:
     staff = db.staff_names()
 
     # 2026-12-10 사용자: 구분 버튼은 크게, 찾기 칸은 짧게, '입력하기'·'엑셀로 내려받기' 글자 버튼
-    with st.container(key="cs_tools", horizontal=True, vertical_alignment="center"):
+    from views.common import list_area, pick_card_head
+    rid = st.session_state.get("cs_open")
+    panel, right = list_area("cs", is_open=bool(rid))  # 2026-12-15 사용자: 장비 사용 등록처럼 도구 줄도 흰 판 안 맨 위
+    with panel, st.container(key="cs_tools", horizontal=True, vertical_alignment="center"):
         n_cat = {"전체": len(df), **{c: int((df["category"] == c).sum()) for c in cs.CATS}}
         with st.container(key="cs_catbox", width="content"):  # 장비 사용 등록 구분 버튼처럼 색 점 + 건수
             cat = st.segmented_control("구분", ["전체"] + cs.CATS, default="전체", key="cs_cat",
@@ -416,18 +418,10 @@ def render() -> None:
                            file_name=f"CS·교육활동_{dt.date.today():%y%m%d}.xlsx", icon=":material/download:",
                            key="cs_xlsx", help="보이는 목록을 엑셀로 내려받기", disabled=view.empty, width=168)
 
-    from views.common import LIST_CSS
-    st.markdown(LIST_CSS, unsafe_allow_html=True)
-    rid = st.session_state.get("cs_open")
-    if not rid:
-        with st.container(key="listcard_cs"):  # 표는 장비 사용 등록처럼 흰 둥근 판 안에
-            _grid(view, label_of)
-        return
-    # 2026-12-15 사용자: 실적 등록·고치기는 가운데 창 대신 장비 사용 등록처럼 표 오른쪽 카드 (표는 왼쪽으로 줄어듦)
-    from views.common import pick_card_head, pick_layout
-    left, right = pick_layout()
-    with left, st.container(key="listcard_cs"):
+    with panel:
         _grid(view, label_of)
+    if right is None:
+        return
     with right, st.container(key="pk_panel"):
         if pick_card_head("실적 등록" if rid == "new" else "활동 고치기", "새로 입력" if rid == "new" else "선택한 활동 고치기"):
             _close()

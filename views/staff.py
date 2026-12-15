@@ -3,7 +3,7 @@ import streamlit as st
 
 from core import db
 from ui_style import page_header
-from views.common import excel_box, pick_done, pick_table
+from views.common import excel_box, list_area, pick_done, pick_table
 
 COLS = {
     "id": "id", "dept": "부서", "team": "팀", "name": "이름", "title": "직급", "phone": "내선번호",
@@ -25,7 +25,8 @@ def render() -> None:
             db.save_staff(m)
         return errors
 
-    top = st.container(key="tb_staff", horizontal=True, vertical_alignment="center")
+    panel, card_at = list_area("staff_tbl")  # 2026-12-15 사용자: 장비 사용 등록처럼 도구 줄도 흰 판 안 맨 위
+    top = panel.container(key="tb_staff", horizontal=True, vertical_alignment="center")
     top.space("stretch")
     add_at = top.container(key="tb_add_staff", width="content")
     with top:
@@ -34,7 +35,7 @@ def render() -> None:
     # 빈 목록이면 열 형식을 알 수 없어 편집기가 오류를 내므로 형식을 고정
     view = view.astype({c: "string" for c in TEXT} | {"id": "Int64"})
     action, out, gone = pick_table(
-        view, "staff_tbl", table="staff", name_col="이름", add_label="팀원 추가", add_at=add_at,
+        view, "staff_tbl", table="staff", name_col="이름", add_label="팀원 추가", add_at=add_at, area=(panel, card_at),
         column_order=[c for c in COLS.values() if c != "id"],
         column_config={
             "이름": st.column_config.TextColumn(required=True),

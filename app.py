@@ -272,6 +272,7 @@ if check_password():
         if "_page" in st.session_state:
             st.session_state.pop("_conflict", None)
         st.session_state["_page"] = pg.url_path
+        common.close_cards()  # 2026-12-15 사용자: 메뉴에 들어오면 입력 카드는 닫힌 채로
     common.conflict_notice()
     pg.run()
     _late_badge()

@@ -3,7 +3,7 @@ import streamlit as st
 
 from core import db, seed
 from ui_style import page_header
-from views.common import excel_box, pick_done, pick_table, search_box
+from views.common import excel_box, list_area, pick_done, pick_table, search_box
 
 COLS = {
     "id": "id", "name": "업체명", "brn": "사업자등록번호", "contact": "업체 담당자", "phone": "연락처",
@@ -26,7 +26,8 @@ def render() -> None:
         return errors
 
     # 2026-12-11 사용자: 유지보수와 같은 도구 줄 (오른쪽에 찾기 200px · '업체 추가' · '엑셀 받기·올리기')
-    with st.container(key="tb_company", horizontal=True, vertical_alignment="center"):
+    panel, card_at = list_area("company_tbl")  # 2026-12-15 사용자: 장비 사용 등록처럼 도구 줄도 흰 판 안 맨 위
+    with panel, st.container(key="tb_company", horizontal=True, vertical_alignment="center"):
         st.space("stretch")
         q = search_box("company_q", "업체명·사업자등록번호·업체 담당자로 찾기", "업체·사업자번호로 찾기", width=200)
         add_at = st.container(key="tb_add_company", width="content")
@@ -38,7 +39,7 @@ def render() -> None:
                 | view["업체 담당자"].astype(str).str.contains(q, case=False, regex=False))
 
     action, out, gone = pick_table(
-        view, "company_tbl", table="companies", mask=mask, name_col="업체명", add_label="업체 추가", add_at=add_at,
+        view, "company_tbl", table="companies", mask=mask, name_col="업체명", add_label="업체 추가", add_at=add_at, area=(panel, card_at),
         column_order=[c for c in COLS.values() if c != "id"],
         column_config={
             "업체명": st.column_config.TextColumn(required=True, width="medium"),

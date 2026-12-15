@@ -14,7 +14,7 @@ from core import db, equip_count, quotes, report, seed, sheet_io
 from core.quote_doc import UNITS
 from core.terms import w
 from ui_style import page_header
-from views.common import center_counts, center_pick, in_center, excel_box, pick_done, pick_table, search_box
+from views.common import center_counts, center_pick, in_center, excel_box, list_area, pick_done, pick_table, search_box
 
 KPI_COL = w("가동률 산정")
 XK = "시험·기타"  # 장비가 아닌 단가 항목의 장비구분
@@ -177,7 +177,8 @@ def _devices(eq: pd.DataFrame, cfg: dict) -> None:
         v: v for v in RATE.values()} | {"note": COLS["note"]}
     assert set(xl_heads) >= set(COLS) - {"id", "retired_on", "in_kpi"}
     # 2026-12-11 사용자: 찾기 칸도 도구 줄 안에 작게 (유지보수와 같은 줄: 센터 · 찾기 · 추가 · 엑셀)
-    with st.container(key="tb_equip", horizontal=True, vertical_alignment="center"):
+    panel, card_at = list_area("equip_tbl")  # 2026-12-15 사용자: 장비 사용 등록처럼 도구 줄도 흰 판 안 맨 위
+    with panel, st.container(key="tb_equip", horizontal=True, vertical_alignment="center"):
         _cen = db.equip_centers(eq)  # 버튼 건수 = 센터별 장비(맨 위 장비) 수
         center = center_pick("equip_center", counts=center_counts(
             [_cen.get(int(i)) for i, d in zip(eq["id"], eq["depth"]) if d == 0]))
@@ -220,7 +221,7 @@ def _devices(eq: pd.DataFrame, cfg: dict) -> None:
     cats = list(dict.fromkeys(["단독장비", "시스템장비", "시스템시설", "단독장비(복수구매)"] + [c for c in eq["category"] if c]))
     uses = list(dict.fromkeys(list(seed.PURPOSES) + ["제조"] + [u for u in eq["use"] if u]))
     action, out, gone = pick_table(
-        view, "equip_tbl", table="equipment", mask=mask, name_col="장비명(한글)", add_label="장비 추가", add_at=add_at,
+        view, "equip_tbl", table="equipment", mask=mask, name_col="장비명(한글)", add_label="장비 추가", add_at=add_at, area=(panel, card_at),
         height=min(640, 38 + 35 * (int(mask.sum()) + 1)),
         column_order=BASIC + list(RATE.values()) + ["비고"], edit_order=BASIC + list(RATE.values()) + ["모델명", "제조사", "구매처", "자산번호",
                                                                           "국가연구시설장비번호", "연간기준시간", "도입일",
