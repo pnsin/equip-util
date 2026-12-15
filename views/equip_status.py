@@ -16,17 +16,18 @@ import streamlit as st
 
 from core import calc, db, status
 from core.status import CHARGER, GROUP_LABEL, GROUPS
-from ui_style import page_header, zoom_css, zoom_toggle
+from ui_style import BAR_INNER, BAR_OUTER, bar_colors, page_header, zoom_css, zoom_toggle
 from views import charger_board
 from views.calendar_entry import CATS
-from views.entry_grid import _BG as COMP_BG, company_color, is_inner
+from views.entry_grid import is_inner
 
 # 2026-11-23 사용자: 표처럼 칸이 많고 '일정 없는 장비' 줄이 구분마다 반복돼 보기 안 좋음 → A안 (타임라인 정리형)
 # 장비 이름 칸 하나 + 기간 막대 (업체는 막대 안, 날짜는 옆), 기간 1주/1달 + ‹ 오늘 ›, 일정 없는 장비는 맨 아래 한 상자.
 SPANS = {"1주": 110, "1달": 30}  # 하루 최소 px
 WEEKDAY = "월화수목금토일"
 NAME_W = 300
-ROW_H = 52  # 장비 한 줄 높이 (2026-12-14 사용자: 주장비·세부 모두 같게, 쓴 날짜 칸은 위아래 꽉 채워 색칠)
+ROW_H = 41  # 2026-12-15 사용자: 장비 사용 등록 표와 같은 줄 높이로 조금 작게 (52 → 41, 화면 배율 .97 → 약 40px).
+# 장비 한 줄 높이 (2026-12-14 사용자: 주장비·세부 모두 같게, 쓴 날짜 칸은 위아래 꽉 채워 색칠)
 
 # 2026-12-11 사용자: 1주·1달 · 이동 버튼 좌우로 넉넉하게, 엑셀로 내려받기 글자 버튼
 WIDE_CSS = """<style>
@@ -66,10 +67,8 @@ CSS = """<style>
 .tl2 .cols i.dl {width: 0; border-left: 1px solid #F0EDE6;}
 .tl2 .cols i.wl {border-left-color: #D8D1C4 !important;}
 .tl2 .r.dv:hover {background: rgba(217,119,87,.035);}
-.tl2.vis .r.dv .bar {background: var(--gc); color: #FFFFFF; box-shadow: none; font-weight: 700;}
+.tl2.vis .r.dv .bar {background: var(--cb); color: var(--c); box-shadow: none; font-weight: 700;}
 .tl2.vis .r.dv .bar small.pd {opacity: .92; font-weight: 600;}
-.tl2.vis .r.dv .bar.bdone {background: color-mix(in srgb, var(--gc) 17%, #FFFFFF); color: color-mix(in srgb, var(--gc) 88%, #000000);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gc) 22%, transparent);}
 .tl2.vis .r.dv .nm {box-shadow: inset 4px 0 0 var(--gc);}
 .tl2.vis .r.dv.kid .nm {box-shadow: inset 4px 0 0 color-mix(in srgb, var(--gc) 35%, #FFFFFF);}
 .tl2.vis .r.dv:not(.kid) {border-top: 1.5px solid #D3CCBE;}
@@ -80,13 +79,13 @@ CSS = """<style>
 .tl2.vis .grpw .grp span {color: #55514A;}
 .tl2.vis .grpw .grp span em {color: var(--gc); font-weight: 750;}
 .tl2.vis .r.dv:hover {background: color-mix(in srgb, var(--gc) 4%, transparent);}
-.tl2.vis .r.dv .bar {border-radius: 0; padding: 0 6px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.55);}
-.tl2.vis .r.dv .bar.bdone {box-shadow: inset 0 0 0 1px rgba(255,255,255,.8);}
+.tl2.vis .r.dv .bar {border-radius: 0; padding: 0 6px 0 8px; box-shadow: inset 3px 0 0 var(--c), inset 0 0 0 1px rgba(255,255,255,.8);}
+.tl2.vis .r.dv .bar.cl {box-shadow: inset 0 0 0 1px rgba(255,255,255,.8);}
 .tl2.vis .r.dv .bar {align-items: center; flex-wrap: nowrap;}
 .tl2.vis .r.dv .bar em.bx {display: flex; flex-wrap: wrap; align-content: flex-start; height: 24px; overflow: hidden; width: 100%; min-width: 0; font-style: normal;}
 .tl2.vis .chx .bar em.bx {height: 20px;}
-.tl2.vis .r.dv > .nm {min-height: 52px; box-sizing: border-box; padding-top: 4px; padding-bottom: 4px;}
-.tl2.vis .r.dv .ln {min-height: 52px;}
+.tl2.vis .r.dv > .nm {min-height: 41px; box-sizing: border-box; padding-top: 4px; padding-bottom: 4px;}
+.tl2.vis .r.dv .ln {min-height: 41px;}
 .tl2.vis .chx .ln {min-height: 0;}
 .tl2.vis .cols i.dl {top: 24px;}
 .tl2.vis .grpw {background: color-mix(in srgb, var(--gc) 10%, transparent);}
@@ -208,13 +207,12 @@ CSS = """<style>
 }
 </style>"""
 
-INNER = ("#EAE8E3", "#3F3D38")  # 내부 사용 막대 색 (배경, 글자) = 장비 사용 등록 표의 내부 색
+INNER = BAR_INNER  # 내부 막대 색 (바탕, 글씨) = ui_style 한 군데에서 정함. 2026-12-15: 끝난 일정도 같은 색 (연하게 바꾸지 않음)
 
 
 def comp_colors(comp: str) -> tuple[str, str]:
     """업체별 막대 색 (배경, 글자) — 장비 사용 등록 표와 같은 업체 색 (2026-12-09 사용자: 업체마다 조금씩 다른 차분한 색)."""
-    c = company_color(comp)
-    return COMP_BG.get(c, INNER[0]), c
+    return bar_colors(is_inner(comp))
 
 
 
@@ -467,10 +465,10 @@ def _device_board(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
 
 
 def _legend() -> None:
-    """2026-12-14 사용자: 칸 색 = 구분 색 (진하게 = 진행 중·예정, 연하게 = 끝남)."""
-    sw = "".join(f"<span><i style='background:{CATS[g][1]}'></i>{GROUP_LABEL[g]}</span>" for g in GROUPS)
-    leg = (sw + "<span style='margin-left:10px'><i style='background:color-mix(in srgb,#4C3575 17%,#FFFFFF)'></i>끝남 (연한 색)</span>"
-           "<span><b style='color:#C84B31;font-weight:650'>빨간 날짜</b> = 주말·공휴일 (가동률 제외)</span>")
+    """2026-12-15 사용자: 막대 색 = 내부·외부 두 가지 (앱 전체 같은 규칙, ui_style.bar_colors)."""
+    sw = "".join(f"<span><i style='background:{bg};box-shadow:inset 3px 0 0 {fg}'></i>{n}</span>"
+                 for n, (bg, fg) in (("내부", BAR_INNER), ("외부 업체", BAR_OUTER)))
+    leg = (sw + "<span><b style='color:#C84B31;font-weight:650'>빨간 날짜</b> = 주말·공휴일 (가동률 제외)</span>")
     st.markdown(f"<div class='es-leg'>{leg}</div>", unsafe_allow_html=True)
 
 
