@@ -16,7 +16,7 @@ import streamlit as st
 
 from core import db, maint_export
 from ui_style import page_header
-from views.common import center_pick, in_center, num_input, pick_done, pick_table
+from views.common import center_pick, in_center, pick_done, pick_table
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 COLS = {"id": "id", "date": "date", "year": "연도", "equip": "장비", "sub": "세부장비", "fail_date": "고장일",
@@ -43,12 +43,11 @@ CSS = """<style>
   border-radius: 12px; font-weight: 700; box-shadow: 0 3px 10px rgba(217, 119, 87, .25);}
 .st-key-mt_tools .st-key-mt_add button p, .st-key-mt_tools .st-key-mt_add button span {color: #fff !important; font-weight: 700;}
 .st-key-mt_tools .st-key-mt_add button:hover {filter: brightness(.96);}
-[data-testid='stMarkdownContainer'] p.mt-lb {font-size: .72rem !important; font-weight: 700 !important; color: #55514A; margin: 0 0 -.5rem;}
+[data-testid='stMarkdownContainer'] p.mt-lb {font-size: .8rem !important; font-weight: 700 !important; color: #55514A; margin: 0 0 -.5rem;}
 .st-key-mt_subpick [data-testid='stPopoverButton'] {justify-content: flex-start; text-align: left;}
 .st-key-mt_subpick button {justify-content: space-between; font-weight: 400; background: var(--panel); border: 1px solid #DCD8CE; border-radius: 11px; min-height: 40px;}
-.st-key-mt_subpick button p {font-size: .82rem; text-align: left;}
-.st-key-mt_subpick button div {justify-content: flex-start !important; text-align: left !important;}
-.st-key-mt_subpick button > div {width: 100%;}
+.st-key-mt_subpick button p {font-size: .88rem;}
+.st-key-mt_subpick button > div {justify-content: flex-start; width: 100%;}
 .st-key-mt_subpick button p {text-align: left;}
 </style>"""
 
@@ -218,11 +217,11 @@ def _equip_picker(eq: pd.DataFrame, label_of: dict, center: str | None, staff: l
         fail = c1.text_input("고장내용", _txt(row.get("고장내용")), key=f"{key}_f", placeholder="예: 롤 베어링 소음")
         content = c2.text_input("수리내용", _txt(row.get("수리내용")), key=f"{key}_c", placeholder="예: 베어링 교체",
                                 help="기관 엑셀의 '유지보수 유형' 칸으로 나가요")
-        c1, c2 = st.columns(2)
+        c1 = c2 = st.container()
         vendor = c1.text_input("수리업체", _txt(row.get("수리업체")), key=f"{key}_v")
         cost0 = pd.to_numeric(row.get("비용(천원)"), errors="coerce")
-        cost = num_input(c2, "비용(천원)", f"{key}_k", None if pd.isna(cost0) else float(cost0), blank=True)
-        cost = None if cost is None else int(cost)
+        cost = c2.number_input("비용(천원)", min_value=0, step=1, value=None if pd.isna(cost0) else int(cost0),
+                               key=f"{key}_k", placeholder="천원 단위")
         c1, c2 = st.container(), st.container()
         with c1:
             done0 = _txt(row.get("완료"))
@@ -236,9 +235,7 @@ def _equip_picker(eq: pd.DataFrame, label_of: dict, center: str | None, staff: l
         doc = c2.text_input("기안문", _txt(row.get("기안문")), key=f"{key}_doc", placeholder="예: 차세대에너지센터-1890")
         c1, c2 = st.columns(2)
         y0 = pd.to_numeric(row.get("연도"), errors="coerce")
-        y_now = int(y0) if pd.notna(y0) else year
-        y_opts = sorted({y_now, year - 1, year, year + 1}, reverse=True)
-        yr = c1.selectbox("연도", y_opts, index=y_opts.index(y_now), key=f"{key}_y")
+        yr = c1.number_input("연도", 2000, 2100, int(y0) if pd.notna(y0) else year, step=1, key=f"{key}_y")
         note = c2.text_input("비고", _txt(row.get("비고")), key=f"{key}_n")
         return {"연도": yr, "장비": label_of[pick] if pick is not None else row.get("장비"),
                 "세부장비": ", ".join(subs) or None, "고장일": fail_d, "고장내용": fail or None, "수리일": fix_d,

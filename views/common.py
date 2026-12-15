@@ -405,12 +405,10 @@ NUM_STEP_JS = r"""
 
 
 def num_input(container, label: str, key: str, value: float, step: float = 1, lo: float = 0,
-              hi: float | None = None, steppers: bool = True, blank: bool = False) -> float | None:
-    """숫자 칸 (−/＋ 버튼 + 직접 입력). Streamlit 숫자 칸 대신 글자 칸을 써서 가볍고 오류가 없음.
-    blank=True: 비워 둘 수 있는 칸 (value=None 이면 빈 칸으로 시작, 비우면 None)."""
+              hi: float | None = None, steppers: bool = True) -> float:
+    """숫자 칸 (−/＋ 버튼 + 직접 입력). Streamlit 숫자 칸 대신 글자 칸을 써서 가볍고 오류가 없음."""
     if key not in st.session_state:
-        st.session_state[key] = "" if value is None else (
-            f"{int(value):,}" if float(value) == int(value) else f"{value:g}")
+        st.session_state[key] = f"{int(value):,}" if float(value) == int(value) else f"{value:g}"
     box = container.container(key=f"num_{key}", gap=None)
     box.markdown(f"<div class='num-l'>{label}</div>", unsafe_allow_html=True)
     with box.container(horizontal=True, gap=None, vertical_alignment="center", key=f"numr_{key}"):
@@ -422,14 +420,11 @@ def num_input(container, label: str, key: str, value: float, step: float = 1, lo
         st.text_input(label, key=key, label_visibility="collapsed")
         if steppers:
             st.button("＋", key=f"{key}_up_{tag}", on_click=_num_step, args=(key, step, lo, hi))
-    raw = str(st.session_state.get(key, "") or "").replace(",", "").strip()
-    if blank and not raw:
-        return None
     try:
-        v = float(raw or 0)
+        v = float(str(st.session_state.get(key, "0")).replace(",", "") or 0)
     except ValueError:
         box.caption(":red[숫자만 입력하세요]")
-        return None if value is None else float(value)
+        return float(value)
     v = max(lo, v)
     return min(hi, v) if hi is not None else v
 
@@ -491,37 +486,12 @@ PICK_CARD_CSS = """<style>
 .st-key-pk_btns {gap: .5rem;} .st-key-pk_btns > div {flex: 1 1 0 !important; min-width: 0;}
 .st-key-pk_btns button {height: 40px; border-radius: 13px; border: none !important; background: #F3EFE7;}
 .st-key-pk_btns .st-key-pk_del button {background: rgba(200,75,49,0.14) !important;} .st-key-pk_btns .st-key-pk_del button p {color: #C84B31 !important; font-weight: 800;}
-.st-key-pk_head .pk-d {font-size: 1.2rem; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+.st-key-pk_head .pk-d {font-size: 1.15rem; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
 .st-key-pk_head {flex-wrap: nowrap !important;}
 .st-key-pk_head [data-testid='stElementContainer']:has(.pk-h) {flex: 1 1 0 !important; min-width: 0 !important; width: auto !important;}
 .st-key-pk_head .pk-h {min-width: 0; overflow: hidden;}
 [data-testid='stColumn']:has(> div > .st-key-pk_panel), [data-testid='stColumn']:has(.st-key-pk_panel) {min-width: 340px;}
 @media (max-width: 640px) {.st-key-pk_panel {position: relative !important; top: 0; max-height: none;}}
-/* 2026-12-15 사용자: 글자 크기·색도 장비 사용 등록 카드와 같은 기준 (calendar_entry 뒤쪽 '입력 카드' 덮어쓰기 블록 복사) */
-.st-key-pk_panel {position: sticky !important; top: 4rem; max-height: calc(100vh - 5rem); overflow-y: auto !important;
-  padding: 16px !important; border-radius: 22px !important; gap: .5rem !important;
-  box-shadow: 0 1px 2px rgba(25,25,24,.04), 0 10px 30px rgba(25,25,24,.06) !important;}
-.pk-n {font-size: .75rem !important;}
-.st-key-pk_close button {height: 32px !important; width: 32px !important; border-radius: 10px !important;}
-.st-key-pk_form {border-top: 1px dashed #DCD8CE !important; padding-top: 10px !important; gap: .5rem !important;}
-.st-key-pk_form [data-testid="stWidgetLabel"] p, .num-l {font-size: .72rem !important; font-weight: 700; color: #55514A !important;}
-.num-l {margin-bottom: 4px;}
-.st-key-pk_form [data-baseweb="select"] > div, .st-key-pk_form [data-baseweb="input"] {min-height: 36px;}
-.st-key-pk_form [data-baseweb="select"] div, .st-key-pk_form input, .st-key-pk_form textarea {font-size: .82rem !important;}
-.st-key-pk_form [data-testid="stButtonGroup"] button {height: 28px !important; padding: 0 10px !important;}
-.st-key-pk_form [data-testid="stButtonGroup"] button p {font-size: .76rem !important; font-weight: 700 !important;}
-/* 숫자 칸 (−/＋) */
-div[class*="st-key-num_"] {gap: 0 !important;}
-div[class*="st-key-num_"] [data-testid="stMarkdownContainer"] {margin-bottom: 0 !important;}
-div[class*="st-key-numr_"] {background: rgba(217,119,87,0.16); border-radius: 10px; padding: 3px; flex-wrap: nowrap !important; min-height: 36px;}
-div[class*="st-key-numr_"] [data-testid="stElementContainer"]:has(button) {width: auto !important; flex: none;}
-div[class*="st-key-numr_"] button {min-height: 0 !important; height: 28px; width: 28px; padding: 0 !important; border: none !important;
-  background: var(--panel) !important; border-radius: 8px !important; box-shadow: 0 1px 2px rgba(25,25,24,.06);}
-div[class*="st-key-numr_"] button p {font-size: .9rem !important; color: #55514A; font-weight: 700;}
-div[class*="st-key-numr_"] [data-baseweb="input"] {background: transparent !important; border: none !important; min-height: 28px !important;}
-div[class*="st-key-numr_"] input {text-align: center; font-weight: 700; padding: 0 2px !important;}
-.st-key-pk_form [data-testid="stExpander"] details {border: none !important; background: transparent;}
-.st-key-pk_form [data-testid="stExpander"] summary {padding: 0 !important; font-size: .78rem; color: var(--accent); font-weight: 700;}
 </style>"""
 
 
@@ -569,17 +539,16 @@ def card_form(row: pd.Series, key: str, fields: list[str], cfg: dict, disabled=N
                         opts = [v] + opts
                     out[f] = st.selectbox(lab, opts, index=None if _blank(v) else opts.index(v),
                                           placeholder="고르기", **kw)
-                elif t == "number":  # 장비 사용 등록과 같은 −/＋ 숫자 칸
+                elif t == "number":
                     x = pd.to_numeric(v, errors="coerce")
-                    step = float(tc.get("step") or 1)
-                    if kw["disabled"]:
-                        out[f] = st.text_input(lab, "" if pd.isna(x) else f"{x:,g}", **kw) and v
-                        continue
-                    lo = tc.get("min_value")
-                    r = num_input(st.container(), lab, kw["key"], None if pd.isna(x) else float(x), step=step,
-                                  lo=float(lo) if lo is not None else 0,
-                                  hi=None if tc.get("max_value") is None else float(tc["max_value"]), blank=True)
-                    out[f] = None if r is None else (int(r) if step.is_integer() and float(r).is_integer() else r)
+                    step = tc.get("step")
+                    whole = step is not None and float(step).is_integer()
+                    conv = (lambda a: int(a)) if whole else float
+                    out[f] = st.number_input(
+                        lab, min_value=None if tc.get("min_value") is None else conv(tc["min_value"]),
+                        max_value=None if tc.get("max_value") is None else conv(tc["max_value"]),
+                        step=conv(step) if step is not None else None,
+                        value=None if pd.isna(x) else conv(x), placeholder="", **kw)
                 elif t == "date":
                     d = None if _blank(v) else pd.Timestamp(v).date()
                     out[f] = st.date_input(lab, d, format="YYYY.MM.DD", **kw)
