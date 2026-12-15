@@ -211,32 +211,35 @@ def _equip_picker(eq: pd.DataFrame, label_of: dict, center: str | None, staff: l
                 width="stretch", disabled=not boxes):
             subs = [o for n, o in enumerate(boxes)
                     if st.checkbox(o, value=pick == root and o in old, key=f"{ck}_{n}")]
-        c1, c2 = st.columns(2)  # 장비 사용 등록 카드처럼 두 칸씩
+        c1, c2 = st.columns(2)
         fail_d = c1.date_input("고장일", _day(row.get("고장일")), key=f"{key}_fd", format="YYYY.MM.DD")
         fix_d = c2.date_input("수리일", _day(row.get("수리일")), key=f"{key}_xd", format="YYYY.MM.DD")
-        c1, c2 = st.columns(2)
+        c1 = c2 = st.container()
         fail = c1.text_input("고장내용", _txt(row.get("고장내용")), key=f"{key}_f", placeholder="예: 롤 베어링 소음")
-        content = c2.text_input("수리내용", _txt(row.get("수리내용")), key=f"{key}_c", placeholder="예: 베어링 교체")
+        content = c2.text_input("수리내용", _txt(row.get("수리내용")), key=f"{key}_c", placeholder="예: 베어링 교체",
+                                help="기관 엑셀의 '유지보수 유형' 칸으로 나가요")
         c1, c2 = st.columns(2)
         vendor = c1.text_input("수리업체", _txt(row.get("수리업체")), key=f"{key}_v")
         cost0 = pd.to_numeric(row.get("비용(천원)"), errors="coerce")
         cost = num_input(c2, "비용(천원)", f"{key}_k", None if pd.isna(cost0) else float(cost0), blank=True)
         cost = None if cost is None else int(cost)
-        done0 = _txt(row.get("완료"))
-        done = st.pills("완료", db.MAINT_DONE, default=done0 if done0 in db.MAINT_DONE else None, key=f"{key}_d")
-        c1, c2 = st.columns(2)
+        c1, c2 = st.container(), st.container()
+        with c1:
+            done0 = _txt(row.get("완료"))
+            done = st.pills("완료", db.MAINT_DONE, default=done0 if done0 in db.MAINT_DONE else None, key=f"{key}_d")
         st0 = _txt(row.get("담당자"))
         staff_opts = staff + ([st0] if st0 and st0 not in staff else [])
-        who = c1.selectbox("담당자", staff_opts, index=staff_opts.index(st0) if st0 else None, key=f"{key}_s",
+        who = c2.selectbox("담당자", staff_opts, index=staff_opts.index(st0) if st0 else None, key=f"{key}_s",
                            placeholder="비우면 장비 담당자")
-        purpose = c2.text_input("구입용도", _txt(row.get("구입용도")), key=f"{key}_p", placeholder="비우면 지난 구입용도")
+        c1 = c2 = st.container()
+        purpose = c1.text_input("구입용도", _txt(row.get("구입용도")), key=f"{key}_p", placeholder="비우면 지난 구입용도")
+        doc = c2.text_input("기안문", _txt(row.get("기안문")), key=f"{key}_doc", placeholder="예: 차세대에너지센터-1890")
         c1, c2 = st.columns(2)
-        doc = c1.text_input("기안문", _txt(row.get("기안문")), key=f"{key}_doc", placeholder="예: 차세대에너지센터-1890")
         y0 = pd.to_numeric(row.get("연도"), errors="coerce")
         y_now = int(y0) if pd.notna(y0) else year
         y_opts = sorted({y_now, year - 1, year, year + 1}, reverse=True)
-        yr = c2.selectbox("연도", y_opts, index=y_opts.index(y_now), key=f"{key}_y")
-        note = st.text_input("비고", _txt(row.get("비고")), key=f"{key}_n")
+        yr = c1.selectbox("연도", y_opts, index=y_opts.index(y_now), key=f"{key}_y")
+        note = c2.text_input("비고", _txt(row.get("비고")), key=f"{key}_n")
         return {"연도": yr, "장비": label_of[pick] if pick is not None else row.get("장비"),
                 "세부장비": ", ".join(subs) or None, "고장일": fail_d, "고장내용": fail or None, "수리일": fix_d,
                 "수리내용": content or None, "수리업체": vendor or None, "비용(천원)": cost, "완료": done,

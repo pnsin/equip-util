@@ -489,12 +489,13 @@ PICK_CARD_CSS = """<style>
 .st-key-pk_save button {height: 46px; border-radius: 13px; font-weight: 800; box-shadow: 0 4px 12px rgba(217,119,87, .3); border: none;}
 .st-key-pk_save button p {font-weight: 800 !important;}
 .st-key-pk_btns {gap: .5rem;} .st-key-pk_btns > div {flex: 1 1 0 !important; min-width: 0;}
-.st-key-pk_btns button {height: 40px !important; border-radius: 13px; border: none !important;}
-.st-key-pk_btns .st-key-pk_del button {background: rgba(200,75,49,0.14) !important; font-weight: 800;} .st-key-pk_btns .st-key-pk_del button p {color: #C84B31 !important; font-weight: 800;}
+.st-key-pk_btns button {height: 40px; border-radius: 13px; border: none !important; background: #F3EFE7;}
+.st-key-pk_btns .st-key-pk_del button {background: rgba(200,75,49,0.14) !important;} .st-key-pk_btns .st-key-pk_del button p {color: #C84B31 !important; font-weight: 800;}
 .st-key-pk_head .pk-d {font-size: 1.2rem; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
 .st-key-pk_head {flex-wrap: nowrap !important;}
 .st-key-pk_head [data-testid='stElementContainer']:has(.pk-h) {flex: 1 1 0 !important; min-width: 0 !important; width: auto !important;}
 .st-key-pk_head .pk-h {min-width: 0; overflow: hidden;}
+[data-testid='stColumn']:has(> div > .st-key-pk_panel), [data-testid='stColumn']:has(.st-key-pk_panel) {min-width: 340px;}
 @media (max-width: 640px) {.st-key-pk_panel {position: relative !important; top: 0; max-height: none;}}
 /* 2026-12-15 사용자: 글자 크기·색도 장비 사용 등록 카드와 같은 기준 (calendar_entry 뒤쪽 '입력 카드' 덮어쓰기 블록 복사) */
 .st-key-pk_panel {position: sticky !important; top: 4rem; max-height: calc(100vh - 5rem); overflow-y: auto !important;
@@ -521,37 +522,7 @@ div[class*="st-key-numr_"] [data-baseweb="input"] {background: transparent !impo
 div[class*="st-key-numr_"] input {text-align: center; font-weight: 700; padding: 0 2px !important;}
 .st-key-pk_form [data-testid="stExpander"] details {border: none !important; background: transparent;}
 .st-key-pk_form [data-testid="stExpander"] summary {padding: 0 !important; font-size: .78rem; color: var(--accent); font-weight: 700;}
-/* 배치 = 장비 사용 등록과 같게: 표 | 카드 = 2.6 : 1, 1500px 이하 화면은 카드 340px 고정, 900px 이하는 카드가 표 아래 */
-@media (max-width: 1500px) and (min-width: 901px) {
-  .st-key-pkwrap > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:not(:has(.st-key-pk_panel)) {
-    flex: 1 1 0 !important; min-width: 0 !important; width: auto !important;}
-  .st-key-pkwrap > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.st-key-pk_panel) {width: 340px !important; min-width: 340px !important; flex: none !important;}
-}
-@media (max-width: 900px) {
-  .st-key-pkwrap > [data-testid="stHorizontalBlock"] {flex-direction: column !important;}
-  .st-key-pkwrap > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {width: 100% !important; flex: 1 1 100% !important; min-width: 0 !important;}
-}
-.st-key-pkwrap > [data-testid="stHorizontalBlock"] {align-items: stretch !important;}
-.st-key-pkwrap [data-testid="stColumn"]:has(.st-key-pk_panel) > [data-testid="stVerticalBlock"] {height: 100%;}
-.st-key-pkwrap [data-testid="stColumn"]:has(.st-key-pk_panel) {min-width: 360px;}
-.st-key-pk_form [data-testid="stButtonGroup"] button {background: transparent !important;}
-.st-key-pk_form [data-testid="stButtonGroup"] button[aria-checked="true"] {background: #D97757 !important; border-color: #D97757 !important;}
-.st-key-pk_form [data-testid="stButtonGroup"] button[aria-checked="true"] p {color: #fff !important;}
 </style>"""
-
-
-def pick_layout():
-    """표 | 오른쪽 입력 카드 자리 (장비 사용 등록 달력과 같은 2.6 : 1 배치). (왼쪽, 오른쪽) 을 돌려줌."""
-    st.markdown(PICK_CARD_CSS, unsafe_allow_html=True)
-    return st.container(key="pkwrap").columns([2.6, 1], gap="medium")
-
-
-def pick_card_head(title: str, sub: str, key: str = "pk_close") -> bool:
-    """오른쪽 입력 카드 머리 (제목 + 작은 주황 부제 + 닫기). 닫기를 누르면 True."""
-    with st.container(key="pk_head", horizontal=True, vertical_alignment="top"):
-        st.markdown(f"<div class='pk-h'><span class='pk-d'>{title}</span><span class='pk-n'>{sub}</span></div>",
-                    unsafe_allow_html=True, width="stretch")
-        return st.button("", icon=":material/close:", key=key, help="닫기")
 
 
 def _blank(v) -> bool:
@@ -572,14 +543,12 @@ def card_form(row: pd.Series, key: str, fields: list[str], cfg: dict, disabled=N
     locked = set(disabled) if isinstance(disabled, (list, tuple, set)) else set()
     show = [f for f in fields if f in row.index]
 
-    # 장비 사용 등록 카드처럼 두 칸씩 나란히 (고르기 여러 개·긴 글은 한 줄 통째로)
-    wide = {"multiselect"}
-    groups, i = [], 0
+    def short(f):
+        t = ((cfg.get(f) or {}).get("type_config") or {}).get("type", "text") if isinstance(cfg.get(f), dict) else "text"
+        return t in ("number", "date", "checkbox")
+    groups, i = [], 0  # 좁은 카드라 한 줄에 하나, 숫자·날짜·체크는 둘씩 나란히
     while i < len(show):
-        t0 = ((cfg.get(show[i]) or {}).get("type_config") or {}).get("type") if isinstance(cfg.get(show[i]), dict) else None
-        t1 = ((cfg.get(show[i + 1]) or {}).get("type_config") or {}).get("type") \
-            if i + 1 < len(show) and isinstance(cfg.get(show[i + 1]), dict) else None
-        if t0 not in wide and i + 1 < len(show) and t1 not in wide:
+        if short(show[i]) and i + 1 < len(show) and short(show[i + 1]):
             groups.append(show[i:i + 2]); i += 2
         else:
             groups.append(show[i:i + 1]); i += 1
@@ -660,7 +629,8 @@ def pick_table(view: pd.DataFrame, key: str, *, column_config: dict, column_orde
     picked0 = [r for r, v in ((ss.get(f"{key}_lock_{ver}") or {}).get("edited_rows") or {}).items() if (v or {}).get(PICK)]
     card = (len(picked0) == 1 and not n_new) or (n_new == 1 and not picked0)
     if card:
-        tbl_at, card_at = pick_layout()
+        st.markdown(PICK_CARD_CSS, unsafe_allow_html=True)
+        tbl_at, card_at = st.columns([2.3, 1], gap="medium")
     else:
         tbl_at, card_at = st.container(), None
     order = [PICK] + [c for c in column_order if c in table.columns]
@@ -684,22 +654,27 @@ def pick_table(view: pd.DataFrame, key: str, *, column_config: dict, column_orde
         if card_at is not None and len(part) == 1:
             row = part.iloc[0]
             with card_at.container(key="pk_panel"):
-                title = add_label if n_new else (str(row.get(name_col)) if not _blank(row.get(name_col)) else "고치기")
-                if pick_card_head(title, "새로 입력" if n_new else "선택한 줄 고치기"):
-                    ss[f"{key}_ver"] = ver + 1
-                    st.rerun()
+                with st.container(key="pk_head", horizontal=True, vertical_alignment="top"):
+                    title = add_label if n_new else (str(row.get(name_col)) if not _blank(row.get(name_col)) else "고치기")
+                    st.markdown(f"<div class='pk-h'><span class='pk-d'>{title}</span>"
+                                f"<span class='pk-n'>{'새로 입력' if n_new else '선택한 줄 고치기'}</span></div>",
+                                unsafe_allow_html=True, width="stretch")
+                    if st.button("", icon=":material/close:", key="pk_close", help="닫기"):
+                        ss[f"{key}_ver"] = ver + 1
+                        st.rerun()
                 with st.container(key="pk_form"):
                     top = (edit_top or (lambda r, k: card_form(r, k, fields, column_config, disabled)))(row, ekey)
                     if sel and extra_ui:
                         extra_ui()
-                    with st.container(key="pk_btns", horizontal=True, gap="small"):  # 저장 | 삭제 나란히 (장비 사용 등록과 같게)
-                        if st.button("저장", type="primary", icon=":material/check:", key="pk_save", width="stretch"):
-                            action = "save"
-                        if sel and st.button("삭제", icon=":material/delete:", key="pk_del", width="stretch"):
-                            action = "delete"
-                        for name, label, icon in (extra_actions or []) if sel else []:
-                            if st.button(label, icon=icon, key=f"pk_{name}", width="stretch"):
-                                action = name
+                    if st.button("저장", type="primary", icon=":material/check:", key="pk_save", width="stretch"):
+                        action = "save"
+                    if sel or extra_actions:
+                        with st.container(key="pk_btns", horizontal=True):
+                            if sel and st.button("삭제", icon=":material/delete:", key="pk_del", width="stretch"):
+                                action = "delete"
+                            for name, label, icon in (extra_actions or []) if sel else []:
+                                if st.button(label, icon=icon, key=f"pk_{name}", width="stretch"):
+                                    action = name
             ed = part.copy()
             for c, v in (top or {}).items():
                 ed[c] = v
