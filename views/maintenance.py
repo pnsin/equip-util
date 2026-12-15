@@ -43,7 +43,7 @@ CSS = """<style>
   border-radius: 12px; font-weight: 700; box-shadow: 0 3px 10px rgba(217, 119, 87, .25);}
 .st-key-mt_tools .st-key-mt_add button p, .st-key-mt_tools .st-key-mt_add button span {color: #fff !important; font-weight: 700;}
 .st-key-mt_tools .st-key-mt_add button:hover {filter: brightness(.96);}
-[data-testid='stMarkdownContainer'] p.mt-lb {font-size: .72rem !important; font-weight: 700 !important; color: #55514A; margin: 0 0 -.5rem;}
+[data-testid='stMarkdownContainer'] p.mt-lb {font-size: .72rem !important; font-weight: 700 !important; color: #55514A !important; margin: -.7rem 0 -.5rem;}
 .st-key-mt_subpick [data-testid='stPopoverButton'] {justify-content: flex-start; text-align: left;}
 .st-key-mt_subpick button {justify-content: space-between; font-weight: 400; background: var(--panel); border: 1px solid #DCD8CE; border-radius: 11px; min-height: 40px;}
 .st-key-mt_subpick button p {font-size: .82rem; text-align: left;}
@@ -225,8 +225,7 @@ def _equip_picker(eq: pd.DataFrame, label_of: dict, center: str | None, staff: l
         cost0 = pd.to_numeric(row.get("비용(천원)"), errors="coerce")
         cost = num_input(c2, "비용(천원)", f"{key}_k", None if pd.isna(cost0) else float(cost0), blank=True)
         cost = None if cost is None else int(cost)
-        done0 = _txt(row.get("완료"))
-        done = st.pills("완료", db.MAINT_DONE, default=done0 if done0 in db.MAINT_DONE else None, key=f"{key}_d")
+        done = _txt(row.get("완료")) or None  # 2026-12-15 사용자: 입력 카드에서 '완료' 칸은 뺌 (있던 값은 그대로 저장)
         c1, c2 = st.columns(2)
         st0 = _txt(row.get("담당자"))
         staff_opts = staff + ([st0] if st0 and st0 not in staff else [])
