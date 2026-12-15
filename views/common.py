@@ -602,6 +602,11 @@ div[class*="st-key-numr_"] input {text-align: center; font-weight: 700; padding:
     display: grid !important; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px !important; width: 100% !important; max-width: none !important;}
 }
 .st-key-pk_head:not(:has(.pk-n)) {align-items: center !important;}
+/* 2026-12-15 사용자: 줄 높이 맞춤 — −/＋ 숫자 칸도 옆 글자 칸과 같은 높이(40px)·같은 줄 */
+.st-key-pk_form .num-l {margin-bottom: 0 !important;}
+.st-key-pk_form div[class*="st-key-numr_"] {height: 40px !important; min-height: 40px !important; box-sizing: border-box; align-items: center !important;}
+.st-key-pk_form div[class*="st-key-numr_"] [data-testid="stTextInputRootElement"],
+.st-key-pk_form div[class*="st-key-numr_"] [data-baseweb="input"] {height: 34px !important; min-height: 34px !important;}
 .st-key-pk_form [data-testid="stElementContainer"]:has(> [data-testid="stButtonGroup"]):not([class*="st-key-pk_mode_"]),
 .st-key-pk_form [data-testid="stButtonGroup"] {width: 100% !important;}
 .st-key-pk_form [data-testid="stButtonGroup"] button {background: #F5F2EC !important; height: 32px !important; padding: 0 8px !important; width: 100%;}
