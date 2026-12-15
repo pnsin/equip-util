@@ -6,6 +6,8 @@
   종류 칩(점검·수리·교정…)은 1년에 몇 건 안 돼서 뺌.
 - 장비는 장비 목록에서 고릅니다. 담당자·구입용도는 비우면 장비 담당자 · 그 장비의 지난 구입용도로 채움.
 - 평소엔 표가 잠겨 있고, '선택'한 줄만 아래에서 고쳐 [저장] / [삭제] (2026-11-10).
+- 2026-12-15 사용자: 장비(맨 위 장비)를 먼저 고르고, 그 장비의 세부장비를 여러 개 고름 (하루에 2~3개 고치기도 함).
+  센터 '전체'일 때는 장비 이름 끝에 (위치). 세부장비는 '양극 코터, 음극 코터'처럼 쉼표로 이어 저장.
 """
 import datetime as dt
 
@@ -106,10 +108,11 @@ def render() -> None:
     staff = db.staff_names(include=list(df["staff"]))
     equip_opts = list(label_of.values()) + sorted({v for v in view["장비"].dropna() if v and v not in id_of})
     purposes = sorted({p for p in df["purpose"] if p})
+    edit_top = _equip_picker(eq, label_of, center)
     edit_at = st.container()  # 2026-12-10 사용자: 입력 칸은 기록 표 위에
     action, out, gone = pick_table(
         view, "maint_tbl", table="maint", mask=mask, name_col="장비", add_label="기록 추가", add_at=add_at, edit_at=edit_at,
-        column_order=SHOW,  # 2026-12-11 사용자: 열 너비를 줄여 넓은 화면에서 옆으로 밀지 않아도 끝까지 보이게
+        edit_top=edit_top, column_order=SHOW,  # 2026-12-11 사용자: 열 너비를 줄여 넓은 화면에서 옆으로 밀지 않아도 끝까지 보이게
         column_config={
             "연도": st.column_config.NumberColumn(min_value=2000, max_value=2100, step=1, format="%d", default=year,
                                                 width=56, help="비우면 수리일(없으면 고장일)의 해"),
@@ -136,3 +139,45 @@ def render() -> None:
         pick_done("maint_tbl")
         st.session_state.maint_saved = f"{len(gone)}건 삭제했어요." if gone else "저장했어요."
         st.rerun()
+
+
+def _equip_picker(eq: pd.DataFrame, label_of: dict, center: str | None):
+    """한 줄을 고칠 때 표 위에 [장비] → [세부장비(여러 개)] 고르기 칸 (2026-12-15 사용자)."""
+    ids = eq["id"].astype(int)
+    root_of = dict(zip(ids, eq["root_id"].astype(int)))
+    short_of = dict(zip(ids, eq["short"]))
+    cen = db.equip_centers(eq)
+    roots = [int(i) for i, p in zip(ids, eq["parent_id"]) if pd.isna(p)]
+    if center:
+        roots = [i for i in roots if in_center(pd.Series([cen.get(i) or ""]), center).iat[0]]
+    kids: dict[int, list[int]] = {}
+    for i in ids:
+        if root_of.get(int(i)) != int(i):
+            kids.setdefault(root_of[int(i)], []).append(int(i))
+
+    def name(i: int) -> str:  # 전체일 때 이름 끝에 (위치) — 2026-12-15 사용자
+        lb = label_of.get(i, "")
+        return f"{lb} ({db.center_short(cen[i])})" if not center and cen.get(i) else lb
+
+    def draw(row: pd.Series, key: str) -> dict:
+        lid = {v: k for k, v in label_of.items()}.get(row.get("장비"))
+        root = root_of.get(lid) if lid is not None else None
+        opts = roots if root is None or root in roots else [root] + roots
+        c1, c2 = st.columns([1, 1])
+        pick = c1.selectbox("장비", opts, index=opts.index(root) if root in opts else None, key=f"{key}_eq",
+                            format_func=name, placeholder="장비 고르기 (글자를 쳐서 찾기)")
+        sub_opts = [short_of[k] for k in kids.get(pick, [])]
+        old = [s.strip() for s in str(row.get("세부장비") or "").split(",") if s.strip() and str(row.get("세부장비")) != "<NA>"]
+        if lid is not None and lid != root and pick == root:
+            old = [short_of[lid]] + old
+        old = list(dict.fromkeys(old))
+        with c2:  # 2026-12-15 사용자: 세부장비는 목록을 체크해서 여러 개
+            st.markdown("<p style='font-size:14px;margin:0 0 6px'>세부장비 (여러 개 체크)</p>", unsafe_allow_html=True)
+            boxes = sub_opts + [o for o in old if o not in sub_opts]
+            if not boxes:
+                st.caption("이 장비는 세부장비가 없어요.")
+            with st.container(horizontal=True, gap="small", key=f"{key}_subs"):
+                subs = [o for n, o in enumerate(boxes)
+                        if st.checkbox(o, value=pick == root and o in old, key=f"{key}_sub_{pick}_{n}")]
+        return {"장비": label_of[pick] if pick is not None else row.get("장비"), "세부장비": ", ".join(subs) or None}
+    return draw

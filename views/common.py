@@ -449,7 +449,7 @@ def pick_table(view: pd.DataFrame, key: str, *, column_config: dict, column_orde
                edit_order: list[str] | None = None, disabled: list[str] | None = None,
                extra_actions: list[tuple[str, str, str]] | None = None,
                extra_ui=None, add_at=None, table: str | None = None,
-               edit_at=None) -> tuple[str | None, pd.DataFrame, list[str]]:
+               edit_at=None, edit_top=None) -> tuple[str | None, pd.DataFrame, list[str]]:
     """평소에는 읽기만 되는 표. 맨 앞 '선택'을 체크한 줄만 아래 칸에서 고치고 [저장] / [삭제].
 
     돌려주는 값: (누른 버튼 'save' · 'delete' · extra_actions의 이름 · None, 반영한 전체 표, 지운 줄 이름).
@@ -458,6 +458,8 @@ def pick_table(view: pd.DataFrame, key: str, *, column_config: dict, column_orde
     누르면 반영한 표 자리에 '고른 줄'(view 그대로)을 돌려줍니다. extra_ui()는 그 버튼 줄 바로 위에 그림.
     add_at: '새로 추가' 버튼을 놓을 자리 (표 위 줄에 미리 만든 st.container). 없으면 표 아래.
     edit_at: 고치는 칸(저장·취소 상자)을 놓을 자리 (예: 표 위에 미리 만든 st.container). 없으면 표 아래.
+    edit_top(row, key) → {열: 값}: 한 줄만 고칠 때 표 위에 따로 그리는 고르기 칸 (예: 장비 → 세부장비).
+    돌려준 열은 아래 표에서 빼고 그 값으로 저장합니다.
     """
     ss = st.session_state
     tname = table  # 저장할 탭 이름 (아래 table 은 화면 표)
@@ -485,9 +487,14 @@ def pick_table(view: pd.DataFrame, key: str, *, column_config: dict, column_orde
                              index=range(len(view), len(view) + n_new)) if n_new else view.iloc[0:0]
         part = pd.concat([view.loc[sel], blank]) if n_new else view.loc[sel]
         with (edit_at or st.container()).container(border=True, key=f"{key}_editbox"):
-            ed = st.data_editor(part, key=f"{key}_edit_{ver}_{'_'.join(map(str, sel))}_{n_new}", hide_index=True,
-                                width="stretch", column_order=edit_order or [c for c in column_order if c in part.columns],
+            ekey = f"{key}_edit_{ver}_{'_'.join(map(str, sel))}_{n_new}"
+            top = edit_top(part.iloc[0], ekey) if edit_top and len(part) == 1 else None
+            ed = st.data_editor(part, key=ekey, hide_index=True, width="stretch",
+                                column_order=[c for c in (edit_order or [c for c in column_order if c in part.columns])
+                                              if c not in (top or {})],
                                 column_config=column_config, disabled=disabled or False)
+            for c, v in (top or {}).items():
+                ed[c] = v
             if sel and extra_ui:
                 extra_ui()
             # 2026-12-10 사용자: 취소도 저장처럼 칸 안에, 버튼은 좌우로 조금 길게 · 모두 같은 크기
