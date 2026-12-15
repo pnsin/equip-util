@@ -867,7 +867,6 @@ def _click_day(d: dt.date, clip: dict | None, logs: pd.DataFrame) -> None:
     st.session_state.pop("cal_pick", None)
     st.session_state.pop("cal_lane", None)
     st.session_state.cal_open = True
-    st.session_state.ep_unfold = True  # 2026-12-15 사용자: 처음 들어올 땐 입력 칸 접힘, 날짜·실적을 누르면 펼침
     _pick_day(d)
 
 
@@ -877,7 +876,6 @@ def _click_lane(d: dt.date, cat: str) -> None:
     st.session_state.pop("cal_pick", None)
     st.session_state.cal_lane = cat
     st.session_state.cal_open = True
-    st.session_state.ep_unfold = True  # 2026-12-15 사용자: 처음 들어올 땐 입력 칸 접힘, 날짜·실적을 누르면 펼침
     _pick_day(d)
 
 
@@ -887,7 +885,6 @@ def _click_entry(d: dt.date, e: dict, clip: dict | None, logs: pd.DataFrame) -> 
     st.session_state.cal_pick = {"day": d, "id": e["id"], "rec": e["rec"], "period": bool(e["period"]),
                                  "label": f"{e['equip']} · {e['company']} · {_hours(e['hours'])}"}
     st.session_state.cal_open = True
-    st.session_state.ep_unfold = True  # 2026-12-15 사용자: 처음 들어올 땐 입력 칸 접힘, 날짜·실적을 누르면 펼침
     _pick_day(d)
 
 
@@ -1510,7 +1507,8 @@ def _board() -> None:
     # ── 달력 (흰 카드 하나) + 날짜를 누르면 오른쪽에 입력 카드 ──────────────
     # 2026-12-11 사용자: 입력 카드는 칸을 누를 때만이 아니라 처음부터 늘 보이게 (달력형)
     # 2026-12-11 사용자: 닫기 버튼은 다시 둠. 닫으면 표만 넓게, 칸을 누르면 다시 열림
-    is_open = not excel and st.session_state.setdefault("cal_open", True)
+    # 2026-12-15 사용자: 처음 들어올 때는 입력 카드 없이 시작 (날짜·실적·장비 칸을 누르면 열림)
+    is_open = not excel and st.session_state.setdefault("cal_open", False)
     if is_open:  # 입력 카드가 열릴 때만 넓게, 닫히면 다른 화면과 같은 폭
         st.markdown("<style>.block-container {max-width: 2300px !important;}</style>", unsafe_allow_html=True)
     wrap = st.container(key="calwrap")
@@ -1899,10 +1897,7 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
                 _close_panel()
                 st.rerun()
         # 2026-12-11 사용자: 그날 실적·장기 실적 목록은 둘 다 접어서 카드 맨 아래로 (입력 칸·저장이 위)
-        # 2026-12-15 사용자: 처음 들어올 때는 입력 칸을 접어 둠. 날짜·실적·장비 칸을 누르면 펼쳐짐
-        unfold = bool(st.session_state.get("ep_unfold"))
-        form = st.expander("실적 입력", expanded=unfold, icon=":material/edit:",
-                           key=f"ep_fold_{day:%Y%m%d}_{int(unfold)}").container(key="ep_form")
+        form = st.container(key="ep_form")
         msgs = st.container()
         lists = st.container(key="ep_lists", gap="small")
         # 그날 실적 목록 (누르면 아래 칸에서 고침)
