@@ -126,8 +126,18 @@ def run(logs: pd.DataFrame, eq: pd.DataFrame, ch: pd.DataFrame, companies: pd.Da
         fam.update(_chain(i, parent))
     chg = ok[ok["eid"].isin(fam)]
     no_ch = chg[chg["chambers"].map(to_str) == ""]
+    # 2026-12-15 사용자 "점검이 끝난 실적인데 계속 남아있어요": 챔버가 없는 윗장비(#45 배터리 완제품 활성화/평가 시스템,
+    # 챔버는 세부장비 46·47·48에 있음)의 실적은 입력 카드에서 챔버를 고를 수 없어 '확인'으로는 끝낼 길이 없었음.
+    # → 챔버를 고를 수 있는 장비만 '확인'(고칠 것), 고를 수 없는 장비는 '참고'로 두고 확인 체크로 내릴 수 있게.
+    own_ch = {int(v) for v in (ch["equip_id"] if not ch.empty else []) if pd.notna(v)}
+    can_pick = no_ch["eid"].isin(own_ch)
     add("no_chamber", CHECK, "충방전 챔버 표에 안 보이는 충방전기 실적",
-        "챔버가 정해져 있지 않아 장비 가동 현황 › 시험(충방전) 챔버 표에 나오지 않아요. 입력 카드에서 챔버를 골라 주세요.", no_ch)
+        "챔버가 정해져 있지 않아 장비 가동 현황 › 시험(충방전) 챔버 표에 나오지 않아요. 입력 카드에서 챔버를 골라 주세요.",
+        no_ch[can_pick])
+    add("no_chamber_parent", NOTE, "챔버를 고를 수 없는 충방전 장비의 실적",
+        "이 장비에는 챔버가 없고 세부장비에만 있어서 시험(충방전) 챔버 표에는 안 나와요. "
+        "가동률·장비별·i-Tube 파일에는 그대로 잡혀요. 맞으면 확인을 눌러 주세요.",
+        no_ch[~can_pick])
     # 2026-11-21 장비 가동 현황: 장비용도가 시험·제조·분석이 아닌 장비(충방전기 빼고)는 어느 구분에도 안 보임
     use_of = {int(i): to_str(u) for i, u in zip(eq["id"], eq.get("use", pd.Series([""] * len(eq))))}
     no_grp = ok[[(use_of.get(e, "") not in ("시험", "제조", "생산", "분석")) and e not in fam for e in ok["eid"]]]
