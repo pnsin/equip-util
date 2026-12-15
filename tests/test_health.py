@@ -49,6 +49,14 @@ def test_charger_without_chamber():
     assert list(f["other_chamber"]["rows"]["ID"]) == [2]
 
 
+def test_parent_without_own_chamber_is_note():
+    # 1 은 충방전기 2 의 윗장비라 챔버를 고를 수 없음 → '참고'(확인 체크로 내림), 2 는 그대로 '확인'
+    f = _run([_log(1, 1, chambers=""), _log(2, 2, chambers="")])
+    assert list(f["no_chamber"]["rows"]["ID"]) == [2]
+    assert f["no_chamber_parent"]["level"] == health.NOTE
+    assert list(f["no_chamber_parent"]["rows"]["ID"]) == [1]
+
+
 def test_duplicates_only_when_saved_separately():
     same = dict(company="가업체", usage_type="외부", brn="1234567890")
     one_batch = [_log(1794911087958000, 1, **same), _log(1794911087958001, 1, **same)]
@@ -82,7 +90,8 @@ def test_device_without_use_is_hidden_from_status_board():
 
 def test_confirmed_note_rows_move_to_done_list():
     rows = [_log(1, 4, itube_code=""), _log(2, 4, itube_code=""),
-            _log(3, 1, usage_type="외부", company="나업체"), _log(4, 1, usage_type="외부", company="나업체")]
+            _log(3, 1, usage_type="외부", company="나업체", chambers="10"),
+            _log(4, 1, usage_type="외부", company="나업체", chambers="10")]
     found = health.run(pd.DataFrame(rows), EQ, CH, COMP, {2}, today=dt.date(2026, 11, 20))
     ok = {"no_itube_facility": {"1": "2026-11-24"}, "ext_no_brn": {"3": "x"}}  # '확인' 항목은 확인으로 못 내림
     show, done = health.split_confirmed(found, ok)
