@@ -55,7 +55,7 @@ CSS = """<style>
 .cb-g {position: absolute; top: 0; bottom: 0; width: 1px; background: #E0DCD3;}
 .cb-now {position: absolute; top: -2px; bottom: -2px; width: 2px; background: #C84B31; border-radius: 2px; z-index: 2;}
 .cb-bar {position: absolute; top: 5px; height: 21px; border-radius: 8px; font-size: .7rem; font-weight: 700; padding: 0 8px;
-  display: flex; align-items: center; overflow: hidden; white-space: nowrap; border-left: 4px solid var(--fg);
+  display: flex; align-items: center; overflow: hidden; white-space: nowrap; 
   background: var(--bg); color: var(--fg); z-index: 1;}
 .cb-bar.cb-soon {border-style: dashed;}
 .cb-mini {display: inline-block; width: 22px; height: 6px; border-radius: 3px; background: #E6F2EC; margin: 0 4px 1px 5px;
@@ -322,7 +322,7 @@ def body(center: str, all_open: bool) -> None:
             f"<th class='s4'>업체</th><th class='s5'>기간</th><th class='tl'><div class='cb-mh'>{mh}</div></th></tr>"
             + "".join(rows) + "</table></div>"
             "<div class='cb-foot'>"
-            + "".join(f"<span><i style='background:{bg};box-shadow:inset 3px 0 0 {fg}'></i>{k}</span>"
+            + "".join(f"<span><i style='background:{bg};box-shadow:inset 0 0 0 1px {fg}33'></i>{k}</span>"
                       for k, (bg, fg) in (("내부", bar_colors(True)), ("외부 업체", bar_colors(False))))
             + "<span><i style='border:1.5px dashed #736F66'></i>아직 시작 전 (예약)</span>"
             "<span style='color:#C84B31'>│ 오늘</span></div>", unsafe_allow_html=True)
