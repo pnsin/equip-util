@@ -175,16 +175,51 @@ def merge_edits(base: pd.DataFrame, edited: pd.DataFrame, latest: pd.DataFrame, 
 POS = "_pos"
 
 
-def center_pick(key: str) -> str | None:
-    """전체 / 센터 셋 중 고르기. 전체면 None."""
+CENTER_COLORS = ["#C2410C", "#1E4D3B", "#8A2E5A", "#4C3575", "#55514A"]  # 전체 · 세 센터 · 기타 (장비 사용 등록 구분 색과 같은 계열)
+CENTER_BGS = ["#FCE7DD", "#E6F2EC", "#F6E3EC", "#EFEBF8", "#EEEBE5"]
+
+
+def center_pick(key: str, counts: dict | None = None) -> str | None:
+    """전체 / 센터 셋 중 고르기. 전체면 None.
+
+    counts={센터이름|'전체'|'기타': 건수} 를 주면 장비 사용 등록 구분 버튼처럼 '● 이름 n' (색 점 + 건수, 2026-12-15 사용자).
+    """
     from core import db
     # 2026-11-24 사용자: 버튼도 센터 정식 이름으로. 휴대폰에서는 줄이 엇갈리지 않게 같은 너비 2칸 격자 (전체는 한 줄 통째로) — CSS 는 ui_style.
+    opts = ["전체"] + db.CENTERS + ["기타"]
     with st.container(key=f"cpk_{key}", width="content"):
         # 2026-12-11 사용자: 버튼 크기 모두 같게 → 도구 줄에서는 정식 이름을 두 줄로 접어 한 줄 도구 줄 유지 (꺾는 자리 = 보이지 않는 공백)
         brk = {c: c.replace("안전성평가", "안전성\u200b평가").replace("지원센터", "\u200b지원센터") for c in db.CENTERS}
-        c = st.segmented_control("센터", ["전체"] + db.CENTERS + ["기타"], default="전체", key=key,
-                                 format_func=lambda x: brk.get(x, x), label_visibility="collapsed")
+
+        def fmt(x):  # 건수를 붙일 때는 장비 사용 등록 구분 버튼처럼 한 줄 짧은 이름 (예: ● 제조검증 3)
+            return f"{db.center_short(x)} {counts.get(x, 0)}" if counts is not None else brk.get(x, x)
+        c = st.segmented_control("센터", opts, default="전체", key=key, format_func=fmt, label_visibility="collapsed")
+    if counts is not None:  # 색 점 + 고른 버튼은 그 색 바탕 (장비 사용 등록 구분 버튼과 같은 모양)
+        dot_pills(f".st-key-cpk_{key}", list(zip(CENTER_COLORS, CENTER_BGS)))
     return None if c in (None, "전체") else c
+
+
+def dot_pills(scope: str, colors: list[tuple[str, str]]) -> None:
+    """scope 안 고르기 버튼들을 장비 사용 등록 구분 버튼처럼: 색 점 + 한 줄 글자, 고르면 그 색 바탕. colors=[(글자색, 바탕색)]."""
+    css = ""
+    for i, (fg, bg) in enumerate(colors, start=1):
+        b = f'{scope} [data-testid="stButtonGroup"] button:nth-of-type({i})'
+        css += (f"{b} {{border: none !important; background: rgba(217,119,87,0.10) !important; opacity: .75; "
+                f"height: 32px !important; min-height: 32px !important;}} "
+                f"{b}[aria-checked='true'] {{background: {bg} !important; opacity: 1;}} "
+                f"{b} p {{color: {fg} !important; font-weight: 700; font-size: .8rem !important; white-space: nowrap;}} "
+                f"{b} p::before {{content: ''; display: inline-block; width: .55em; height: .55em; border-radius: 50%; "
+                f"background: {fg}; margin-right: .35em; vertical-align: .05em;}}")
+    st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
+
+
+def center_counts(centers) -> dict:
+    """센터 이름 목록(줄마다) → 버튼 건수 {'전체', 세 센터, '기타'}."""
+    from core import db
+    cs = [c or "" for c in centers]
+    out = {"전체": len(cs), "기타": sum(1 for c in cs if c not in db.CENTERS)}
+    out.update({c: cs.count(c) for c in db.CENTERS})
+    return out
 
 
 def in_center(cen, center: str):
@@ -449,6 +484,13 @@ def _as_text(cfg: dict) -> dict:
     return out
 
 
+LIST_CSS = """<style>
+/* 표를 담는 흰 둥근 판 (장비 사용 등록 달력 판 calcard 와 같은 모양) */
+div[class*="st-key-listcard_"] {background: var(--panel); border-radius: 22px; padding: 16px 16px 14px;
+  box-shadow: 0 1px 2px rgba(25,25,24,.04), 0 10px 30px rgba(25,25,24,.06); gap: .5rem;}
+</style>"""
+
+
 PICK_CARD_CSS = """<style>
 /* 2026-12-15 사용자: 추가·고치기 카드는 '장비 사용 등록' 입력 카드(calendar_entry ep_*)와 같은 모양으로 표 오른쪽에 */
 .st-key-pk_panel {position: sticky !important; top: 4.2rem; max-height: calc(100vh - 5.2rem); overflow-y: auto !important;
@@ -664,6 +706,8 @@ def pick_table(view: pd.DataFrame, key: str, *, column_config: dict, column_orde
     else:
         tbl_at, card_at = st.container(), None
     order = [PICK] + [c for c in column_order if c in table.columns]
+    st.markdown(LIST_CSS, unsafe_allow_html=True)
+    tbl_at = tbl_at.container(key=f"listcard_{key}")  # 2026-12-15 사용자: 표는 장비 사용 등록처럼 흰 둥근 판 안에
     with tbl_at:  # st.data_editor 로 불러야 빈 칸 None 숨김(ui_style._blank_none)이 먹음
         locked = st.data_editor(
             table, key=f"{key}_lock_{ver}", hide_index=True, width="stretch", column_order=order,
