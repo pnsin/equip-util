@@ -328,7 +328,7 @@ _CSS = """
 
   /* 2026-12-14 노신 B안: 접속 화면도 EquipHub 크게 + 장비 운영 허브 작게 */
   .login-head .t.en-big { font-size: 2.1rem; letter-spacing: -.03em; margin-bottom: .15rem; }
-  .login-head img.brand-word { display: block; height: 34.5px; width: auto; margin: 0 auto 6px auto; }
+  .login-head img.brand-word { display: block; width: 300px; max-width: 100%; height: auto; margin: 0 auto 1.1rem auto; }
   .login-head .sub { font-size: .82rem; font-weight: 500; color: #8A857C; margin: 0 0 1.15rem 0; line-height: 1.2; }
   .login-logo-wrap { display: flex; justify-content: center; margin: 8px 0 0 0; }
   .login-logo-center { display: block; width: 150px; transform: translateX(-8px); }
@@ -598,7 +598,8 @@ _SLATE_CSS = """<style>
   /* 2026-12-14 노신 B안: EquipHub 크게 + 장비 운영 허브 작게 */
   [data-testid="stSidebar"] .cbtp-sys-title.en-big { font-size: 25px; letter-spacing: -.025em; line-height: 1.1; }
   /* 2026-12-15 노신: EquipHub 로고 그림 (글자 25px과 같은 대문자 높이) */
-  [data-testid="stSidebar"] img.brand-word { display: block; height: 25.6px; width: auto; margin: 0 0 1px -1px; }
+  [data-testid="stSidebar"] img.brand-word { display: block; width: 100%; height: auto; margin: 0; }
+  [data-testid="stSidebar"] .cbtp-header-equip.logo-only { display: block; padding: 40px 6px 18px 6px; }
   [data-testid="stSidebar"] .cbtp-sys-sub { font-size: 12px; font-weight: 500; color: #8A857C; letter-spacing: 0; line-height: 1.2; }
   .ph { border-bottom: 1px solid #DCD8CE !important; } .ph .t { font-size: 24px !important; }
   .stButton button[kind="primary"], .stDownloadButton button[kind="primary"], .stFormSubmitButton button[kind="primary"] { background: #D97757 !important; color: #fff !important; }
@@ -886,8 +887,9 @@ _CHIP_SVG = ('<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke
              '<path d="M6 7H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h1"/><path d="m11 7-3 5h4l-3 5"/><line x1="22" x2="22" y1="11" y2="13"/></svg>')
 
 
-# 2026-12-15 노신: EquipHub 글자 = 본인이 가져온 로고 그림 그대로 (E 번개 + 전지 i, 투명 배경)
-BRAND_WORD_PATH = os.path.join(_DIR, "static", "equiphub_word.png")
+# 2026-12-15 노신: EquipHub 로고 = 본인이 가져온 그림(EquipHub + 장비 운영 허브) 그대로. 다시 그리지 말 것.
+# 흰 바탕만 투명으로, 바깥 여백만 잘라냄.
+BRAND_WORD_PATH = os.path.join(_DIR, "static", "equiphub_logo.png")
 
 
 def _brand_word(cls: str) -> str:
@@ -900,9 +902,8 @@ def _brand_word(cls: str) -> str:
 def sidebar_brand():
     """왼쪽 메뉴 맨 위 머리글: 배터리 아이콘 + EquipHub(크게) + 장비 운영 허브(작게).
     2026-12-14 노신 B안: 팀 이름 줄은 뺌 (맨 아래 CBTP 로고에 배터리산업팀이 있음)."""
-    st.markdown(f'<div class="cbtp-header-equip"><div class="cbtp-icon-equip">{_CHIP_SVG}</div>'
-                f'<div class="cbtp-text-group">{_brand_word("cbtp-sys-title en-big")}'
-                f'<span class="cbtp-sys-sub">{html.escape(SYSTEM_TITLE)}</span></div></div>', unsafe_allow_html=True)
+    # 2026-12-15 노신: 로고 그림 하나로 (그림 안에 '장비 운영 허브'가 들어 있음)
+    st.markdown(f'<div class="cbtp-header-equip logo-only">{_brand_word("cbtp-sys-title")}</div>', unsafe_allow_html=True)
 
 
 def sidebar_logo():
@@ -989,8 +990,7 @@ def login_bg():
 
 def login_head(failed: bool = False):
     """접속 화면 위쪽: 착시 보정 로고 + 제목."""
-    st.markdown(f'<div class="login-head"><div class="t en-big">{_brand_word("brand-word-login")}</div>'
-                f'<div class="sub">{html.escape(SYSTEM_TITLE)}</div></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="login-head"><div class="t en-big">{_brand_word("brand-word-login")}</div></div>', unsafe_allow_html=True)
 
 
 def login_hint():
