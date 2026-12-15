@@ -43,10 +43,9 @@ CSS = """<style>
   border-radius: 12px; font-weight: 700; box-shadow: 0 3px 10px rgba(217, 119, 87, .25);}
 .st-key-mt_tools .st-key-mt_add button p, .st-key-mt_tools .st-key-mt_add button span {color: #fff !important; font-weight: 700;}
 .st-key-mt_tools .st-key-mt_add button:hover {filter: brightness(.96);}
-[data-testid='stMarkdownContainer'] p.mt-lb {font-size: .8rem !important; font-weight: 700 !important; color: #55514A; margin: 0 0 -.5rem;}
+.mt-lb {font-size: 14px; margin: 0 0 -8px; line-height: 1.6;}
 .st-key-mt_subpick [data-testid='stPopoverButton'] {justify-content: flex-start; text-align: left;}
-.st-key-mt_subpick button {justify-content: space-between; font-weight: 400; background: var(--panel); border: 1px solid #DCD8CE; border-radius: 11px; min-height: 40px;}
-.st-key-mt_subpick button p {font-size: .88rem;}
+.st-key-mt_subpick button {justify-content: space-between; font-weight: 400;}
 .st-key-mt_subpick button > div {justify-content: flex-start; width: 100%;}
 .st-key-mt_subpick button p {text-align: left;}
 </style>"""
@@ -189,7 +188,7 @@ def _equip_picker(eq: pd.DataFrame, label_of: dict, center: str | None, staff: l
         root = root_of.get(lid) if lid is not None else None
         cat = (st.pills("분류", cats, default=cats[0], key=f"{key}_cat", label_visibility="collapsed")
                if len(cats) > 2 else None) or "전체"
-        c1 = c2 = st.container()  # 좁은 카드: 한 줄에 하나
+        c1, c2 = st.columns(2, vertical_alignment="bottom")
         opts = [i for i in roots if cat == "전체" or cat_of.get(i) == cat]
         if root is not None and root not in opts:
             opts = [root] + opts
@@ -213,16 +212,16 @@ def _equip_picker(eq: pd.DataFrame, label_of: dict, center: str | None, staff: l
         c1, c2 = st.columns(2)
         fail_d = c1.date_input("고장일", _day(row.get("고장일")), key=f"{key}_fd", format="YYYY.MM.DD")
         fix_d = c2.date_input("수리일", _day(row.get("수리일")), key=f"{key}_xd", format="YYYY.MM.DD")
-        c1 = c2 = st.container()
+        c1, c2 = st.columns(2)
         fail = c1.text_input("고장내용", _txt(row.get("고장내용")), key=f"{key}_f", placeholder="예: 롤 베어링 소음")
         content = c2.text_input("수리내용", _txt(row.get("수리내용")), key=f"{key}_c", placeholder="예: 베어링 교체",
                                 help="기관 엑셀의 '유지보수 유형' 칸으로 나가요")
-        c1 = c2 = st.container()
+        c1, c2 = st.columns(2)
         vendor = c1.text_input("수리업체", _txt(row.get("수리업체")), key=f"{key}_v")
         cost0 = pd.to_numeric(row.get("비용(천원)"), errors="coerce")
         cost = c2.number_input("비용(천원)", min_value=0, step=1, value=None if pd.isna(cost0) else int(cost0),
                                key=f"{key}_k", placeholder="천원 단위")
-        c1, c2 = st.container(), st.container()
+        c1, c2 = st.columns(2)
         with c1:
             done0 = _txt(row.get("완료"))
             done = st.pills("완료", db.MAINT_DONE, default=done0 if done0 in db.MAINT_DONE else None, key=f"{key}_d")
@@ -230,7 +229,7 @@ def _equip_picker(eq: pd.DataFrame, label_of: dict, center: str | None, staff: l
         staff_opts = staff + ([st0] if st0 and st0 not in staff else [])
         who = c2.selectbox("담당자", staff_opts, index=staff_opts.index(st0) if st0 else None, key=f"{key}_s",
                            placeholder="비우면 장비 담당자")
-        c1 = c2 = st.container()
+        c1, c2 = st.columns(2)
         purpose = c1.text_input("구입용도", _txt(row.get("구입용도")), key=f"{key}_p", placeholder="비우면 지난 구입용도")
         doc = c2.text_input("기안문", _txt(row.get("기안문")), key=f"{key}_doc", placeholder="예: 차세대에너지센터-1890")
         c1, c2 = st.columns(2)

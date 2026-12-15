@@ -444,57 +444,6 @@ def _as_text(cfg: dict) -> dict:
     return out
 
 
-PICK_CARD_CSS = """<style>
-/* 2026-12-15 사용자: 추가·고치기 카드는 '장비 사용 등록' 입력 카드(calendar_entry ep_*)와 같은 모양으로 표 오른쪽에 */
-.st-key-pk_panel {position: sticky !important; top: 4.2rem; max-height: calc(100vh - 5.2rem); overflow-y: auto !important;
-  scrollbar-width: thin; animation: pkIn .18s ease-out;}
-@keyframes pkIn {from {opacity: 0; transform: translateX(10px);} to {opacity: 1; transform: none;}}
-.st-key-pk_panel {background: var(--panel); border: none; border-radius: 20px; padding: 16px 16px 14px;
-  box-shadow: 0 2px 4px rgba(25,25,24,.04), 0 12px 32px rgba(25,25,24,.08); gap: .45rem;}
-.st-key-pk_close {width: auto !important;}
-.st-key-pk_close button {height: 38px; width: 38px; padding: 0; border-radius: 12px; border: none; background: #F2EFE9;}
-.st-key-pk_form {gap: .45rem !important;}
-.st-key-pk_form [data-testid="stWidgetLabel"] {margin-bottom: 0; min-height: 0;}
-.st-key-pk_head {align-items: flex-start !important;}
-/* 2026-11-20 카드 안을 내려도 날짜·닫기 줄은 위에 붙어 있게 (글자가 카드 끝에서 잘려 보이지 않게) */
-[data-testid="stLayoutWrapper"]:has(> .st-key-pk_head), .st-key-pk_panel > [data-testid="stElementContainer"]:has(.st-key-pk_head),
-.st-key-pk_head {position: sticky !important; top: -16px; z-index: 30; background: var(--panel);}
-.st-key-pk_head {padding: 4px 0 8px !important; box-shadow: 0 -16px 0 var(--panel), 0 6px 10px -8px rgba(25,25,24,.5);}
-.pk-h {line-height: 1.25;}
-.pk-d {font-family: 'Nunito', 'Pretendard Variable', 'Pretendard', sans-serif; font-size: 1.3rem; font-weight: 900; color: var(--ink);}
-.pk-d em {font-style: normal; font-size: .95rem; color: #55514A; font-weight: 700; margin-left: 4px;}
-.pk-n {display: block; font-size: .85rem; font-weight: 700; color: var(--accent); margin-top: 2px;}
-.st-key-pk_form {border-top: 1px solid #DCD8CE; padding-top: 14px; gap: .65rem;}
-.st-key-pk_form [data-testid="stWidgetLabel"] p {font-size: .8rem; font-weight: 700; color: #55514A;}
-.st-key-pk_form [data-baseweb="select"] > div, .st-key-pk_form [data-baseweb="input"], .st-key-pk_form [data-baseweb="textarea"],
-.st-key-pk_form [data-testid="stNumberInputContainer"] {background: #F2EFE9 !important; border: 1.5px solid transparent !important; border-radius: 11px !important;}
-.st-key-pk_form [data-baseweb="input"] > div, .st-key-pk_form [data-baseweb="textarea"] > div,
-.st-key-pk_form [data-testid="stNumberInputContainer"] input, .st-key-pk_form [data-baseweb="input"] input,
-.st-key-pk_form textarea {background: transparent !important;}
-.st-key-pk_form [data-baseweb="select"] > div:focus-within, .st-key-pk_form [data-baseweb="input"]:focus-within,
-.st-key-pk_form [data-baseweb="textarea"]:focus-within, .st-key-pk_form [data-testid="stNumberInputContainer"]:focus-within {
-  border-color: var(--accent) !important; background: var(--panel) !important;}
-.st-key-pk_form [data-testid="stNumberInputContainer"] button {background: var(--panel) !important; border-radius: 8px !important; margin: 3px;
-  width: 28px; box-shadow: 0 1px 2px rgba(25,25,24,.06);}
-.st-key-pk_form [data-testid="stButtonGroup"] button {border-radius: 999px !important; padding: 2px 13px; min-height: 0; height: 32px;
-  border: none !important; background: #F2EFE9;}
-.st-key-pk_form [data-testid="stButtonGroup"] button p {font-size: .82rem; font-weight: 600; color: #55514A;}
-.st-key-pk_form [data-testid="stButtonGroup"] button[aria-checked="true"] {background: var(--accent) !important;}
-.st-key-pk_form [data-testid="stButtonGroup"] button[aria-checked="true"] p {color: #fff !important;}
-.st-key-pk_save button {height: 46px; border-radius: 13px; font-weight: 800; box-shadow: 0 4px 12px rgba(217,119,87, .3); border: none;}
-.st-key-pk_save button p {font-weight: 800 !important;}
-.st-key-pk_btns {gap: .5rem;} .st-key-pk_btns > div {flex: 1 1 0 !important; min-width: 0;}
-.st-key-pk_btns button {height: 40px; border-radius: 13px; border: none !important; background: #F3EFE7;}
-.st-key-pk_btns .st-key-pk_del button {background: rgba(200,75,49,0.14) !important;} .st-key-pk_btns .st-key-pk_del button p {color: #C84B31 !important; font-weight: 800;}
-.st-key-pk_head .pk-d {font-size: 1.15rem; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
-.st-key-pk_head {flex-wrap: nowrap !important;}
-.st-key-pk_head [data-testid='stElementContainer']:has(.pk-h) {flex: 1 1 0 !important; min-width: 0 !important; width: auto !important;}
-.st-key-pk_head .pk-h {min-width: 0; overflow: hidden;}
-[data-testid='stColumn']:has(> div > .st-key-pk_panel), [data-testid='stColumn']:has(.st-key-pk_panel) {min-width: 340px;}
-@media (max-width: 640px) {.st-key-pk_panel {position: relative !important; top: 0; max-height: none;}}
-</style>"""
-
-
 def _blank(v) -> bool:
     if isinstance(v, (list, tuple, dict)):
         return False
@@ -512,19 +461,9 @@ def card_form(row: pd.Series, key: str, fields: list[str], cfg: dict, disabled=N
     out = {}
     locked = set(disabled) if isinstance(disabled, (list, tuple, set)) else set()
     show = [f for f in fields if f in row.index]
-
-    def short(f):
-        t = ((cfg.get(f) or {}).get("type_config") or {}).get("type", "text") if isinstance(cfg.get(f), dict) else "text"
-        return t in ("number", "date", "checkbox")
-    groups, i = [], 0  # 좁은 카드라 한 줄에 하나, 숫자·날짜·체크는 둘씩 나란히
-    while i < len(show):
-        if short(show[i]) and i + 1 < len(show) and short(show[i + 1]):
-            groups.append(show[i:i + 2]); i += 2
-        else:
-            groups.append(show[i:i + 1]); i += 1
-    for n, grp in enumerate(groups):
-        cols = st.columns(len(grp)) if len(grp) > 1 else [st.container()]
-        for col, f in zip(cols, grp):
+    for n in range(0, len(show), 2):
+        cols = st.columns(2)
+        for col, f in zip(cols, show[n:n + 2]):
             c = cfg.get(f) or {}
             c = c if isinstance(c, dict) else {}
             tc = c.get("type_config") or {}
@@ -592,79 +531,49 @@ def pick_table(view: pd.DataFrame, key: str, *, column_config: dict, column_orde
     table = shown.copy()
     table.insert(0, PICK, False)
     # 2026-12-11 사용자: 줄을 고르면 뜨는 고치는 칸은 모든 메뉴에서 표 위에 (유지보수와 같은 자리)
-    # 2026-12-15 사용자: 한 줄을 추가·고칠 때는 표 오른쪽에 '장비 사용 등록'과 같은 둥근 입력 카드. 여러 줄을 고를 때만 표 위 칸
     edit_at = edit_at if edit_at is not None else st.container()
-    n_new = ss.get(f"{key}_new_{ver}", 0)
-    picked0 = [r for r, v in ((ss.get(f"{key}_lock_{ver}") or {}).get("edited_rows") or {}).items() if (v or {}).get(PICK)]
-    card = (len(picked0) == 1 and not n_new) or (n_new == 1 and not picked0)
-    if card:
-        st.markdown(PICK_CARD_CSS, unsafe_allow_html=True)
-        tbl_at, card_at = st.columns([2.3, 1], gap="medium")
-    else:
-        tbl_at, card_at = st.container(), None
     order = [PICK] + [c for c in column_order if c in table.columns]
-    with tbl_at:  # st.data_editor 로 불러야 빈 칸 None 숨김(ui_style._blank_none)이 먹음
-        locked = st.data_editor(
-            table, key=f"{key}_lock_{ver}", hide_index=True, width="stretch", column_order=order,
-            disabled=[c for c in table.columns if c != PICK],
-            height=height or min(640, 38 + 35 * (len(table) + 1)),
-            column_config={**_as_text(column_config), PICK: st.column_config.CheckboxColumn(PICK, width=64, default=False)})
+    locked = st.data_editor(
+        table, key=f"{key}_lock_{ver}", hide_index=True, width="stretch", column_order=order,
+        disabled=[c for c in table.columns if c != PICK],
+        height=height or min(640, 38 + 35 * (len(table) + 1)),
+        column_config={**_as_text(column_config), PICK: st.column_config.CheckboxColumn(PICK, width=64, default=False)})
     sel = [int(i) for i in locked.index[locked[PICK].fillna(False).astype(bool)]]
     if tname and sel and "id" in view.columns:  # 고를 때의 값을 기억 → 그 사이 다른 분이 고치면 저장할 때 알림
         from core import db
         db.opened(tname, [view.at[i, "id"] for i in sel], f"{key}_{ver}_{sel}")
+    n_new = ss.get(f"{key}_new_{ver}", 0)
     action, out, gone = None, view, []
     if sel or n_new:
         blank = pd.DataFrame([{c: None for c in view.columns}] * n_new,
                              index=range(len(view), len(view) + n_new)) if n_new else view.iloc[0:0]
         part = pd.concat([view.loc[sel], blank]) if n_new else view.loc[sel]
-        ekey = f"{key}_edit_{ver}_{'_'.join(map(str, sel))}_{n_new}"
-        fields = edit_order or [c for c in column_order if c in part.columns]
-        if card_at is not None and len(part) == 1:
-            row = part.iloc[0]
-            with card_at.container(key="pk_panel"):
-                with st.container(key="pk_head", horizontal=True, vertical_alignment="top"):
-                    title = add_label if n_new else (str(row.get(name_col)) if not _blank(row.get(name_col)) else "고치기")
-                    st.markdown(f"<div class='pk-h'><span class='pk-d'>{title}</span>"
-                                f"<span class='pk-n'>{'새로 입력' if n_new else '선택한 줄 고치기'}</span></div>",
-                                unsafe_allow_html=True, width="stretch")
-                    if st.button("", icon=":material/close:", key="pk_close", help="닫기"):
-                        ss[f"{key}_ver"] = ver + 1
-                        st.rerun()
-                with st.container(key="pk_form"):
-                    top = (edit_top or (lambda r, k: card_form(r, k, fields, column_config, disabled)))(row, ekey)
-                    if sel and extra_ui:
-                        extra_ui()
-                    if st.button("저장", type="primary", icon=":material/check:", key="pk_save", width="stretch"):
-                        action = "save"
-                    if sel or extra_actions:
-                        with st.container(key="pk_btns", horizontal=True):
-                            if sel and st.button("삭제", icon=":material/delete:", key="pk_del", width="stretch"):
-                                action = "delete"
-                            for name, label, icon in (extra_actions or []) if sel else []:
-                                if st.button(label, icon=icon, key=f"pk_{name}", width="stretch"):
-                                    action = name
-            ed = part.copy()
+        with (edit_at or st.container()).container(border=True, key=f"{key}_editbox"):
+            ekey = f"{key}_edit_{ver}_{'_'.join(map(str, sel))}_{n_new}"
+            # 2026-12-15 사용자: 한 줄을 추가·고칠 때는 모든 메뉴에서 '장비 사용 등록'처럼 칸이 세로로 놓인 입력 카드
+            # (여러 줄을 한꺼번에 고를 때만 표)
+            fields = edit_order or [c for c in column_order if c in part.columns]
+            top = (edit_top or (lambda r, k: card_form(r, k, fields, column_config, disabled)))(part.iloc[0], ekey) \
+                if len(part) == 1 else None
+            left = [c for c in (edit_order or [c for c in column_order if c in part.columns]) if c not in (top or {})]
+            ed = st.data_editor(part, key=ekey, hide_index=True, width="stretch", column_order=left,
+                                column_config=column_config, disabled=disabled or False) if left else part.copy()
             for c, v in (top or {}).items():
                 ed[c] = v
-        else:
-            with (edit_at or st.container()).container(border=True, key=f"{key}_editbox"):
-                ed = st.data_editor(part, key=ekey, hide_index=True, width="stretch", column_order=fields,
-                                    column_config=column_config, disabled=disabled or False)
-                if sel and extra_ui:
-                    extra_ui()
-                # 2026-12-10 사용자: 취소도 저장처럼 칸 안에, 버튼은 좌우로 조금 길게 · 모두 같은 크기
-                with st.container(horizontal=True, gap="small"):
-                    if st.button("저장", type="primary", icon=":material/save:", key=f"{key}_save_{ver}", width=120):
-                        action = "save"
-                    if sel and st.button("삭제", icon=":material/delete:", key=f"{key}_del_{ver}", width=120):
-                        action = "delete"
-                    for name, label, icon in (extra_actions or []) if sel else []:
-                        if st.button(label, icon=icon, key=f"{key}_{name}_{ver}"):
-                            action = name
-                    if st.button("취소", icon=":material/close:", key=f"{key}_cancel_{ver}", width=120):
-                        ss[f"{key}_ver"] = ver + 1
-                        st.rerun()
+            if sel and extra_ui:
+                extra_ui()
+            # 2026-12-10 사용자: 취소도 저장처럼 칸 안에, 버튼은 좌우로 조금 길게 · 모두 같은 크기
+            with st.container(horizontal=True, gap="small"):
+                if st.button("저장", type="primary", icon=":material/save:", key=f"{key}_save_{ver}", width=120):
+                    action = "save"
+                if sel and st.button("삭제", icon=":material/delete:", key=f"{key}_del_{ver}", width=120):
+                    action = "delete"
+                for name, label, icon in (extra_actions or []) if sel else []:
+                    if st.button(label, icon=icon, key=f"{key}_{name}_{ver}"):
+                        action = name
+                if st.button("취소", icon=":material/close:", key=f"{key}_cancel_{ver}", width=120):
+                    ss[f"{key}_ver"] = ver + 1
+                    st.rerun()
         if action == "save":
             out = view.copy()
             for i in sel:
