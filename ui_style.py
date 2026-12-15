@@ -1106,6 +1106,19 @@ def zoom_toggle(key: str) -> bool:
     return not small
 
 
+# 2026-12-15 사용자: 일정 막대 색은 앱 전체 한 규칙 (화면마다 진한·연한 색이 달라 헷갈림).
+# 연한 바탕 + 같은 계열 진한 글씨 (왼쪽 선 없음, 2026-12-15 사용자). 내부 = 살구, 외부 업체 = 연보라 (끝난 일정도 같은 색).
+# 막대 색은 여기서만 정함 — 장비 사용 등록 표·장비 가동 현황·충방전기 막대 모두 bar_colors 를 씀.
+BAR_INNER = ("#FBEBE1", "#9A4A26")  # (바탕, 글씨)
+BAR_OUTER = ("#F0EAF6", "#5B3F7A")
+NAME_W = 300  # 일정 표 왼쪽 이름 칸 폭: 장비 사용 등록·장비 가동 현황 같게
+
+
+def bar_colors(inner: bool) -> tuple[str, str]:
+    """막대 색 (바탕, 글씨·선): 내부면 살구, 외부 업체면 연보라."""
+    return BAR_INNER if inner else BAR_OUTER
+
+
 def zoom_css(key: str, on: bool) -> None:
     """확대 모드 화면 폭 (버튼 줄 밖에서 부름: 빈 칸이 버튼 사이에 끼지 않게)."""
     css = f"@media (max-width:640px){{.st-key-{key}_small{{display:none !important}}}}"

@@ -10,7 +10,6 @@ from __future__ import annotations
 import datetime as dt
 import html
 import re
-import zlib
 
 import pandas as pd
 import streamlit as st
@@ -19,7 +18,7 @@ from core import db
 from core import period as per
 from core.calc import expand_daily_raw
 from core.period import kr_holidays
-from ui_style import zoom_css, zoom_toggle
+from ui_style import BAR_INNER, BAR_OUTER, NAME_W, zoom_css, zoom_toggle
 
 # 2026-11-23 사용자: 문백 장비(제조 라인 + 충방전기 + 실환경모사·안전시험 챔버)는 예전 문백 엑셀처럼 한 버튼에
 MB = "제조(문백)"  # 문백 센터 장비 전체 (제조 라인·충방전기·챔버). 2026-11-24 사용자: 버튼 이름은 제조(문백)
@@ -27,14 +26,10 @@ GROUPS = ["시험(환경)", "시험(충방전)", "제조(오창)", MB, "분석"]
 GROUP_DOT = {"시험(환경)": "#D97757", "시험(충방전)": "#B0567F", "제조(오창)": "#4A6B5D", MB: "#D4A359",
              "분석": "#7A65A8", "기타": "#736F66"}
 WEEK = "월화수목금토일"
-# 업체 색: (글자색, 칸 바탕) 짝. 밝은 종이 바탕에서 서로 구별되는 부드러운 파스텔 + 진한 글자 (업체 이름으로 늘 같은 색)
-# 2026-11-23 지시서: 앞 다섯 짝은 시험·제조·분석·교육·지원 색과 같은 계열
-PALETTE = ["#9A3412", "#1E4D3B", "#4C3575", "#92400E", "#2C5470", "#8A2E5A",
-           "#4A5A1E", "#8A4B12", "#205958", "#6B4528", "#3C3A7A", "#6E5A12"]
-_BG = {"#9A3412": "#FDE8E4", "#1E4D3B": "#E6F2EC", "#4C3575": "#EFEBF8", "#92400E": "#FEF3C7", "#2C5470": "#E3EEF5",
-       "#8A2E5A": "#F6E3EC", "#4A5A1E": "#EAF1DC", "#8A4B12": "#FCE9D6", "#205958": "#DFF0EF", "#6B4528": "#F1E6DA",
-       "#3C3A7A": "#E9E7F6", "#6E5A12": "#F5EDCF", "#3F3D38": "#EAE8E3"}
-INNER = "#3F3D38"  # 내부: 배경 #EAE8E3 · 글자 #3F3D38
+# 막대 색 = ui_style.bar_colors (2026-12-15 사용자: 앱 전체 내부·외부 두 색 한 규칙). 업체마다 다른 색은 쓰지 않음.
+INNER = BAR_INNER[1]
+OUTER = BAR_OUTER[1]
+_BG = {BAR_INNER[1]: BAR_INNER[0], BAR_OUTER[1]: BAR_OUTER[0]}
 
 
 def equip_groups(eq: pd.DataFrame) -> dict[int, str]:
@@ -77,10 +72,8 @@ def short_company(name: str) -> str:
 
 
 def company_color(name: str) -> str:
-    n = db.to_str(name)
-    if is_inner(n):
-        return INNER
-    return PALETTE[zlib.crc32(n.encode()) % len(PALETTE)]
+    """막대 글씨·선 색: 내부 = 살구 계열, 외부 업체 = 연보라 계열 (ui_style.bar_colors)."""
+    return INNER if is_inner(name) else OUTER
 
 
 def _rgba(c: str, a: float) -> str:
@@ -364,13 +357,10 @@ def to_html(data: dict, today: dt.date, sel: dict | None) -> str:
                          f"style='background:{_BG.get(c, _rgba(c, .18))};color:{c}'><b>{e(hl)}</b><span>{e(it['co'])}</span></div></td>")
             h.append("</tr>")
     h.append("</tbody></table></div>")
-    # 업체 색 안내
-    seen_c: dict[str, str] = {}
-    for r in rows:
-        for lane in r["lanes"]:
-            for it in lane:
-                seen_c.setdefault(it["co"], it["color"])
-    leg = "".join(f"<span><i style='background:{_BG.get(c, c)};box-shadow:inset 0 0 0 1.5px {c}'></i>{e(n)}</span>" for n, c in seen_c.items())
+    # 색 안내: 내부 · 외부 업체 두 가지 (2026-12-15)
+    used = {it["color"] for r in rows for lane in r["lanes"] for it in lane}
+    leg = "".join(f"<span><i style='background:{_BG[c]};box-shadow:inset 0 0 0 1px {c}33'></i>{n}</span>"
+                  for n, c in (("내부", INNER), ("외부 업체", OUTER)) if c in used)
     h.append(f"<div class='eg-foot'><div class='eg-leg'>{leg}</div><div class='eg-note'>칸 고르기(끌기·Shift+클릭) · Ctrl+C / Ctrl+V · Delete · Ctrl+Z</div></div>")
     return "".join(h)
 
@@ -426,7 +416,8 @@ table.eg{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%
 .eg-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#55514A}
 .eg-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .eg-note{font-size:12px;color:#736F66}
-@media (min-width:641px){.eg-root.big .eg th,.eg-root.big .eg td{height:43px}.eg-root.big .eg thead tr.dtr th{height:40px;top:22px}.eg-root.big .eg thead tr.wkr th.wkl{height:22px}.eg-root.big .eg td.dev{font-size:14px}.eg-root.big .eg td.sec,.eg-root.big .eg td.grp{font-size:13px}.eg-root.big .eg thead th{font-size:14px}.eg-root.big .cell b{font-size:14px}.eg-root.big .cell span{font-size:10.5px}.eg-root.big .bar{font-size:13px}.eg-root.big .cell{inset:2px}}
+/* 2026-12-15 사용자: 장비 가동 현황 표와 같은 크기로 조금 작게 (줄 43 → 40px, 글씨 14 → 13) */
+@media (min-width:641px){.eg-root.big .eg th,.eg-root.big .eg td{height:40px}.eg-root.big .eg thead tr.dtr th{height:38px;top:20px}.eg-root.big .eg thead tr.wkr th.wkl{height:20px}.eg-root.big .eg td.dev{font-size:13px}.eg-root.big .eg td.sec,.eg-root.big .eg td.grp{font-size:12.5px}.eg-root.big .eg thead th{font-size:13px}.eg-root.big .cell b{font-size:13px}.eg-root.big .cell span{font-size:10px}.eg-root.big .bar{font-size:12px}.eg-root.big .cell{inset:2px}}
 .eg-empty{padding:40px;text-align:center;color:#55514A;border:1px dashed #DCD8CE;border-radius:14px}
 @media (max-width:640px){
   .eg col.c-sec{width:26px}.eg td.sec{writing-mode:vertical-rl;padding:4px 0;font-size:10px;letter-spacing:.5px}
@@ -911,8 +902,9 @@ def render_grid(container, eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, mont
             elif pre:
                 sel = {"eid": pre["eq"], "day": st.session_state.get("cal_day")}
         nd = len(data["days"])
-        devw = _dev_width(data["rows"])
+        # 2026-12-15 사용자: 장비 가동 현황 표와 같은 폭 → 왼쪽 이름 칸들의 합 = ui_style.NAME_W (날짜 칸 폭도 같아짐)
+        devw = NAME_W - 92 - (GRP_W if any(r["parent"] for r in data["rows"]) else 0)
         _component()(data={"html": to_html(data, dt.date.today(), sel), "ndays": nd, "sig": f"{g}|{month:%Y-%m}|{hide}",
-                           "minw": 92 + devw + nd * (40 if big else 34) + 96, "devw": devw, "big": big,
+                           "minw": NAME_W + nd * (40 if big else 34), "devw": devw, "big": big,
                            "done": st.session_state.get("eg_done", 0)},
                      key="eg_grid", on_pick_change=_on_pick)

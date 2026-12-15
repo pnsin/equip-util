@@ -16,17 +16,18 @@ import streamlit as st
 
 from core import calc, db, status
 from core.status import CHARGER, GROUP_LABEL, GROUPS
-from ui_style import page_header, zoom_css, zoom_toggle
+from ui_style import BAR_INNER, BAR_OUTER, bar_colors, page_header, zoom_css, zoom_toggle
 from views import charger_board
 from views.calendar_entry import CATS
-from views.entry_grid import _BG as COMP_BG, company_color, is_inner
+from views.entry_grid import is_inner
 
 # 2026-11-23 사용자: 표처럼 칸이 많고 '일정 없는 장비' 줄이 구분마다 반복돼 보기 안 좋음 → A안 (타임라인 정리형)
 # 장비 이름 칸 하나 + 기간 막대 (업체는 막대 안, 날짜는 옆), 기간 1주/1달 + ‹ 오늘 ›, 일정 없는 장비는 맨 아래 한 상자.
 SPANS = {"1주": 110, "1달": 30}  # 하루 최소 px
 WEEKDAY = "월화수목금토일"
-NAME_W = 300
-ROW_H = 52  # 장비 한 줄 높이 (2026-12-14 사용자: 주장비·세부 모두 같게, 쓴 날짜 칸은 위아래 꽉 채워 색칠)
+from ui_style import NAME_W  # 이름 칸 폭 = 장비 사용 등록 표와 같게 (2026-12-15)
+ROW_H = 40  # 2026-12-15 사용자: 장비 사용 등록 표와 같은 줄 높이·글씨·칸 폭 (52 → 40, 배율 .97 → 1, 주말 숨기기 기본 켬).
+# 장비 한 줄 높이 (2026-12-14 사용자: 주장비·세부 모두 같게, 쓴 날짜 칸은 위아래 꽉 채워 색칠)
 
 # 2026-12-11 사용자: 1주·1달 · 이동 버튼 좌우로 넉넉하게, 엑셀로 내려받기 글자 버튼
 WIDE_CSS = """<style>
@@ -66,10 +67,8 @@ CSS = """<style>
 .tl2 .cols i.dl {width: 0; border-left: 1px solid #F0EDE6;}
 .tl2 .cols i.wl {border-left-color: #D8D1C4 !important;}
 .tl2 .r.dv:hover {background: rgba(217,119,87,.035);}
-.tl2.vis .r.dv .bar {background: var(--gc); color: #FFFFFF; box-shadow: none; font-weight: 700;}
+.tl2.vis .r.dv .bar {background: var(--cb); color: var(--c); box-shadow: none; font-weight: 700;}
 .tl2.vis .r.dv .bar small.pd {opacity: .92; font-weight: 600;}
-.tl2.vis .r.dv .bar.bdone {background: color-mix(in srgb, var(--gc) 17%, #FFFFFF); color: color-mix(in srgb, var(--gc) 88%, #000000);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gc) 22%, transparent);}
 .tl2.vis .r.dv .nm {box-shadow: inset 4px 0 0 var(--gc);}
 .tl2.vis .r.dv.kid .nm {box-shadow: inset 4px 0 0 color-mix(in srgb, var(--gc) 35%, #FFFFFF);}
 .tl2.vis .r.dv:not(.kid) {border-top: 1.5px solid #D3CCBE;}
@@ -80,13 +79,13 @@ CSS = """<style>
 .tl2.vis .grpw .grp span {color: #55514A;}
 .tl2.vis .grpw .grp span em {color: var(--gc); font-weight: 750;}
 .tl2.vis .r.dv:hover {background: color-mix(in srgb, var(--gc) 4%, transparent);}
-.tl2.vis .r.dv .bar {border-radius: 0; padding: 0 6px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.55);}
-.tl2.vis .r.dv .bar.bdone {box-shadow: inset 0 0 0 1px rgba(255,255,255,.8);}
+.tl2.vis .r.dv .bar {border-radius: 0; padding: 0 6px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.8);}
 .tl2.vis .r.dv .bar {align-items: center; flex-wrap: nowrap;}
 .tl2.vis .r.dv .bar em.bx {display: flex; flex-wrap: wrap; align-content: flex-start; height: 24px; overflow: hidden; width: 100%; min-width: 0; font-style: normal;}
 .tl2.vis .chx .bar em.bx {height: 20px;}
-.tl2.vis .r.dv > .nm {min-height: 52px; box-sizing: border-box; padding-top: 4px; padding-bottom: 4px;}
-.tl2.vis .r.dv .ln {min-height: 52px;}
+.tl2.vis .r.dv > .nm {min-height: 40px; box-sizing: border-box; padding-top: 4px; padding-bottom: 4px;}
+.tl2.vis .r.dv .ln {min-height: 40px;}
+@media (min-width:641px){.tl2 .nm b {font-size: 13px;} .tl2 .hd .dy {font-size: 13px;} .tl2 .hd .dy small {font-size: 11px;} .tl2 .bar {font-size: 12px;}}
 .tl2.vis .chx .ln {min-height: 0;}
 .tl2.vis .cols i.dl {top: 24px;}
 .tl2.vis .grpw {background: color-mix(in srgb, var(--gc) 10%, transparent);}
@@ -208,20 +207,19 @@ CSS = """<style>
 }
 </style>"""
 
-INNER = ("#EAE8E3", "#3F3D38")  # 내부 사용 막대 색 (배경, 글자) = 장비 사용 등록 표의 내부 색
+INNER = BAR_INNER  # 내부 막대 색 (바탕, 글씨) = ui_style 한 군데에서 정함. 2026-12-15: 끝난 일정도 같은 색 (연하게 바꾸지 않음)
 
 
 def comp_colors(comp: str) -> tuple[str, str]:
     """업체별 막대 색 (배경, 글자) — 장비 사용 등록 표와 같은 업체 색 (2026-12-09 사용자: 업체마다 조금씩 다른 차분한 색)."""
-    c = company_color(comp)
-    return COMP_BG.get(c, INNER[0]), c
+    return bar_colors(is_inner(comp))
 
 
 
 
 def _hide_we() -> bool:
     """2026-12-14 사용자: '주말 숨기기' 스위치 — 켜면 토·일 칸을 빼고 평일만 이어 붙여 보여 줌 (공휴일 칸은 그대로)."""
-    return bool(st.session_state.get("es_hidewe", False))
+    return bool(st.session_state.get("es_hidewe", True))
 
 
 def _vdays(w0: dt.date, w1: dt.date) -> list[dt.date]:
@@ -467,10 +465,10 @@ def _device_board(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
 
 
 def _legend() -> None:
-    """2026-12-14 사용자: 칸 색 = 구분 색 (진하게 = 진행 중·예정, 연하게 = 끝남)."""
-    sw = "".join(f"<span><i style='background:{CATS[g][1]}'></i>{GROUP_LABEL[g]}</span>" for g in GROUPS)
-    leg = (sw + "<span style='margin-left:10px'><i style='background:color-mix(in srgb,#4C3575 17%,#FFFFFF)'></i>끝남 (연한 색)</span>"
-           "<span><b style='color:#C84B31;font-weight:650'>빨간 날짜</b> = 주말·공휴일 (가동률 제외)</span>")
+    """2026-12-15 사용자: 막대 색 = 내부·외부 두 가지 (앱 전체 같은 규칙, ui_style.bar_colors)."""
+    sw = "".join(f"<span><i style='background:{bg};box-shadow:inset 0 0 0 1px {fg}33'></i>{n}</span>"
+                 for n, (bg, fg) in (("내부", BAR_INNER), ("외부 업체", BAR_OUTER)))
+    leg = (sw + "<span><b style='color:#C84B31;font-weight:650'>빨간 날짜</b> = 주말·공휴일 (가동률 제외)</span>")
     st.markdown(f"<div class='es-leg'>{leg}</div>", unsafe_allow_html=True)
 
 
@@ -634,6 +632,7 @@ def render() -> None:
         with hl:
             page_header("장비 가동 현황", "현황")
         with hr, st.container(horizontal=True, horizontal_alignment="right", vertical_alignment="center"):
+            st.session_state.setdefault("es_hidewe", True)  # 2026-12-15: 장비 사용 등록처럼 처음엔 켬 (칸 폭 같게)
             st.toggle("주말 숨기기", key="es_hidewe", help="토·일 칸을 빼고 평일만 보여 줘요 (가동률 계산은 그대로)")
             big = zoom_toggle("es_zoom")
     today = dt.date.today()
@@ -672,7 +671,7 @@ def render() -> None:
     # 2026-12-14 사용자: "이 화면 전체 크기를 약 10%만 줄여 주세요, 너무 거대한 느낌" → 이 화면의 표만 10% 작게 (1.08 → 0.97, 작게 보기 1 → 0.9).
     # 다른 메뉴는 그대로. 휴대폰(≤640px)은 원래대로.
     # st.html(스타일만) = 화면에 빈 줄을 만들지 않음 (2026-12-14 사용자: 버튼 줄과 표 사이 빈 공간 줄이기)
-    st.html("<style>@media (min-width:641px){.tl2,.es-idle,.es-leg{zoom:%s}}</style>" % (".97" if big else ".9"))
+    st.html("<style>@media (min-width:641px){.tl2,.es-idle,.es-leg{zoom:%s}}</style>" % ("1" if big else ".9"))
 
     if want == CHARGER:
         with st.container(key="es_chg", horizontal=True, gap="small", vertical_alignment="center"):
