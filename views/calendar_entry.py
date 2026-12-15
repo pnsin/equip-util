@@ -1507,7 +1507,8 @@ def _board() -> None:
     # ── 달력 (흰 카드 하나) + 날짜를 누르면 오른쪽에 입력 카드 ──────────────
     # 2026-12-11 사용자: 입력 카드는 칸을 누를 때만이 아니라 처음부터 늘 보이게 (달력형)
     # 2026-12-11 사용자: 닫기 버튼은 다시 둠. 닫으면 표만 넓게, 칸을 누르면 다시 열림
-    is_open = not excel and st.session_state.setdefault("cal_open", True)
+    # 2026-12-15 사용자: 처음 들어올 때는 입력 카드 없이 시작 (날짜·실적·장비 칸을 누르면 열림)
+    is_open = not excel and st.session_state.setdefault("cal_open", False)
     if is_open:  # 입력 카드가 열릴 때만 넓게, 닫히면 다른 화면과 같은 폭
         st.markdown("<style>.block-container {max-width: 2300px !important;}</style>", unsafe_allow_html=True)
     wrap = st.container(key="calwrap")
