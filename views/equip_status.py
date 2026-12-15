@@ -16,10 +16,10 @@ import streamlit as st
 
 from core import calc, db, status
 from core.status import CHARGER, GROUP_LABEL, GROUPS
-from ui_style import BAR_INNER, BAR_OUTER, bar_colors, page_header, zoom_css, zoom_toggle
+from ui_style import BAR_INNER, company_bar_colors, page_header, zoom_css, zoom_toggle
 from views import charger_board
 from views.calendar_entry import CATS
-from views.entry_grid import is_inner
+from views.entry_grid import is_inner, legend_html, month_colors
 
 # 2026-11-23 사용자: 표처럼 칸이 많고 '일정 없는 장비' 줄이 구분마다 반복돼 보기 안 좋음 → A안 (타임라인 정리형)
 # 장비 이름 칸 하나 + 기간 막대 (업체는 막대 안, 날짜는 옆), 기간 1주/1달 + ‹ 오늘 ›, 일정 없는 장비는 맨 아래 한 상자.
@@ -212,8 +212,13 @@ INNER = BAR_INNER  # 내부 막대 색 (바탕, 글씨) = ui_style 한 군데에
 
 
 def comp_colors(comp: str) -> tuple[str, str]:
-    """업체별 막대 색 (배경, 글자) — 장비 사용 등록 표와 같은 업체 색 (2026-12-09 사용자: 업체마다 조금씩 다른 차분한 색)."""
-    return bar_colors(is_inner(comp))
+    """업체별 막대 색 (배경, 글자) — 장비 사용 등록 표와 같은 업체 색 (2026-12-15 사용자: 업체별로 색이 달랐으면).
+    색표는 render 가 보는 달 전체 실적으로 만들어 둠 (entry_grid.month_colors, 사용 등록 표와 같은 규칙)."""
+    try:
+        cmap = st.session_state.get("_es_cmap")
+    except Exception:  # noqa: BLE001 - 화면 밖(시험)에서 부를 때
+        cmap = None
+    return company_bar_colors(comp, is_inner(comp), cmap)
 
 
 
@@ -466,10 +471,8 @@ def _device_board(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
 
 
 def _legend() -> None:
-    """2026-12-15 사용자: 막대 색 = 내부·외부 두 가지 (앱 전체 같은 규칙, ui_style.bar_colors)."""
-    sw = "".join(f"<span><i style='background:{bg};box-shadow:inset 0 0 0 1px {fg}33'></i>{n}</span>"
-                 for n, (bg, fg) in (("내부", BAR_INNER), ("외부 업체", BAR_OUTER)))
-    leg = (sw + "<span><b style='color:#C84B31;font-weight:650'>빨간 날짜</b> = 주말·공휴일 (가동률 제외)</span>")
+    """2026-12-15 사용자: 막대 색 = 내부 살구 + 외부 업체마다 다른 색 (장비 사용 등록 표와 같은 안내)."""
+    leg = (legend_html() + "<span><b style='color:#C84B31;font-weight:650'>빨간 날짜</b> = 주말·공휴일 (가동률 제외)</span>")
     st.markdown(f"<div class='es-leg'>{leg}</div>", unsafe_allow_html=True)
 
 
@@ -640,6 +643,8 @@ def render() -> None:
     eq = db.load_equipment()
     logs = db.load_logs()
     groups = status.device_group(eq, db.load_channels())
+    _w0, _w1, _ = window(today)
+    st.session_state["_es_cmap"] = month_colors(logs, _w0, _w1)  # 업체 색표 (사용 등록 표와 같은 달 기준)
     cens = set(db.equip_centers(eq).values())
     order = [c for c in db.CENTER_SHORT.values() if c in cens]
 

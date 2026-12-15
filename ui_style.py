@@ -10,8 +10,10 @@
 from __future__ import annotations
 
 import functools
+import hashlib
 import html
 import os
+import re
 
 import streamlit as st
 from core.terms import w
@@ -1117,6 +1119,60 @@ NAME_W = 270  # 2026-12-15 사용자: 조금 더 작게 (300 → 270). 일정 �
 def bar_colors(inner: bool) -> tuple[str, str]:
     """막대 색 (바탕, 글씨·선): 내부면 살구, 외부 업체면 연보라."""
     return BAR_INNER if inner else BAR_OUTER
+
+
+# 2026-12-15 사용자: "업체별로 색은 좀 다르면 좋겠는데요" — 장비 가동 현황·장비 사용 등록 표만 업체마다 다른 연한 색.
+# 내부(살구)와 헷갈리지 않게 주황·살구 계열은 뺌. (바탕, 글씨) — 글씨는 같은 계열 진한 색이라 잘 읽힘.
+COMPANY_PALETTE = [
+    BAR_OUTER,                 # 연보라
+    ("#E3EFE7", "#2F5D47"),    # 세이지
+    ("#E1EDF7", "#2B5780"),    # 하늘
+    ("#F7E3EA", "#8A3557"),    # 장미
+    ("#F4EDCF", "#6B5512"),    # 버터
+    ("#DDF0EE", "#1E625E"),    # 청록
+    ("#EAEFD9", "#4F5B1E"),    # 올리브
+    ("#F2E4F2", "#7A3A78"),    # 자주
+    ("#E5EAEE", "#3E5160"),    # 회청
+]
+
+
+def _company_key(name: str) -> str:
+    """같은 업체는 표기가 조금 달라도 같은 색: (주)·주식회사 등과 빈칸을 뺀 이름."""
+    n = re.sub(r"\(주\)|㈜|주식회사|\(재\)|\(사\)|재단법인|사단법인|\(유\)|유한회사", "", str(name or ""))
+    return re.sub(r"\s+", "", n)
+
+
+def _pref_slot(key: str, order: dict) -> int:
+    """업체가 원래 가지는 색 칸: 업체 정보 번호(ID) 순서 → 이웃한 업체끼리 다른 색. 목록에 없으면 이름으로."""
+    if key in order:
+        return int(order[key]) % len(COMPANY_PALETTE)
+    return int(hashlib.md5(key.encode("utf-8")).hexdigest(), 16) % len(COMPANY_PALETTE)
+
+
+def company_color_map(names, order: dict | None = None) -> dict[str, tuple[str, str]]:
+    """한 달 안에 나오는 외부 업체들 → 색. 업체마다 원래 색 칸이 있고, 같은 달에 같은 칸이 겹치면 빈 칸으로 비켜 줌
+    (색 10개보다 업체가 많으면 어쩔 수 없이 겹침). 두 화면 모두 '그 달 전체 실적'으로 만들어서 같은 업체 = 같은 색."""
+    order = order or {}
+    keys = sorted({k for k in (_company_key(n) for n in names) if k}, key=lambda k: (order.get(k, 10 ** 9), k))
+    n = len(COMPANY_PALETTE)
+    used: set[int] = set()
+    out: dict[str, tuple[str, str]] = {}
+    for k in keys:
+        p = _pref_slot(k, order)
+        slot = next((q % n for q in range(p, p + n) if q % n not in used), p)
+        used.add(slot)
+        out[k] = COMPANY_PALETTE[slot]
+    return out
+
+
+def company_bar_colors(name: str, inner: bool, cmap: dict | None = None) -> tuple[str, str]:
+    """업체별 막대 색 (바탕, 글씨): 내부 = 살구, 외부 업체 = company_color_map 의 색 (없으면 그 업체 원래 색)."""
+    if inner:
+        return BAR_INNER
+    k = _company_key(name)
+    if not k:
+        return BAR_OUTER
+    return (cmap or {}).get(k) or COMPANY_PALETTE[_pref_slot(k, {})]
 
 
 def zoom_css(key: str, on: bool) -> None:
