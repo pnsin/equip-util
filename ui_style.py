@@ -678,7 +678,7 @@ _SLATE_CSS = """<style>
   @media (min-width: 641px) {
       [data-testid="stButtonGroup"] > div:has(> button):not(:has(> button:nth-of-type(7))) {
             display: inline-grid !important; grid-auto-flow: column; grid-auto-columns: 1fr; }
-      .st-key-ep_form [data-testid="stButtonGroup"] > div:has(> button), .st-key-cs_panel [data-testid="stButtonGroup"] > div:has(> button),
+      .st-key-ep_form [data-testid="stButtonGroup"] > div:has(> button), .st-key-pk_form [data-testid="stButtonGroup"] > div:has(> button), .st-key-cs_panel [data-testid="stButtonGroup"] > div:has(> button),
       div[class*="st-key-q_dpick_"] [data-testid="stButtonGroup"] > div:has(> button), .st-key-info_view [data-testid="stButtonGroup"] > div:has(> button),
       .st-key-maint_mode [data-testid="stButtonGroup"] > div:has(> button) { display: flex !important; }
       [data-testid="stButtonGroup"] > div:has(> button) > button { justify-content: center; }
