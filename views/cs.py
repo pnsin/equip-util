@@ -39,6 +39,8 @@ CSS = """<style>
 .st-key-cs_tools .st-key-cs_new button p {color: #fff; font-weight: 700;}
 /* 2026-12-10 사용자: 카드 대신 엑셀처럼 표, 입력 칸은 '추가'를 누를 때만 (창) */
 .st-key-cs_panel {gap: .5rem;}
+.st-key-cs_top {flex-wrap: wrap; row-gap: 6px;}
+.st-key-cs_save button {height: 40px !important; border-radius: 13px; font-weight: 800; box-shadow: 0 4px 12px rgba(217,119,87, .3); border: none;}
 /* 제목 줄: 왼쪽 제목, 오른쪽 연도·숫자 — 밑줄은 줄 전체에 */
 .st-key-cs_head {border-bottom: 1px solid #DCD8CE; margin-bottom: 18px;}
 .st-key-cs_head .ph2 {border-bottom: none; margin-bottom: 0;}
@@ -281,7 +283,7 @@ def _panel(df: pd.DataFrame, label_of: dict, id_of: dict, companies: list[str], 
         db.opened(cs.T, [rid], k)
     d0 = pre.get("date")
     d0 = d0.date() if isinstance(d0, pd.Timestamp) and pd.notna(d0) else (d0 if isinstance(d0, dt.date) else dt.date.today())
-    with st.container(key="cs_panel"):
+    with st.container(key="cs_form"):
         cat0 = pre.get("category") if pre.get("category") in cs.CATS else cs.CATS[0]
         part0 = pre.get("kind") if pre.get("kind") in PARTS else None
         cen0 = pre.get("center") if pre.get("center") in db.CENTERS else None
@@ -312,7 +314,7 @@ def _panel(df: pd.DataFrame, label_of: dict, id_of: dict, companies: list[str], 
                                        key=f"cs_n_{k}")
             c_title = st
         else:  # CS: 활동일 옆에 제목
-            c1, c_title = st.columns([1, 2.3])
+            c1, c_title = st.columns([1.4, 2])
             v_date = c1.date_input("활동일", format="YYYY-MM-DD", key=ks)
         v_title = c_title.text_input("제목", pre.get("title", ""), key=f"cs_t_{k}",
                                      placeholder="예: 배터리 제조 현장 방문 투어" if edu else "예: 충방전기 장기 시험 일정 문의")
@@ -330,7 +332,7 @@ def _panel(df: pd.DataFrame, label_of: dict, id_of: dict, companies: list[str], 
         eq0 = [label_of[i] for i in (pre.get("equip_list") or []) if i in label_of]
         eq_opts = [n for n, i in id_of.items() if not v_part or part_of.get(i) in (v_part, "")]
         eq_opts += [n for n in eq0 if n not in eq_opts]
-        c1, c2 = st.columns([1, 2.3])  # TP담당자는 좁게, 관련 장비는 옆에
+        c1, c2 = st.columns([1, 1.6])  # TP담당자는 좁게, 관련 장비는 옆에
         v_staff = c1.selectbox("TP담당자", sopts, index=sopts.index(staff0) if staff0 in sopts else None,
                                placeholder="선택", key=f"cs_s_{k}")
         v_eq = c2.multiselect("관련 장비", eq_opts, default=eq0, placeholder="여러 대 골라도 돼요", key=f"cs_e_{k}")
@@ -409,7 +411,18 @@ def render() -> None:
                            file_name=f"CS·교육활동_{dt.date.today():%y%m%d}.xlsx", icon=":material/download:",
                            key="cs_xlsx", help="보이는 목록을 엑셀로 내려받기", disabled=view.empty, width=168)
 
-    _grid(view, label_of)
     rid = st.session_state.get("cs_open")
-    if rid:  # 입력 칸은 '입력하기'나 표의 줄을 누를 때만 창으로
-        st.dialog(" ", width="medium", on_dismiss=_close)(_panel)(df, label_of, id_of, companies, staff, part_of)
+    if not rid:
+        _grid(view, label_of)
+        return
+    # 2026-12-15 사용자: 실적 등록·고치기는 가운데 창 대신 장비 사용 등록처럼 표 오른쪽 카드 (표는 왼쪽으로 줄어듦)
+    from views.common import pick_card_head, pick_layout
+    left, right = pick_layout()
+    with left:
+        _grid(view, label_of)
+    with right, st.container(key="pk_panel"):
+        if pick_card_head("실적 등록" if rid == "new" else "활동 고치기", "새로 입력" if rid == "new" else "선택한 활동 고치기"):
+            _close()
+            st.rerun()
+        with st.container(key="pk_form"):
+            _panel(df, label_of, id_of, companies, staff, part_of)
