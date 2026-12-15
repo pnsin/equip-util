@@ -18,7 +18,7 @@ from core import db
 from core import period as per
 from core.calc import expand_daily_raw
 from core.period import kr_holidays
-from ui_style import BAR_INNER, BAR_OUTER, NAME_W, zoom_css, zoom_toggle
+from ui_style import BAR_INNER, BAR_OUTER, COMPANY_PALETTE, NAME_W, company_bar_colors, company_color_map, zoom_css, zoom_toggle
 
 # 2026-11-23 사용자: 문백 장비(제조 라인 + 충방전기 + 실환경모사·안전시험 챔버)는 예전 문백 엑셀처럼 한 버튼에
 MB = "제조(문백)"  # 문백 센터 장비 전체 (제조 라인·충방전기·챔버). 2026-11-24 사용자: 버튼 이름은 제조(문백)
@@ -26,10 +26,11 @@ GROUPS = ["시험(환경)", "시험(충방전)", "제조(오창)", MB, "분석"]
 GROUP_DOT = {"시험(환경)": "#D97757", "시험(충방전)": "#B0567F", "제조(오창)": "#4A6B5D", MB: "#D4A359",
              "분석": "#7A65A8", "기타": "#736F66"}
 WEEK = "월화수목금토일"
-# 막대 색 = ui_style.bar_colors (2026-12-15 사용자: 앱 전체 내부·외부 두 색 한 규칙). 업체마다 다른 색은 쓰지 않음.
+# 막대 색 = ui_style (2026-12-15 사용자: "업체별로 색은 좀 다르면 좋겠는데요") — 내부 = 살구, 외부 업체마다 다른 연한 색.
+# 장비 사용 등록 표·장비 가동 현황이 같은 규칙(month_colors)이라 같은 업체 = 같은 색.
 INNER = BAR_INNER[1]
 OUTER = BAR_OUTER[1]
-_BG = {BAR_INNER[1]: BAR_INNER[0], BAR_OUTER[1]: BAR_OUTER[0]}
+_BG = {BAR_INNER[1]: BAR_INNER[0], **{fg: bg for bg, fg in COMPANY_PALETTE}}
 
 
 def equip_groups(eq: pd.DataFrame) -> dict[int, str]:
@@ -71,9 +72,28 @@ def short_company(name: str) -> str:
     return n[:5] or "내부"
 
 
-def company_color(name: str) -> str:
-    """막대 글씨·선 색: 내부 = 살구 계열, 외부 업체 = 연보라 계열 (ui_style.bar_colors)."""
-    return INNER if is_inner(name) else OUTER
+def company_color(name: str, cmap: dict | None = None) -> str:
+    """막대 글씨 색: 내부 = 살구 계열, 외부 업체 = 업체마다 다른 색 (바탕은 _BG[글씨 색])."""
+    return company_bar_colors(name, is_inner(name), cmap)[1]
+
+
+def month_colors(logs: pd.DataFrame, d0: dt.date, d1: dt.date) -> dict:
+    """d0~d1 이 걸친 달(1일~말일)의 모든 외부 업체 실적 → 업체 색표. 두 화면이 같은 달이면 같은 색표가 나옴."""
+    if logs is None or logs.empty:
+        return {}
+    m0 = d0.replace(day=1)
+    m1 = (d1.replace(day=1) + dt.timedelta(days=32)).replace(day=1) - dt.timedelta(days=1)
+    end = logs["end_date"].fillna(logs["start_date"])
+    near = logs[(logs["start_date"] <= pd.Timestamp(m1)) & (end >= pd.Timestamp(m0))]
+    names = [db.to_str(c) for c in near["company"]] if "company" in near else []
+    names = [n for n in names if not is_inner(n)]
+    try:
+        co = db.load_companies()
+        from ui_style import _company_key
+        order = {_company_key(n): int(i) for i, n in zip(co["id"], co["name"]) if pd.notna(i) and db.to_str(n)}
+    except Exception:  # noqa: BLE001 - 업체 목록을 못 읽어도 색은 나옴 (이름으로)
+        order = {}
+    return company_color_map(names, order)
 
 
 def _rgba(c: str, a: float) -> str:
@@ -106,6 +126,7 @@ def build(eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, month: dt.date, group
     parent = {int(i): int(p) for i, p in zip(eq["id"], eq["parent_id"]) if pd.notna(p)} if "parent_id" in eq else {}
     root = {int(i): int(r) for i, r in zip(eq["id"], eq["root_id"]) if pd.notna(r) and int(r)} if "root_id" in eq else {}
     cen = db.equip_centers(eq)
+    cmap = month_colors(logs, m0, m1)
 
     near = logs[(logs["start_date"] <= ts1) & (logs["end_date"].fillna(logs["start_date"]) >= ts0)] if not logs.empty else logs
     near = near[near["equip_id"].map(lambda v: groups.get(int(v)) == group)] if not near.empty else near
@@ -170,7 +191,7 @@ def build(eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, month: dt.date, group
                 per_day = {s: hours}
             items_by_eq.setdefault(int(eid), []).append({
                 "log": int(first["id"]), "s": s, "e": e, "period": period, "h": hlab, "days": per_day,
-                "co": short_company(comp), "full": comp or "내부", "color": company_color(comp),
+                "co": short_company(comp), "full": comp or "내부", "color": company_color(comp, cmap),
                 "ch": _ch_label(first)})
 
     # 보이는 날짜: 주말·공휴일 숨기기를 켜도, 하루짜리 실적이 있는 날은 보임
@@ -357,12 +378,23 @@ def to_html(data: dict, today: dt.date, sel: dict | None) -> str:
                          f"style='background:{_BG.get(c, _rgba(c, .18))};color:{c}'><b>{e(hl)}</b><span>{e(it['co'])}</span></div></td>")
             h.append("</tr>")
     h.append("</tbody></table></div>")
-    # 색 안내: 내부 · 외부 업체 두 가지 (2026-12-15)
+    # 색 안내: 내부 = 살구, 외부 업체 = 업체마다 다른 색 (2026-12-15)
     used = {it["color"] for r in rows for lane in r["lanes"] for it in lane}
-    leg = "".join(f"<span><i style='background:{_BG[c]};box-shadow:inset 0 0 0 1px {c}33'></i>{n}</span>"
-                  for n, c in (("내부", INNER), ("외부 업체", OUTER)) if c in used)
+    leg = legend_html(INNER in used, bool(used - {INNER}))
     h.append(f"<div class='eg-foot'><div class='eg-leg'>{leg}</div><div class='eg-note'>칸 고르기(끌기·Shift+클릭) · Ctrl+C / Ctrl+V · Delete · Ctrl+Z</div></div>")
     return "".join(h)
+
+
+def legend_html(inner: bool = True, outer: bool = True) -> str:
+    """막대 색 안내 (두 화면 같은 모양): 내부 한 칸 + 외부 업체 여러 색 칸."""
+    out = []
+    if inner:
+        out.append(f"<span><i style='background:{BAR_INNER[0]};box-shadow:inset 0 0 0 1px {BAR_INNER[1]}33'></i>내부</span>")
+    if outer:
+        mini = "".join(f"<i style='background:{bg};box-shadow:inset 0 0 0 1px {fg}33;margin-right:1px'></i>"
+                       for bg, fg in COMPANY_PALETTE[:4])
+        out.append(f"<span>{mini}&nbsp;외부 업체 (업체마다 다른 색)</span>")
+    return "".join(out)
 
 
 CSS = """
