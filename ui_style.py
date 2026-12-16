@@ -642,8 +642,14 @@ _SLATE_CSS = """<style>
   .dh .per { background: #FFFFFF !important; border: 1px solid #DCD8CE; }
   /* 접속 화면도 같은 다크 톤 */
   .stApp:has(.login-bg, .login-preview-bg) [data-testid="stAppViewContainer"] { background: #FAF9F5 !important; }
-  .st-key-login_card { background: #FFFFFF !important; border: 1px solid #DCD8CE !important; box-shadow: 0 24px 60px rgba(25,25,24,.10), 0 2px 10px rgba(25,25,24,.04) !important; }
-  .st-key-login_card [data-testid="stTextInputRootElement"], .st-key-login_card [data-testid="stTextInputRootElement"]:focus-within { background: #FFFFFF !important; border-color: #DCD8CE; }
+  /* 2026-12-16 노신: 접속 카드가 배경에 묻혀 보여서 조금 더 또렷하게 (배경 살짝 어둡게, 그림자·테두리 진하게) */
+  .login-preview-bg::after { content: ""; position: absolute; inset: 0; background: rgba(58,48,38,.10); }
+  .st-key-login_card { background: #FFFFFF !important; border: 1px solid #E4DED3 !important; box-shadow: 0 30px 70px rgba(48,36,24,.18), 0 6px 16px rgba(48,36,24,.07) !important; }
+  .st-key-login_card [data-testid="stTextInputRootElement"] { background: #FFFFFF !important; border: 1.5px solid #C9C2B5; }
+  .st-key-login_card [data-testid="stTextInputRootElement"]:focus-within { background: #FFFFFF !important; border-color: var(--accent); }
+  .st-key-login_card [data-testid="stTextInputRootElement"] input::placeholder { color: #6F6A61; opacity: 1; }
+  .st-key-login_card [data-testid="stTextInputRootElement"] [data-testid="stTextInputIcon"],
+  .st-key-login_card [data-testid="stTextInputRootElement"] span[data-testid="stIconMaterial"] { color: #3F3B35; }
   .st-key-login_card input { color: #191918 !important; }
   .st-key-login_card .stButton button, .st-key-login_card [data-testid="stFormSubmitButton"] button { background: #D97757 !important; border: 0 !important; }
   .login-head .s, .login-head p, .login-head .d { color: #55514A !important; }
