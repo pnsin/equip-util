@@ -167,9 +167,9 @@ def _devices(eq: pd.DataFrame, cfg: dict) -> None:
     # 2026-11-19 엑셀 열 순서: 이름·구분·소속 → 분류 → 관리 → 제품 정보 → 단가 → 비고 (열 제목으로 읽으므로 순서는 자유)
     xl_heads = {k: COLS[k] for k in ("name", "kind")} | {"parent_id": "소속"} | {
         k: COLS[k] for k in ("code", "group", "report_cat", "species", "category", "qty", "manager", "location", "use", "model",
-                             "maker", "vendor", "asset_no", "nfec", "system", "annual_hours", "acquired_on")} | {
+                             "maker", "vendor", "asset_no", "nfec", "system", "acquired_on")} | {
         v: v for v in RATE.values()} | {"note": COLS["note"]}
-    assert set(xl_heads) >= set(COLS) - {"id", "retired_on", "in_kpi"}
+    assert set(xl_heads) >= set(COLS) - {"id", "retired_on", "in_kpi", "annual_hours"}  # 2026-12-16 연간기준시간은 설정 값 하나
     # 2026-12-11 사용자: 찾기 칸도 도구 줄 안에 작게 (유지보수와 같은 줄: 센터 · 찾기 · 추가 · 엑셀)
     panel, card_at = list_area("equip_tbl")  # 2026-12-15 사용자: 장비 사용 등록처럼 도구 줄도 흰 판 안 맨 위
     with panel, st.container(key="tb_equip", horizontal=True, vertical_alignment="center"):

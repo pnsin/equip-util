@@ -234,10 +234,10 @@ def available_hours(eq_row, s: dt.date, e: dt.date, default_annual: float) -> fl
     e2 = min(e, r) if r else e
     if s2 > e2:
         return 0.0
-    annual = to_num(eq_row.annual_hours)
-    if not annual or annual <= 0:
-        annual = default_annual
-    return annual * year_fraction(s2, e2)
+    # 2026-12-16 사용자: 주장비 1대당 설정 값(기본 2,000시간). 주장비 여러 대를 묶은 줄은 그 대수만큼 (db unit_n)
+    n = getattr(eq_row, "unit_n", 1)
+    n = 1 if n is None or pd.isna(n) else max(1, int(n))
+    return default_annual * n * year_fraction(s2, e2)
 
 
 # 2026-11-17: 캐시를 뺌. 표 세 개를 비교해 열쇠를 만드는 데(약 16ms) 그냥 계산하는 것(약 12ms)보다 더 걸렸음.
