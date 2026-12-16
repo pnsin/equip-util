@@ -1,7 +1,10 @@
 """정보 › 장비 목록 및 수수료 단가: ① 장비 목록 ② 수수료 단가 (장비 단가 + 시험·기타 항목).
 
 - 평소엔 표가 잠겨 있고, '선택'한 줄만 아래에서 고쳐 [저장] / [삭제] (2026-11-10).
-- '소속 장비'를 고르면 그 장비의 세부장비가 되고, 세부장비 시간은 소속 장비로 합산됩니다.
+- '상위 장비'(예전 이름 '소속 장비')를 고르면 그 장비에 딸린 장비가 되고, 사용시간이 상위 장비로 합산됩니다.
+- 2026-12-16 사용자: 장비가 아닌 '시험·기타' 단가 항목은 이 목록·엑셀에서 뺌 (장비구분 = 주장비·부장비·세부장비만).
+  단가 탭의 그 항목들(장비ID 없음)은 저장할 때 건드리지 않고 그대로 둠.
+- 2026-12-16 사용자: 연간기준시간은 설정 값 하나로 (카드에서 칸 뺌, 장비별로 이미 적힌 값은 그대로 둠).
 - 쓰지 않는 장비는 지우지 말고 불용일을 넣습니다 (실적이 있는 장비는 지워지지 않음).
 """
 import datetime as dt
@@ -10,16 +13,15 @@ import html
 import pandas as pd
 import streamlit as st
 
-from core import db, equip_count, quotes, report, seed, sheet_io
+from core import db, equip_count, report, seed, sheet_io
 from core.quote_doc import UNITS
 from core.terms import w
 from ui_style import page_header
 from views.common import center_counts, center_pick, in_center, excel_box, list_area, pick_done, pick_table, search_box
 
 KPI_COL = w("가동률 산정")
-XK = "시험·기타"  # 장비가 아닌 단가 항목의 장비구분
 TREE = "　"          # 구조 표시 칸 (읽기 전용)
-PARENT = "소속 장비"  # 상위 장비 (고르면 세부장비가 됨)
+PARENT = "상위 장비"  # 2026-12-16 '소속 장비' → 팀원이 알아보기 쉬운 이름 (고르면 그 장비에 딸린 장비가 됨)
 NO_PARENT = "—"       # 소속 없음 (독립 장비)
 
 # 화면 열 이름은 장비 리스트 엑셀(260310 내부기준 탭)의 항목 이름을 따름
@@ -33,7 +35,12 @@ COLS = {
 BASIC = ["장비명(한글)", "대분류", "보고 분류", "주장비(종)", PARENT, "ITUBE번호", "장비구분", "대수", "관리자", "장비위치",
          "장비용도"]
 # 2026-11-05 장비 단가를 장비 목록에 합침: '단가' 를 켜면 이 열들이 보이고, 저장하면 단가 탭에 같이 저장
-RATE = {"spec": "견적 용량", "unit": "단위", "price_req": "의뢰 단가", "price_self": "직접 단가"}
+RATE = {"spec": "견적서 용량", "unit": "단위", "price_req": "의뢰 단가", "price_self": "직접 단가"}
+# 2026-12-16 사용자 카드 배치: 단위는 용량 옆, 의뢰·직접 단가는 한 줄, 연간기준시간 대신 도입일 | 불용일, 가동률 산정은 제목 오른쪽
+CARD_ROWS = [["장비명(한글)", "대분류"], ["보고 분류", "주장비(종)"], [PARENT], ["ITUBE번호", "장비구분"],
+             ["대수", "장비용도"], ["관리자", "장비위치"], [RATE["spec"], RATE["unit"]],
+             [RATE["price_req"], RATE["price_self"]], ["모델명", "제조사"], ["구매처", "자산번호"],
+             ["국가연구시설장비번호"], ["도입일", "불용일"], ["비고"]]
 
 CSS = """<style>
 .eq-sum {display:flex; flex-wrap:wrap; gap:.5rem; margin:-.2rem 0 1rem;}
@@ -151,24 +158,11 @@ def _devices(eq: pd.DataFrame, cfg: dict) -> None:
     view[RATE["price_self"]] = pd.to_numeric([g(i, "price_self") for i in ids], errors="coerce")
     view["도입일"] = view["도입일"].dt.date
     view["불용일"] = view["불용일"].dt.date
-    # 2026-11-10: 장비가 아닌 시험·기타 항목(클린룸, 고온시험 등)도 같은 표에 (장비구분 = '시험·기타 항목', 단가 탭에만 저장)
-    view["_x"] = None
-    known = set(ids)
-    ex = rates[rates["equip_id"].isna() | ~rates["equip_id"].fillna(-1).astype(int).isin(known)]
-    ex = ex[pd.Series([not quotes.is_retired(r) for r in ex.to_dict("records")], index=ex.index, dtype=bool)]  # 불용 항목은 숨김 (저장할 때 그대로 남김)
+    # 2026-12-16 사용자: 시험·기타 단가 항목(장비 아님)은 이 목록에서 뺌. 단가 탭의 그 줄은 저장할 때 그대로 둠
     n_dev = len(view)
-    if not ex.empty:
-        view = pd.concat([view, pd.DataFrame({
-            "_x": ex["id"].values, "장비명(한글)": ex["name"].fillna("").values, "장비구분": XK, PARENT: NO_PARENT,
-            RATE["spec"]: ex["spec"].fillna("").values, RATE["unit"]: ex["unit"].fillna("hr").replace("", "hr").values,
-            RATE["price_req"]: pd.to_numeric(ex["price_req"], errors="coerce").values,
-            RATE["price_self"]: pd.to_numeric(ex["price_self"], errors="coerce").values,
-            "비고": ex["note"].fillna("").values})], ignore_index=True)
-    is_x = pd.Series([i >= n_dev for i in range(len(view))], index=view.index)
     xl_eq = eq.copy()  # 엑셀 내려받기용: 장비 열 + 단가 열 (2026-11-10 한 표에 단가까지)
     for v in RATE.values():
         xl_eq[v] = list(view[v][:n_dev])
-    extras_now = view.iloc[n_dev:].copy()
 
     # 2026-11-19 엑셀 열 순서: 이름·구분·소속 → 분류 → 관리 → 제품 정보 → 단가 → 비고 (열 제목으로 읽으므로 순서는 자유)
     xl_heads = {k: COLS[k] for k in ("name", "kind")} | {"parent_id": "소속"} | {
@@ -186,9 +180,7 @@ def _devices(eq: pd.DataFrame, cfg: dict) -> None:
         sub = st.toggle("세부장비", key="equip_subs", help="세부장비도 표에 보이기")
         q = search_box("equip_q", "장비명·ITUBE번호·관리자·자산번호·비고·장비구분", "장비명·i-Tube번호로 찾기", width=170)
         add_at = st.container(key="tb_add_equip", width="content")
-        excel_box("equip_xl", xl_eq, xl_heads, "장비", lambda m: _apply_excel(m, rates, extras_now),
-                  extra_sheet=[("불용", _retired_sheet(rates)),
-                               ("시험·기타 항목(참고용)", extras_now[["장비명(한글)"] + list(RATE.values()) + ["비고"]])],
+        excel_box("equip_xl", xl_eq, xl_heads, "장비", lambda m: _apply_excel(m, rates),
                   levels=[int(d) for d in eq["depth"]], id_last=("parent_id",), money=(RATE["price_req"], RATE["price_self"]),
                   finish=lambda b: sheet_io.add_summary(b, "종·대수 요약", f"장비 종·대수 현황 ({dt.date.today():%Y-%m-%d} 기준)",
                                                         *count_summary(eq)))
@@ -212,46 +204,50 @@ def _devices(eq: pd.DataFrame, cfg: dict) -> None:
         hay = view[["장비명(한글)", "ITUBE번호", "관리자", "자산번호", "주장비(종)", "모델명", "비고", "장비구분"]].fillna("").astype(str).agg(" ".join, axis=1)
         mask &= hay.str.contains(q, case=False, regex=False)
     elif not sub:
-        mask &= pd.Series([_shown(int(i)) for i in eq["id"]] + [True] * (len(view) - n_dev), index=view.index)
+        mask &= pd.Series([_shown(int(i)) for i in eq["id"]], index=view.index)
     if center:
         cen = db.equip_centers(eq)
-        mask &= in_center(pd.to_numeric(view["id"], errors="coerce").map(cen), center) & (~is_x if center != "기타" else True)
+        mask &= in_center(pd.to_numeric(view["id"], errors="coerce").map(cen), center)
 
-    kinds = list(dict.fromkeys(seed.EQUIP_KINDS_ALL + [k for k in eq["kind"] if k] + [XK]))
+    kinds = list(seed.EQUIP_KINDS_ALL)  # 2026-12-16 사용자: 주장비 · 부장비 · 세부장비만
     cats = list(dict.fromkeys(["단독장비", "시스템장비", "시스템시설", "단독장비(복수구매)"] + [c for c in eq["category"] if c]))
     uses = list(dict.fromkeys(list(seed.PURPOSES) + ["제조"] + [u for u in eq["use"] if u]))
+    # 2026-12-16 사용자: 관리자·장비위치도 고르기 (맞는 게 없으면 새로 써 넣기)
+    managers = list(dict.fromkeys(db.staff_names() + sorted({m for m in eq["manager"] if m})))
+    places = list(dict.fromkeys(sorted({x for x in eq["location"] if x}) + [c for c in db.CENTERS]))
     action, out, gone = pick_table(
         view, "equip_tbl", table="equipment", mask=mask, name_col="장비명(한글)", add_label="장비 추가", add_at=add_at, area=(panel, card_at),
         height=min(640, 38 + 35 * (int(mask.sum()) + 1)),
         column_order=BASIC + list(RATE.values()) + ["비고"], edit_order=BASIC + list(RATE.values()) + ["모델명", "제조사", "구매처", "자산번호",
-                                                                          "국가연구시설장비번호", "연간기준시간", "도입일",
-                                                                          "불용일", KPI_COL, "비고"],
+                                                                          "국가연구시설장비번호", "도입일", "불용일", KPI_COL, "비고"],
+        card={"rows": CARD_ROWS, "new_ok": {"관리자", "장비위치"},
+              "placeholders": {PARENT: "없음 (따로 쓰는 장비)"}, "blank_values": {PARENT: NO_PARENT},
+              "hints": {PARENT: "큰 시스템에 딸린 장비면 그 시스템을 고르세요. 사용시간이 위 장비에 함께 더해져요."}},
+        head_extra=_kpi_switch,
         column_config={
             TREE: st.column_config.TextColumn(TREE, width=36, disabled=True),
             "장비명(한글)": st.column_config.TextColumn(required=True, width=240),  # 2026-12-11 조금 좁게
             PARENT: st.column_config.SelectboxColumn(
                 options=[NO_PARENT] + list(label_of.values()), width="medium", default=NO_PARENT,
-                help="고르면 그 장비의 세부장비가 되고, 사용시간이 그 장비로 합산됩니다."),
+                help="이 장비가 딸린 큰 장비(시스템). 고르면 사용시간이 그 장비에 함께 더해져요. 따로 쓰는 장비면 비워 두세요."),
             "대분류": st.column_config.TextColumn(width="small"),
             "보고 분류": st.column_config.SelectboxColumn(
                 options=report.CATS, width=120,
-                help="주간업무보고·장비 KPI 현황의 분류. 비워 두면 소속 장비 → 대분류를 따라가요."),
+                help="주간업무보고·장비 KPI 현황의 분류. 비워 두면 상위 장비 → 대분류를 따라가요."),
             "주장비(종)": st.column_config.TextColumn(width="medium"),
             "ITUBE번호": st.column_config.TextColumn(width=104, help="비우면 i-Tube 제출에서 빠집니다."),
-            "장비구분": st.column_config.SelectboxColumn(options=kinds, width="small",
-                                                      help="시험·기타 줄을 장비로 옮기려면 '세부장비' 등으로 바꾸고 소속 장비를 고르세요. 단가는 그대로 따라가요."),
+            "장비구분": st.column_config.SelectboxColumn(options=kinds, width="small"),
             "구분": st.column_config.SelectboxColumn(options=cats),
             "장비용도": st.column_config.SelectboxColumn(options=uses, width="small"),
             "대수": st.column_config.NumberColumn(min_value=0, step=1, format="%d", width=56),
-            "관리자": st.column_config.TextColumn(width="small"),
-            "장비위치": st.column_config.TextColumn(width="medium"),
-            "연간기준시간": st.column_config.NumberColumn(min_value=0, step=100, format="%d",
-                                                     help=f"비워 두면 기본값 {float(cfg.get('annual_hours') or 2000):,.0f}시간."),
+            "관리자": st.column_config.SelectboxColumn(options=managers, width="small"),
+            "장비위치": st.column_config.SelectboxColumn(options=places, width="medium"),
             "도입일": st.column_config.DateColumn(format="YYYY-MM-DD"),
             "불용일": st.column_config.DateColumn(format="YYYY-MM-DD", help="쓰지 않게 된 날. 지우는 대신 넣으세요."),
             KPI_COL: st.column_config.CheckboxColumn(default=True),
             "비고": st.column_config.TextColumn(width="medium"),
-            RATE["spec"]: st.column_config.TextColumn(width="small"),
+            RATE["spec"]: st.column_config.TextColumn(width="small",
+                                                     help="견적서에서 이 장비를 고르면 '용량' 칸에 먼저 들어가는 값 (예: 50Ah). 비워 둬도 돼요."),
             RATE["unit"]: st.column_config.SelectboxColumn(options=UNITS, default="hr", width=64,
                                                          help="ch = 채널 1개 · 1시간 단가"),
             RATE["price_req"]: st.column_config.NumberColumn(format="localized", min_value=0, width="small",
@@ -269,40 +265,33 @@ def _devices(eq: pd.DataFrame, cfg: dict) -> None:
             st.rerun()
 
 
+def _kpi_switch(row: pd.Series, key: str) -> dict:
+    """2026-12-16 사용자: '가동률 산정'은 카드 제목 오른쪽에 잘 보이게 (새 장비는 켜진 채로 시작)."""
+    v = row.get(KPI_COL)
+    on = True if v is None or (isinstance(v, float) and pd.isna(v)) else bool(v)
+    return {KPI_COL: st.toggle(KPI_COL, on, key=f"{key}_kpi", help="끄면 장비 KPI 현황의 가동률 합계에서 빠져요.")}
+
+
 def _save_table(out: pd.DataFrame, rates: pd.DataFrame, label_of: dict) -> list[str]:
-    """장비 목록 표(장비 + 단가 + 시험·기타 줄)를 저장. 오류 목록을 돌려줌."""
+    """장비 목록 표(장비 + 단가)를 저장. 오류 목록을 돌려줌."""
     id_of = {v: k for k, v in label_of.items()}
-    # 시험·기타 줄은 장비구분이 '시험·기타'인 동안만 단가 항목. 장비구분을 바꾸면 그 줄이 장비로 옮겨짐 (단가 유지)
-    xo = out["장비구분"].eq(XK) & (out["_x"].notna() | pd.to_numeric(out["id"], errors="coerce").isna())
-    extras, out = out[xo], out[~xo]
-    o = out.drop(columns=[TREE, "_x"] + list(RATE.values())).rename(columns={v: k for k, v in COLS.items()})
+    o = out.drop(columns=[TREE] + list(RATE.values())).rename(columns={v: k for k, v in COLS.items()})
     o["parent_id"] = [id_of.get(p) if isinstance(p, str) and p and p != NO_PARENT else None for p in out[PARENT]]
     o = o.drop(columns=[PARENT])
     errors = list(db.save_equipment(o))
     if not errors:
-        _save_rates_from(out, rates, extras)
+        _save_rates_from(out, rates)
     return errors
 
 
-def _retired_sheet(rates: pd.DataFrame) -> pd.DataFrame:
-    """2026-11-19: 불용 장비의 단가 항목 (단가 탭 '불용' = Y). 화면에서는 숨기지만 엑셀에서는 찾아볼 수 있게."""
-    keep = pd.Series([pd.isna(e) and quotes.is_retired(x) for e, x in zip(rates["equip_id"], rates.to_dict("records"))],
-                     index=rates.index, dtype=bool)
-    r = rates[keep]
-    return pd.DataFrame({"항목명": r["name"].values, RATE["unit"]: r["unit"].values,
-                         RATE["price_req"]: pd.to_numeric(r["price_req"], errors="coerce").values,
-                         RATE["price_self"]: pd.to_numeric(r["price_self"], errors="coerce").values,
-                         "비고": r["note"].values})
-
-
-def _apply_excel(merged: pd.DataFrame, rates: pd.DataFrame, extras: pd.DataFrame) -> list[str]:
+def _apply_excel(merged: pd.DataFrame, rates: pd.DataFrame) -> list[str]:
     """엑셀로 올린 장비 + 단가 반영: 장비를 먼저 저장하고, 오류가 없으면 단가도 저장."""
     rate_cols = list(RATE.values())
     errors = list(db.save_equipment(merged.drop(columns=rate_cols, errors="ignore")))
     if errors:
         return errors
     out = merged.rename(columns={"name": "장비명(한글)"})[["id", "장비명(한글)"] + rate_cols]
-    _save_rates_from(out, rates, extras)
+    _save_rates_from(out, rates)
     return []
 
 
@@ -310,7 +299,7 @@ RATE_HEADS = {"equip_id": "장비ID", "name": "견적서 이름", "spec": "용�
               "price_self": "직접 단가", "note": "비고"}
 
 
-def _save_rates_from(out: pd.DataFrame, rates: pd.DataFrame, extras: pd.DataFrame) -> None:
+def _save_rates_from(out: pd.DataFrame, rates: pd.DataFrame) -> None:
     """장비 목록 표의 단가 칸을 단가 탭에 저장. 새 장비는 이름으로 id를 찾고, 지운 장비의 단가는 함께 지움."""
     eq = db.load_equipment(full=True)
     id_by_name = dict(zip(eq["name"], eq["id"].astype(int)))
@@ -328,13 +317,6 @@ def _save_rates_from(out: pd.DataFrame, rates: pd.DataFrame, extras: pd.DataFram
     seen = {r["equip_id"] for r in rows}
     rows += [r | {"_named": True} for r in rates.to_dict("records")
              if pd.notna(r["equip_id"]) and int(r["equip_id"]) in known and int(r["equip_id"]) not in seen]
-    for r in extras.to_dict("records"):  # 시험·기타 항목
-        nm = quotes._s(r.get("장비명(한글)"))
-        if nm:
-            rid = db.to_num(r.get("_x"))
-            rows.append({"id": int(rid) if rid is not None else None, "equip_id": None, "name": nm,
-                         "spec": r.get(RATE["spec"]), "unit": r.get(RATE["unit"]), "price_req": r.get(RATE["price_req"]),
-                         "price_self": r.get(RATE["price_self"]), "note": r.get("비고")})
-    rows += [r for r in rates.to_dict("records")  # 화면에 안 보이는 불용 항목은 그대로 남김
-             if pd.isna(r["equip_id"]) and quotes.is_retired(r)]
+    # 장비가 아닌 단가 항목(장비ID 없음: 시험·기타·불용)은 이 화면에 없으니 그대로 남김 (견적서에서 씀)
+    rows += [r for r in rates.to_dict("records") if pd.isna(r["equip_id"])]
     db.save_rates(rows)

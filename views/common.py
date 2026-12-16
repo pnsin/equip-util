@@ -602,6 +602,12 @@ div[class*="st-key-numr_"] input {text-align: center; font-weight: 700; padding:
     display: grid !important; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px !important; width: 100% !important; max-width: none !important;}
 }
 .st-key-pk_head:not(:has(.pk-n)) {align-items: center !important;}
+/* 2026-12-16 칸 아래 작은 설명 (장비 정보 '상위 장비') */
+.pk-hint {font-size: .72rem; color: var(--muted); line-height: 1.45; margin: 2px 0 12px; text-align: left;}
+/* 2026-12-16 제목 오른쪽 스위치 (장비 정보 '가동률 산정') */
+.st-key-pk_head [data-testid="stElementContainer"]:has([data-testid="stCheckbox"]) {width: auto !important; flex: none;}
+.st-key-pk_head [data-testid="stCheckbox"] label {background: rgba(217,119,87,0.12); border-radius: 999px; padding: 4px 12px 4px 8px; margin: 0;}
+.st-key-pk_head [data-testid="stCheckbox"] label p {font-size: .78rem !important; font-weight: 800 !important; color: var(--accent) !important; white-space: nowrap;}
 /* 2026-12-15 사용자: 줄 높이 맞춤 — −/＋ 숫자 칸도 옆 글자 칸과 같은 높이(40px)·같은 줄 */
 .st-key-pk_form .num-l {margin-bottom: 0 !important;}
 .st-key-pk_form div[class*="st-key-numr_"] {height: 40px !important; min-height: 40px !important; box-sizing: border-box; align-items: center !important;}
@@ -661,13 +667,16 @@ def close_cards() -> None:
         ss.pop(k, None)
 
 
-def pick_card_head(title: str, sub: str, key: str = "pk_close") -> bool:
-    """오른쪽 입력 카드 머리 (제목 + 작은 주황 부제 + 닫기). 닫기를 누르면 True. sub 가 비면 제목만."""
-    with st.container(key="pk_head", horizontal=True, vertical_alignment="top"):
+def pick_card_head(title: str, sub: str, key: str = "pk_close", extra=None):
+    """오른쪽 입력 카드 머리 (제목 + 작은 주황 부제 + 닫기). 닫기를 누르면 True. sub 가 비면 제목만.
+    extra(): 제목과 닫기 사이에 그리는 것 (예: 장비 정보 '가동률 산정' 스위치). 주면 (닫기, extra 결과) 를 돌려줌."""
+    with st.container(key="pk_head", horizontal=True, vertical_alignment="top" if extra is None else "center"):
         sub_html = f"<span class='pk-n'>{sub}</span>" if sub else ""
         st.markdown(f"<div class='pk-h'><span class='pk-d'>{title}</span>{sub_html}</div>",
                     unsafe_allow_html=True, width="stretch")
-        return st.button("", icon=":material/close:", key=key, help="닫기")
+        got = extra() if extra is not None else None
+        closed = st.button("", icon=":material/close:", key=key, help="닫기")
+    return closed if extra is None else (closed, got)
 
 
 def _blank(v) -> bool:
@@ -679,18 +688,28 @@ def _blank(v) -> bool:
         return False
 
 
-def card_form(row: pd.Series, key: str, fields: list[str], cfg: dict, disabled=None) -> dict:
+def card_form(row: pd.Series, key: str, fields: list[str], cfg: dict, disabled=None, rows=None, new_ok=(),
+              hints=None, placeholders=None, blank_values=None) -> dict:
     """표 한 줄을 세로 입력 카드로 (2026-12-15 사용자: 장비 사용 등록 카드와 같은 모양, 두 칸씩 나란히).
 
     칸 모양은 표의 column_config 를 따름: 고르기 → 고르기 상자, 숫자 → 숫자 칸, 날짜 → 날짜 칸, 체크 → 켜기/끄기.
+    rows: 줄 배치를 직접 정함 ([[칸, 칸], [칸], ...]). new_ok: 목록에 없으면 새로 써 넣을 수 있는 고르기 칸.
+    hints: 칸 아래 작은 설명 글. placeholders: 고르기 칸이 비었을 때 보이는 글.
+    blank_values: {칸: 값} 이 값이면 빈 칸으로 보여 줌 (예: 상위 장비 '—' → '없음' 안내 글).
     """
     out = {}
     locked = set(disabled) if isinstance(disabled, (list, tuple, set)) else set()
     show = [f for f in fields if f in row.index]
+    hints, placeholders, new_ok = hints or {}, placeholders or {}, set(new_ok or ())
+    blank_values = blank_values or {}
 
     # 장비 사용 등록 카드처럼 두 칸씩 나란히 (고르기 여러 개·긴 글은 한 줄 통째로)
     wide = {"multiselect"}
     groups, i = [], 0
+    if rows:
+        groups = [[f for f in g if f in show] for g in rows]
+        groups = [g for g in groups if g]
+        i = len(show)
     while i < len(show):
         t0 = ((cfg.get(show[i]) or {}).get("type_config") or {}).get("type") if isinstance(cfg.get(show[i]), dict) else None
         t1 = ((cfg.get(show[i + 1]) or {}).get("type_config") or {}).get("type") \
@@ -707,6 +726,8 @@ def card_form(row: pd.Series, key: str, fields: list[str], cfg: dict, disabled=N
             tc = c.get("type_config") or {}
             t = tc.get("type", "text")
             v = row.get(f)
+            if f in blank_values and not _blank(v) and v == blank_values[f]:
+                v = None
             lab = c.get("label") or f
             kw = {"key": f"{key}_f{n}_{f}", "help": c.get("help"), "disabled": f in locked or bool(c.get("disabled"))}
             with col:
@@ -714,8 +735,13 @@ def card_form(row: pd.Series, key: str, fields: list[str], cfg: dict, disabled=N
                     opts = list(tc.get("options") or [])
                     if not _blank(v) and v not in opts:
                         opts = [v] + opts
-                    out[f] = st.selectbox(lab, opts, index=None if _blank(v) else opts.index(v),
-                                          placeholder="고르기", **kw)
+                    if f in new_ok:  # 2026-12-16 사용자: 고르되, 맞는 게 없으면 새로 써 넣기
+                        out[f] = st.selectbox(lab, opts, index=None if _blank(v) else opts.index(v),
+                                              placeholder=placeholders.get(f, "고르거나 새로 쓰기"),
+                                              accept_new_options=True, **kw)
+                    else:
+                        out[f] = st.selectbox(lab, opts, index=None if _blank(v) else opts.index(v),
+                                              placeholder=placeholders.get(f, "고르기"), **kw)
                 elif t == "number":  # 장비 사용 등록과 같은 −/＋ 숫자 칸
                     x = pd.to_numeric(v, errors="coerce")
                     step = float(tc.get("step") or 1)
@@ -742,6 +768,8 @@ def card_form(row: pd.Series, key: str, fields: list[str], cfg: dict, disabled=N
                     out[f] = txt.strip() or None
                 else:  # 그림 등: 카드에서는 고치지 않고 그대로
                     out[f] = v
+                if hints.get(f):
+                    st.markdown(f"<div class='pk-hint'>{hints[f]}</div>", unsafe_allow_html=True)
     return out
 
 
@@ -750,7 +778,8 @@ def pick_table(view: pd.DataFrame, key: str, *, column_config: dict, column_orde
                edit_order: list[str] | None = None, disabled: list[str] | None = None,
                extra_actions: list[tuple[str, str, str]] | None = None,
                extra_ui=None, add_at=None, table: str | None = None,
-               edit_at=None, edit_top=None, area=None) -> tuple[str | None, pd.DataFrame, list[str]]:
+               edit_at=None, edit_top=None, area=None, card: dict | None = None,
+               head_extra=None) -> tuple[str | None, pd.DataFrame, list[str]]:
     """평소에는 읽기만 되는 표. 맨 앞 '선택'을 체크한 줄만 아래 칸에서 고치고 [저장] / [삭제].
 
     돌려주는 값: (누른 버튼 'save' · 'delete' · extra_actions의 이름 · None, 반영한 전체 표, 지운 줄 이름).
@@ -761,6 +790,8 @@ def pick_table(view: pd.DataFrame, key: str, *, column_config: dict, column_orde
     edit_at: 고치는 칸(저장·취소 상자)을 놓을 자리 (예: 표 위에 미리 만든 st.container). 없으면 표 아래.
     edit_top(row, key) → {열: 값}: 한 줄만 고칠 때 표 대신(또는 위에) 그리는 입력 칸 (예: 유지보수 입력 카드).
     돌려준 열은 아래 표에서 빼고 그 값으로 저장합니다. 모든 열을 돌려주면 표는 그리지 않습니다.
+    card: 오른쪽 입력 카드 card_form 에 넘길 rows / new_ok / hints / placeholders.
+    head_extra(row, key) → {열: 값}: 카드 제목 오른쪽(닫기 앞)에 그리는 칸 (예: '가동률 산정' 스위치).
     """
     ss = st.session_state
     tname = table  # 저장할 탭 이름 (아래 table 은 화면 표)
@@ -798,11 +829,15 @@ def pick_table(view: pd.DataFrame, key: str, *, column_config: dict, column_orde
             with card_at.container(key="pk_panel"):
                 title = add_label if n_new else (str(row.get(name_col)) if not _blank(row.get(name_col)) else "고치기")
                 # 2026-12-15 사용자: 새 줄 카드는 '새로 입력' 글씨 없이 제목만
-                if pick_card_head(title, "" if n_new else "선택한 줄 고치기"):
+                head = pick_card_head(title, "" if n_new else "선택한 줄 고치기",
+                                      extra=(lambda: head_extra(row, ekey)) if head_extra else None)
+                closed, head_vals = head if head_extra else (head, None)
+                if closed:
                     ss[f"{key}_ver"] = ver + 1
                     st.rerun()
                 with st.container(key="pk_form"):
-                    top = (edit_top or (lambda r, k: card_form(r, k, fields, column_config, disabled)))(row, ekey)
+                    top = (edit_top or (lambda r, k: card_form(r, k, fields, column_config, disabled, **(card or {}))))(row, ekey)
+                    top = {**(top or {}), **(head_vals or {})}
                     if sel and extra_ui:
                         extra_ui()
                     with st.container(key="pk_btns", horizontal=True, gap="small"):  # 저장 | 삭제 나란히 (장비 사용 등록과 같게)

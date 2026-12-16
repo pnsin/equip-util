@@ -111,21 +111,42 @@ RUNTIME_JS = """
   }, true);
   document.addEventListener('scroll', place, true);
   W.addEventListener('resize', place);
+  // 2026-12-16 가로로 넘길 때 글자 깨짐: 맨 앞 '선택' 칸이 고정이라 그 밑으로 반쯤 들어간 칸은 보이는 부분만 잘라 그림
+  // (마지막 rect = 보이는 부분). 예전엔 그 잘린 폭을 칸 폭으로 알고 가운데·말줄임을 계산해서, 같은 글자가 넘길 때마다
+  // 다른 자리에 그려지고 겹쳤음. → 칸 오른쪽 끝(늘 정확)과 '그 칸의 진짜 폭'(처음 다 보일 때 기억)으로 칸을 다시 구함.
+  var scMemo = new WeakMap(), wMemo = new WeakMap();
+  function scroller(c){
+    var s = scMemo.get(c);
+    if (s === undefined){
+      var g = c && c.closest && c.closest('[data-testid="stDataFrame"],[data-testid="stDataFrameGlideDataEditor"]');
+      s = (g && g.querySelector('.dvn-scroller')) || null;
+      if (s) scMemo.set(c, s);
+    }
+    return s;
+  }
+  function cellBox(c, r){
+    var R = r[0] + r[2], sc = scroller(c);
+    if (!sc) return [r[0], r[2]];
+    var m = wMemo.get(c); if (!m){ m = new Map(); wMemo.set(c, m); }
+    var k = Math.round(R + sc.scrollLeft), w = m.get(k) || 0;
+    if (r[2] > w){ w = r[2]; m.set(k, w); }
+    return [R - w, w];
+  }
   P.fillText = function(t, x, y, mw){
-    var r = this.__r;
-    if (r && (this.textAlign === 'left' || this.textAlign === 'start' || this.textAlign === 'right') && x >= r[0] - 1 && x <= r[0] + r[2] && inGrid(this.canvas) && this.measureText(t).width <= r[2] - 20){
+    var r0 = this.__r;
+    if (!r0 || !inGrid(this.canvas)) return ft.apply(this, arguments);
+    var r = cellBox(this.canvas, r0);
+    if ((this.textAlign === 'left' || this.textAlign === 'start' || this.textAlign === 'right') && x >= r[0] - 1 && x <= r[0] + r[1] && this.measureText(t).width <= r[1] - 20){
       this.textAlign = 'center';
-      ft.call(this, t, r[0] + r[2] / 2, y);
+      ft.call(this, t, r[0] + r[1] / 2, y);
       this.textAlign = 'start';
       return;
     }
     // 2026-11-23 칸보다 긴 글자: 가운데 정렬이면 앞뒤가 같이 잘려서 앞글자가 안 보였음
     // → 칸 왼쪽부터 그리고, 넘치는 끝만 '…'로 줄임 (전체 글자는 칸을 누르면 그대로 보임)
-    // 2026-12-11 스크롤 중 글자 깨짐: 예전엔 '글자 높이가 칸 안'일 때만 줄였는데, 스크롤로 줄이 위·아래 끝에
-    // 반쯤 걸쳐 있으면 그 순간엔 원래 방식(가운데·앞뒤 잘림)으로 그려지고, 나머지 반은 다음 장면에 줄인 방식으로
-    // 그려져 두 글자가 위아래로 섞였음 → 높이 조건을 없애 언제나 같은 모양으로 그림 (가로 위치만 봄)
-    if (r && x >= r[0] - 1 && x <= r[0] + r[2] && r[2] > 30 && inGrid(this.canvas)){
-      var room = r[2] - 10;
+    // 2026-12-11 스크롤 중 글자 깨짐: 높이 조건 없이 언제나 같은 모양으로 그림 (가로 위치만 봄)
+    if (x >= r[0] - 1 && x <= r[0] + r[1] && r[1] > 30){
+      var room = r[1] - 10;
       if (this.measureText(t).width > room){
         var s = String(t), lo = 0, hi = s.length;
         while (lo < hi){ var mid = (lo + hi + 1) >> 1; if (this.measureText(s.slice(0, mid) + '…').width <= room) lo = mid; else hi = mid - 1; }
