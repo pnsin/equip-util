@@ -1,6 +1,6 @@
 """장비 사용 등록 › 장비표 (2026-11-23 사용자): 예전 엑셀처럼 왼쪽 = 장비, 오른쪽 = 날짜.
 
-- 위 버튼으로 시험(환경) · 시험(충방전) · 제조(오창) · 문백 · 분석 중 하나를 고르면 그 장비만 줄로 나옴.
+- 위 버튼으로 시험(환경) · 시험(충방전) · 제조(오창) · 제조(문백) · 분석 중 하나를 고르면 그 장비만 줄로 나옴 (충방전기는 센터 상관없이 시험(충방전)).
 - 칸 = 시간 + 업체 약칭 (업체마다 색), 며칠 이어지는 실적(기간·묶음)은 띠 하나. 같은 장비에서 겹치면 줄이 나뉨.
 - 칸을 누르면 오른쪽 입력 카드가 그 장비·날짜로 열림 (있는 실적이면 그 실적). 빈칸 여러 개를 끌면 장기(기간) 입력.
 - 기간 실적도 날짜 칸마다 시간+업체 (엑셀처럼). 칸 고르기 → Ctrl+C/V, Delete, Ctrl+Z.
@@ -21,7 +21,7 @@ from core.period import kr_holidays
 from ui_style import BAR_INNER, BAR_OUTER, COMPANY_PALETTE, NAME_W, company_bar_colors, company_color_map, zoom_css, zoom_toggle
 
 # 2026-11-23 사용자: 문백 장비(제조 라인 + 충방전기 + 실환경모사·안전시험 챔버)는 예전 문백 엑셀처럼 한 버튼에
-MB = "제조(문백)"  # 문백 센터 장비 전체 (제조 라인·충방전기·챔버). 2026-11-24 사용자: 버튼 이름은 제조(문백)
+MB = "제조(문백)"  # 문백 센터 장비 (제조 라인·시험 챔버; 충방전기는 2026-12-16부터 시험(충방전)). 2026-11-24 사용자: 버튼 이름은 제조(문백)
 GROUPS = ["시험(환경)", "시험(충방전)", "제조(오창)", MB, "분석"]
 GROUP_DOT = {"시험(환경)": "#D97757", "시험(충방전)": "#B0567F", "제조(오창)": "#4A6B5D", MB: "#D4A359",
              "분석": "#7A65A8", "기타": "#736F66"}
@@ -42,10 +42,11 @@ def equip_groups(eq: pd.DataFrame) -> dict[int, str]:
     out = {}
     for i in eq["id"].astype(int):
         g = grp.get(root.get(i, i), grp.get(i, "기타"))
-        if db.center_short(cen.get(i, "")) == "문백":
-            out[i] = MB
-        elif g == status.CHARGER or grp.get(i) == status.CHARGER:
+        # 2026-12-16 사용자: 문백 충방전기도 장비 가동 현황처럼 '시험(충방전)'에 (현황과 등록이 같게)
+        if g == status.CHARGER or grp.get(i) == status.CHARGER:
             out[i] = "시험(충방전)"
+        elif db.center_short(cen.get(i, "")) == "문백":
+            out[i] = MB
         elif g == "제조":
             out[i] = "제조(오창)"
         elif g == "시험":
