@@ -71,9 +71,10 @@ def _info_html(r: dict, annual: float) -> str:
     if sp and sp != _val(r.get("name")):
         chips.insert(1, ("loc", sp))
     chip_html = "".join(f"<span class='eqc {c}' title='{e(v)}'>{e(v)}</span>" for c, v in chips if v)
-    hours = r.get("annual_hours")
+    n = r.get("unit_n")
+    hours = annual * (1 if n is None or pd.isna(n) else max(1, int(n)))  # 2026-12-16 주장비 1대당 설정 값 × 묶음 대수
     cols = [[("관리자", _val(r.get("manager"))),
-             ("연간 기준시간", f"{(hours if pd.notna(hours) else annual):,.0f} h")],
+             ("연간 기준시간", f"{hours:,.0f} h")],
             [("i-Tube", _val(r.get("code"))), ("국가연구시설장비", _val(r.get("nfec")))],
             [("자산번호", _val(r.get("asset_no"))), ("제조사", _val(r.get("maker")))]]
     items = [(k, v) for c in cols for k, v in c if v]  # 빈 칸을 빼고 다시 고르게 나눔 (2줄씩, 최대 3칸)

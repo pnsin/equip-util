@@ -1716,6 +1716,10 @@ def _equipment_frame(df: pd.DataFrame, fold: bool = False) -> pd.DataFrame:
     df["parent_id"] = [p if pd.notna(p) and int(p) in ids and int(p) != i else pd.NA
                        for p, i in zip(df["parent_id"], df["id"])]
     df["parent_id"] = df["parent_id"].astype("Int64")
+    # 2026-12-16 사용자: 연간기준시간은 '주장비 1대당 설정 값' 하나. 주장비 여러 대를 묶은 줄(예: 방폭챔버 1~4호기 묶음)은
+    # 안에 든 주장비 수만큼 곱함 (장비별로 적던 연간기준시간 칸은 더 쓰지 않음, core/calc.available_hours)
+    mains = df[(df["kind"] == "주장비") & df["parent_id"].notna()].groupby("parent_id").size()
+    df["unit_n"] = [max(1, int(mains.get(i, 0))) for i in df["id"]]
     fold = _fold_map(df) if fold else {}
     if fold:  # 묶음 이름뿐인 중간 장비(예: '5L 믹서' 아래 양극·음극)는 빼고 그 아래 장비를 위로 올림
         df = df[~df["id"].isin(fold)].copy()
