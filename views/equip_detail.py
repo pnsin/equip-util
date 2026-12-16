@@ -17,6 +17,42 @@ CFG = CHART_CONFIG
 _EMPTY = {"", "-", "nan", "none", "모델없음", "없음"}
 
 
+
+def _pick_labels(eq, ids: list[int]) -> dict[int, str]:
+    """장비 고르기 칸 이름: '장비명 · 장비위치' (2026-12-16 사용자: 이름만 깔끔하게, 위치를 함께).
+
+    i-Tube 번호·#ID 는 붙이지 않음. 이름과 위치가 모두 같을 때만 장비용도(시험/제조/분석)를,
+    그래도 같으면 1호기·2호기를 붙임. 위치가 비면 소속 장비의 위치를 따름.
+    """
+    row = {int(i): r for i, r in zip(eq["id"].astype(int), eq.to_dict("records"))}
+    parent = {i: int(r["parent_id"]) for i, r in row.items() if pd.notna(r.get("parent_id"))}
+
+    def loc(i):
+        n = 0
+        while not db.to_str(row[i].get("location")) and i in parent and parent[i] in row and n < 10:
+            i, n = parent[i], n + 1
+        return db.to_str(row[i].get("location"))
+
+    out = {}
+    for i in ids:
+        nm, lc = db.to_str(row[i].get("name")), loc(i)
+        out[i] = f"{nm} · {lc}" if lc else nm
+    for extra in ("use", None):
+        cnt: dict[str, list[int]] = {}
+        for i in ids:
+            cnt.setdefault(out[i], []).append(i)
+        for lb, same in cnt.items():
+            if len(same) < 2:
+                continue
+            vals = [db.to_str(row[i].get(extra)) for i in same] if extra else []
+            if extra and all(vals) and len(set(vals)) == len(same):
+                for i, v in zip(same, vals):
+                    out[i] = f"{lb} · {v}"
+            elif not extra:
+                for no, i in enumerate(same, start=1):
+                    out[i] = f"{lb} · {no}호기"
+    return out
+
 def _val(v) -> str:
     t = "" if v is None or (isinstance(v, float) and pd.isna(v)) else str(v).strip()
     return "" if t.lower() in _EMPTY else t
@@ -137,6 +173,8 @@ def render() -> None:
     @container (max-width: 1180px) {.eqp-row1 {grid-template-columns: 1fr;} .eqp-util {padding: 1rem 2rem;}}  /* 좁으면 정보 카드를 위아래로 */
     @media (max-width: 640px) {  /* 휴대폰: 정보는 세로로 묶음마다 선, 지표 카드는 2칸씩 */
       .st-key-detail_sel {max-width: none;}
+      /* 장비 고르기: '이름 · 위치'가 길어 휴대폰에서는 글자를 조금 작게 (목록 줄 높이는 Streamlit 고정이라 두 줄은 안 됨) */
+      .st-key-detail_sel [data-baseweb="select"] > div, [role="option"] [data-item-hl] {font-size: .84rem;}
       .eqp-row1, .eqp-row2 {gap: 10px;} .eqp-row1 {margin-bottom: 10px;}
       .eqp-row2 {grid-template-columns: repeat(2, minmax(0, 1fr));}
       .eqp-info {padding: .9rem .8rem;}
@@ -180,6 +218,7 @@ def render() -> None:
     top_ids = set(eq.loc[eq["parent_id"].isna(), "id"].astype(int)) if "parent_id" in eq else set()
     ids = [i for i in eq["id"].astype(int) if not top_ids or i in top_ids]  # 주장비만 고름 (세부장비는 아래 표로)
     label_of = dict(zip(eq["id"].astype(int), eq["label"]))
+    pick_of = _pick_labels(eq, ids)
     want = st.session_state.pop("detail_equip", None)
     if want in label_of:  # 세부장비로 들어오면 그 주장비를 보여 줌
         fam = db.descendants(eq)
@@ -187,14 +226,14 @@ def render() -> None:
     if st.session_state.get("detail_sel") not in ids:
         st.session_state.detail_sel = ids[0]
     years = sorted({d.year for d in logs_all["start_date"].dropna()}) if not logs_all.empty else []
-    h1, h2, h3 = st.columns([0.9, 1.1, 1.2], vertical_alignment="center")  # 2026-12-10 사용자: 장비 칸은 제목줄 가운데, 알맞은 폭
+    h1, h2, h3 = st.columns([0.8, 1.45, 0.95], vertical_alignment="center")  # 2026-12-10 사용자: 장비 칸은 제목줄 가운데, 알맞은 폭
     with h1:
         page_header("장비별 가동률", "현황")
     with h3:
         s, e, label, kind = period_picker("detail", ["월", "분기", "연"], "연", years=years, align="right",
                                        labels=False)  # 2026-12-11 사용자: 제목 줄에는 칸 이름 없이  # 2026-11-19 사용자: 월·분기·연만
     with h2:
-        eid = st.selectbox("장비", ids, format_func=label_of.get, key="detail_sel", label_visibility="collapsed",
+        eid = st.selectbox("장비", ids, format_func=pick_of.get, key="detail_sel", label_visibility="collapsed",
                            placeholder="장비 검색")
     r = eq[eq["id"] == eid].iloc[0].to_dict()
 
