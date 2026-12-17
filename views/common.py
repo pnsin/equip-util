@@ -187,37 +187,45 @@ def center_pick(key: str, counts: dict | None = None) -> str | None:
     from core import db
     # 2026-11-24 사용자: 버튼도 센터 정식 이름으로. 휴대폰에서는 줄이 엇갈리지 않게 같은 너비 2칸 격자 (전체는 한 줄 통째로) — CSS 는 ui_style.
     opts = ["전체"] + db.CENTERS + ["기타"]
+    if counts is not None and not counts.get("기타"):  # 2026-12-17 사용자: 기타가 0이면 버튼 없앰
+        opts = opts[:-1]
     with st.container(key=f"cpk_{key}", width="content"):
         # 2026-12-11 사용자: 버튼 크기 모두 같게 → 도구 줄에서는 정식 이름을 두 줄로 접어 한 줄 도구 줄 유지 (꺾는 자리 = 보이지 않는 공백)
         brk = {c: c.replace("안전성평가", "안전성\u200b평가").replace("지원센터", "\u200b지원센터") for c in db.CENTERS}
 
-        def fmt(x):  # 2026-12-17 사용자: 건수를 붙일 때도 정식 이름 (두 줄로 접음, 예: ● 배터리제조검증 / 지원센터 26)
-            return f"{brk.get(x, x)} {counts.get(x, 0)}" if counts is not None else brk.get(x, x)
+        def fmt(x):  # 2026-12-17 사용자: 건수를 붙일 때도 정식 이름, 두 줄은 예쁘지 않아 한 줄로 (예: ● 배터리제조검증지원센터 26)
+            return f"{x} {counts.get(x, 0)}" if counts is not None else brk.get(x, x)
         c = st.segmented_control("센터", opts, default="전체", key=key, format_func=fmt, label_visibility="collapsed")
     if counts is not None:  # 색 점 + 고른 버튼은 그 색 바탕 (장비 사용 등록 구분 버튼과 같은 모양)
-        dot_pills(f".st-key-cpk_{key}", list(zip(CENTER_COLORS, CENTER_BGS)), wrap=True)
+        dot_pills(f".st-key-cpk_{key}", list(zip(CENTER_COLORS, CENTER_BGS)), equal=True)
     return None if c in (None, "전체") else c
 
 
-def dot_pills(scope: str, colors: list[tuple[str, str]], wrap: bool = False) -> None:
+def dot_pills(scope: str, colors: list[tuple[str, str]], equal: bool = False) -> None:
     """scope 안 고르기 버튼들을 장비 사용 등록 구분 버튼처럼: 색 점 + 한 줄 글자, 고르면 그 색 바탕. colors=[(글자색, 바탕색)].
 
-    wrap=True: 긴 이름(센터 정식 이름)을 두 줄로 접고 버튼을 모두 같은 너비로 (2026-12-17 사용자).
+    equal=True: 긴 이름(센터 정식 이름)도 한 줄 그대로, 버튼은 모두 가장 긴 이름에 맞춘 같은 너비 (2026-12-17 사용자).
+    한 줄에 다 안 들어가는 폭에서는 글자가 아니라 버튼째 다음 줄로 (휴대폰은 한 줄에 하나씩).
     """
-    h = 44 if wrap else 32
-    ws = "white-space: normal; word-break: keep-all; line-height: 1.2;" if wrap else "white-space: nowrap;"
-    css = (f"@media (min-width: 641px) {{{scope}{scope} [data-testid=\"stButtonGroup\"][data-testid] > div {{grid-auto-columns: 128px !important;}}}} "
-           if wrap else "")
+    g = f'{scope}{scope} [data-testid="stButtonGroup"] > div'
+    # 모든 버튼 = 가장 긴 '● 배터리제조검증지원센터 nnn' 한 줄 너비 (190px). 줄 안에 다 안 들어가면 버튼째 다음 줄로, 휴대폰은 한 줄에 하나씩
+    css = (f"{scope}, div:has(> {scope}), {scope} [data-testid='stElementContainer'], {scope} [data-testid='stButtonGroup'] "
+           f"{{min-width: 0 !important; max-width: 100% !important; flex-shrink: 1 !important;}} "
+           f"{g} {{display: flex !important; flex-wrap: wrap !important; gap: 6px !important; width: auto !important; max-width: 100% !important;}} "
+           f"{g} > button {{flex: 0 0 190px !important; width: 190px !important; height: 36px !important; min-height: 36px !important; "
+           f"padding: 0 8px !important; grid-column: auto !important;}} "
+           f"{g} > button p {{white-space: nowrap !important; line-height: 1.2 !important; font-size: .8rem !important; letter-spacing: 0 !important;}} "
+           f"@media (max-width: 640px) {{{g} > button {{flex: 1 1 100% !important; width: 100% !important; height: 34px !important; min-height: 34px !important;}} "
+           f"{g} {{gap: 5px !important;}}}} "
+           if equal else "")
     for i, (fg, bg) in enumerate(colors, start=1):
         b = f'{scope} [data-testid="stButtonGroup"] button:nth-of-type({i})'
         css += (f"{b} {{border: none !important; background: rgba(217,119,87,0.10) !important; opacity: .75; "
-                f"height: {h}px !important; min-height: {h}px !important;}} "
+                f"height: 32px !important; min-height: 32px !important;}} "
                 f"{b}[aria-checked='true'] {{background: {bg} !important; opacity: 1;}} "
-                f"{b} p {{color: {fg} !important; font-weight: 700; font-size: .8rem !important; {ws}}} "
-                + (f"{b} p::before {{content: '\\25CF\\2060'; font-size: 1.05em; line-height: 1; margin-right: .25em; vertical-align: -.02em;}}"
-                   if wrap else  # 두 줄일 때 점이 혼자 윗줄에 남지 않게 글자 점 + 줄바꿈 막는 문자
-                   f"{b} p::before {{content: ''; display: inline-block; width: .55em; height: .55em; border-radius: 50%; "
-                   f"background: {fg}; margin-right: .35em; vertical-align: .05em;}}"))
+                f"{b} p {{color: {fg} !important; font-weight: 700; font-size: .8rem !important; white-space: nowrap;}} "
+                f"{b} p::before {{content: ''; display: inline-block; width: .55em; height: .55em; border-radius: 50%; "
+                f"background: {fg}; margin-right: .35em; vertical-align: .05em;}}")
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
 
 

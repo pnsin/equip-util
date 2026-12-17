@@ -718,6 +718,9 @@ _TOOLS_CSS = """<style>
   white-space: nowrap; padding: 0 12px;}
 [class*="st-key-tb_add_"] button p, [class*="st-key-tb_xl_"] button p {font-weight: 700;}
 [class*="st-key-tb_xl_"] button {width: 162px; justify-content: center;}
+/* 2026-12-17 센터 버튼(한 줄 정식 이름) 옆 오른쪽 도구 묶음: 한 덩어리로 오른쪽 끝, 자리가 모자라면 묶음째 다음 줄 오른쪽 */
+[data-testid="stLayoutWrapper"]:has(> [class*="st-key-tools_r_"]), [class*="st-key-tools_r_"] {margin-left: auto;}
+[class*="st-key-tools_r_"] {flex-wrap: nowrap; gap: .5rem; align-items: center;}
 @media (min-width: 641px) {  /* 센터 버튼은 유지보수처럼 조금 작게 (한 줄에 다 들어가게) */
   [class*="st-key-tb_"] [class*="st-key-cpk_"] [data-testid="stButtonGroup"] button {padding: 0 11px !important; min-height: 36px; height: 36px;}
   [class*="st-key-tb_"] [class*="st-key-cpk_"] [data-testid="stButtonGroup"] button p {font-size: .84rem;}
@@ -725,6 +728,9 @@ _TOOLS_CSS = """<style>
   [class*="st-key-tb_"] [class*="st-key-cpk_"] [data-testid="stButtonGroup"] > div, .st-key-mt_tools [class*="st-key-cpk_"] [data-testid="stButtonGroup"] > div {grid-auto-columns: 104px !important;}
   [class*="st-key-tb_"] [class*="st-key-cpk_"] [data-testid="stButtonGroup"] button, .st-key-mt_tools [class*="st-key-cpk_"] [data-testid="stButtonGroup"] button {height: 40px !important; min-height: 40px !important; padding: 0 6px !important;}
   [class*="st-key-tb_"] [class*="st-key-cpk_"] [data-testid="stButtonGroup"] button p, .st-key-mt_tools [class*="st-key-cpk_"] [data-testid="stButtonGroup"] button p {font-size: .76rem !important; line-height: 1.15; white-space: normal; word-break: keep-all;}
+}
+@media (max-width: 640px) {  /* 휴대폰: 오른쪽 묶음은 풀어서 예전처럼 (찾기 한 줄, 추가·엑셀 반반) */
+  [data-testid="stLayoutWrapper"]:has(> [class*="st-key-tools_r_"]), [class*="st-key-tools_r_"] {display: contents !important;}
 }
 @media (max-width: 640px) {
   [class*="st-key-tb_add_"], [class*="st-key-tb_xl_"],

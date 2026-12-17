@@ -111,16 +111,17 @@ def render() -> None:
         yr_rows = df[df["year"] == year]
         center = center_pick("maint_center", counts=center_counts(
             [eqc.get(int(e)) if pd.notna(e) else "" for e in yr_rows["equip_id"]]))
-        st.space("stretch")
-        q = st.text_input("검색", placeholder="장비·고장·업체로 찾기", key="maint_q",
-                          label_visibility="collapsed", icon=":material/search:", width=200)
-        add_at = st.container(key="mt_add", width="content")
-        cur = df[df["year"] == year]  # 2026-12-10 사용자: 그 해 기록 전부 (무상·진행 중 포함)
-        st.download_button(
-            "엑셀로 내려받기", lambda cur=cur: maint_export.to_excel(cur.sort_values("id"), db.load_equipment(full=True), db.load_staff()),
-            file_name=f"{year} 유지보수 현황.xlsx", mime=XLSX, icon=":material/download:", key="maint_xlsx",
-            help=f"{year}년 기록 {len(cur)}건을 기관 '유지보수 현황' 엑셀 양식 그대로 내려받기",
-            disabled=cur.empty, width=162)
+        # 2026-12-17 센터 버튼 한 줄 정식 이름 → 오른쪽 도구 묶음은 한 덩어리로 (자리가 모자라면 묶음째 다음 줄 오른쪽)
+        with st.container(key="tools_r_maint", horizontal=True, vertical_alignment="center", width="content"):
+            q = st.text_input("검색", placeholder="장비·고장·업체로 찾기", key="maint_q",
+                              label_visibility="collapsed", icon=":material/search:", width=200)
+            add_at = st.container(key="mt_add", width="content")
+            cur = df[df["year"] == year]  # 2026-12-10 사용자: 그 해 기록 전부 (무상·진행 중 포함)
+            st.download_button(
+                "엑셀로 내려받기", lambda cur=cur: maint_export.to_excel(cur.sort_values("id"), db.load_equipment(full=True), db.load_staff()),
+                file_name=f"{year} 유지보수 현황.xlsx", mime=XLSX, icon=":material/download:", key="maint_xlsx",
+                help=f"{year}년 기록 {len(cur)}건을 기관 '유지보수 현황' 엑셀 양식 그대로 내려받기",
+                disabled=cur.empty, width=162)
 
     mask = view["연도"] == year
     if q:
