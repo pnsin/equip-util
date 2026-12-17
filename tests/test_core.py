@@ -825,3 +825,23 @@ def test_itube_day_limit_guard():
         logs[c] = pd.to_datetime(logs[c])
     daily = calc.expand_daily_raw(logs, "spread", {1: (8.0, 1), 2: (8.0, 2)})  # 가동률은 따로 묶음 (16h)
     assert sum(r["hours"] for r in _it.prepare(recs, [], daily)) == 8
+
+
+def test_itube_merge_safe_keeps_one_line_when_safe():
+    """혼자 쓴 날은 시간이 달라도 한 줄, 같이 쓴 날은 고르게 나눠 봐도 8시간 이하일 때만 합침."""
+    import datetime as _dt
+    from core import itube as _it
+    D = _dt.date
+    base = dict(usage_type="외부", brn="1", purpose="시험", equip_code="C1", equip_name="주", detail="x", product="p",
+                purpose_detail="x", samples=1, include_holidays="N", fee=0, day_limit=8.0, dept="")
+    rows = [dict(base, company="가", start_date=D(2026, 1, 5), end_date=D(2026, 1, 5), hours=8),
+            dict(base, company="가", start_date=D(2026, 1, 6), end_date=D(2026, 1, 6), hours=4),
+            dict(base, company="나", start_date=D(2026, 1, 6), end_date=D(2026, 1, 6), hours=4),
+            dict(base, company="나", start_date=D(2026, 1, 7), end_date=D(2026, 1, 7), hours=8)]
+    out = _it.merge_safe([dict(r) for r in rows])
+    loads = _itube_day_loads(out)
+    assert max(loads.values()) <= 8 and sum(r["hours"] for r in out) == 24
+    # 가 5~6일을 한 줄(12h)로 하면 6일이 6+... 로 8h 를 넘으므로 나뉘어야 함
+    assert len(out) == 4
+    solo = [dict(base, company="가", start_date=D(2026, 1, d), end_date=D(2026, 1, d), hours=h) for d, h in ((5, 8), (6, 3), (7, 5))]
+    assert [(r["start_date"], r["end_date"], r["hours"]) for r in _it.merge_safe(solo)] == [(D(2026, 1, 5), D(2026, 1, 7), 16)]
