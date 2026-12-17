@@ -1569,7 +1569,7 @@ def _board() -> None:
     in_month = daily[(daily["day"] >= w0) & (daily["day"] <= w1)]
     by_day = _cell_entries(in_month, logs, eq)
     # 칸에 보이는 시간 = 가동률(장비 KPI 현황)과 같은 계산 (충방전기 하루 최대·주말·공휴일 0) (2026-11-20 정확성)
-    capped = expand_daily(near, cfg.get("alloc_mode", "spread"), db.charger_caps())
+    capped = expand_daily(near, cfg.get("alloc_mode", "spread"), db.day_caps())
     kpi_h = {(int(i), d.date()): float(h) for i, d, h in zip(capped["log_id"], capped["day"], capped["hours"])}
     for dd, v in by_day.items():
         for e in v:
@@ -1681,7 +1681,7 @@ def _with_off_days(daily: pd.DataFrame, logs: pd.DataFrame, mode: str) -> pd.Dat
 
     2026-11-20 사용자: 토요일 칸에 장기 충방전 시험이 안 보여 목록과 달라 보임.
     2026-11-21 사용자: 주말에도 시간은 달력에 보이고 가동률만 빠지게 → 주말 줄의 시간 = 평일 하루 몫과 같게
-    (달력 표시용. 가동률(kpi_h)은 expand_daily+charger_caps 로 따로 계산해 주말 0 그대로).
+    (달력 표시용. 가동률(kpi_h)은 expand_daily+day_caps 로 따로 계산해 주말 0 그대로).
     """
     if mode == "start" or logs.empty or daily.empty:
         return daily

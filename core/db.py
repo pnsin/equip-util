@@ -2347,7 +2347,7 @@ def charger_family(eq: pd.DataFrame | None = None, ch: pd.DataFrame | None = Non
     """충방전기 + 충방전기를 세부장비로 둔 상위 장비 (예: 'MV급 배터리 구동시험 시스템', '이동형 충방전기').
 
     2026-11-20: 시험파트 자료처럼 어느 충방전기인지 모르고 상위 장비에 넣은 실적도 달력에서 '시험(충방전)'으로 보이게.
-    입력 카드의 장비 고르기는 charger_ids 를 그대로 씀. 가동률 하루 8시간 규칙(charger_caps)은 이 묶음 전체에 적용 (2026-12-14).
+    입력 카드의 장비 고르기는 charger_ids 를 그대로 씀. 가동률 하루 8시간 규칙(day_caps)에서 이 묶음은 맨 위 주장비로 묶음 (2026-12-14).
     """
     eq = load_equipment() if eq is None else eq
     ids = charger_ids(eq, ch)
@@ -2363,17 +2363,50 @@ def charger_family(eq: pd.DataFrame | None = None, ch: pd.DataFrame | None = Non
     return out
 
 
-def charger_caps() -> dict[int, tuple[float, int]]:
-    """가동률 계산용: 충방전기 장비 ID → (하루 최대 시간, 묶음 = 맨 위 주장비 ID).
+def day_caps(eq: pd.DataFrame | None = None) -> dict[int, tuple[float, int]]:
+    """가동률 계산용: 장비 ID → (하루 최대 시간, 묶음 장비 ID). calc.expand_daily(caps=) 에 넘깁니다.
 
-    같은 주장비 아래 충방전기 여러 대가 같은 날 돌아도 주장비 합계가 하루 최대 시간을 넘지 않게 묶어서 셉니다.
+    2026-12-17 사용자: "충방전기 뿐만 아니라 모든 장비들도 세부장비가 돌아서 하루에 8시간 이상 잡히면 안됨"
+    (하루 최대 8시간 법칙 = 연간 2,000시간 기준). 모든 주장비·부장비는 자기 실적 + 세부장비 실적을 합쳐 평일 하루
+    최대 8시간까지만 셉니다 (기록 하나가 하루 24시간이어도, 같은 장비 기록이 겹쳐도).
+    - 묶음: 세부장비 → 가장 가까운 주장비·부장비 (예: 노칭기 양극·음극 → 중대형 배터리 셀 조립 인프라 시스템).
+      주장비·부장비는 아래에 있어도 자기 묶음 (예: 방폭챔버 1~4호기 82~85, Lab-scale 아래 초음파 융착기 122).
+    - 하루 최대 = 8시간(설정 charger_day_max) × 그 줄에 묶인 주장비 수 (방폭챔버 묶음 #81 = 4대 → 32시간, db unit_n).
+    - 충방전기 묶음은 2026-11-04/12-14 규칙 그대로 맨 위 주장비 (예: #45 아래 46~49).
+    실적(사용시간) 자체는 그대로이고 가동률 계산에만 씁니다.
     """
     lim = float(to_num(get_settings().get("charger_day_max"), CHARGER_DAY_MAX) or CHARGER_DAY_MAX)
-    eq = load_equipment()
-    root = dict(zip(eq["id"].astype(int), eq["root_id"])) if "root_id" in eq else {}
-    # 2026-12-14 사용자: 어느 충방전기인지 모르고 상위 장비(예: 배터리 완제품 활성화/평가 시스템)에 넣은 실적도
-    # 챔버 안 채널을 합산하지 않도록 같은 하루 8시간 규칙을 적용 (같은 묶음 = 맨 위 주장비).
-    return {i: (lim, int(root.get(i, i)) if pd.notna(root.get(i, i)) else i) for i in charger_family(eq)}
+    eq = load_equipment() if eq is None else eq
+    if eq.empty:
+        return {}
+    ids = [int(i) for i in eq["id"]]
+    kind = dict(zip(ids, eq["kind"].map(to_str))) if "kind" in eq else {}
+    parent = ({int(i): int(p) for i, p in zip(eq["id"], eq["parent_id"]) if pd.notna(p)}
+              if "parent_id" in eq else {})
+    unit_n = dict(zip(ids, eq["unit_n"])) if "unit_n" in eq else {}
+    root = dict(zip(ids, eq["root_id"])) if "root_id" in eq else {}
+
+    def group(i: int) -> int:
+        cur, seen = i, set()
+        while kind.get(cur) == "세부장비" and cur in parent and cur not in seen:
+            seen.add(cur)
+            cur = parent[cur]
+        return cur
+
+    out = {}
+    for i in ids:
+        g = group(i)
+        out[i] = (lim * max(1, int(to_num(unit_n.get(g), 1) or 1)), g)
+    for i in charger_family(eq):  # 충방전기 + 그 상위 장비: 맨 위 주장비 묶음 (2026-12-14)
+        r = root.get(i, i)
+        r = int(r) if pd.notna(r) else i
+        out[i] = (lim * max(1, int(to_num(unit_n.get(r), 1) or 1)), r)
+    return out
+
+
+def charger_caps() -> dict[int, tuple[float, int]]:
+    """예전 이름 (2026-12-17부터 모든 장비에 같은 하루 최대 규칙: day_caps)."""
+    return day_caps()
 
 
 def chamber_ids(v) -> list[int]:

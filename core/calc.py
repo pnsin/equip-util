@@ -88,7 +88,7 @@ def _kr_holidays_of(years: tuple[int, ...]) -> frozenset[dt.date]:
 def expand_daily_raw(logs: pd.DataFrame, mode: str = "spread", caps: dict | None = None) -> pd.DataFrame:
     """실적을 날짜별 시간으로 나눕니다.
 
-    caps = {장비ID: 하루 최대 시간 또는 (하루 최대 시간, 묶음ID)} 이면 (충방전기) 챔버·채널이 여러 개 돌아도
+    caps = {장비ID: 하루 최대 시간 또는 (하루 최대 시간, 묶음ID)} 이면 (2026-12-17부터 모든 장비, db.day_caps) 세부장비·챔버·채널이 여러 개 돌아도
     하루 합계를 그 시간까지만 세고 (같은 묶음ID = 같은 주장비 아래 충방전기는 합쳐서),
     주말·공휴일 몫은 세지 않습니다. 실적(사용시간) 자체는 그대로이고 가동률 계산에만 씁니다.
     caps 를 넘기면(빈 dict 포함 = 가동률 계산) 모든 장비의 주말·공휴일 몫을 0으로 (2026-11-23).

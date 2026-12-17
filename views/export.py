@@ -185,7 +185,7 @@ def render_report() -> None:
     annual = float(cfg.get("annual_hours") or 2000)
     target = float(report.kpi(cfg, s.year)["util_total"] or 0)  # 2026-11-19 설정 › KPI 목표
     cutoff = dt.date.today()
-    daily = calc.expand_daily(logs, cfg.get("alloc_mode", "spread"), db.charger_caps())
+    daily = calc.expand_daily(logs, cfg.get("alloc_mode", "spread"), db.day_caps())
     e_eff = calc.effective_end(s, e, cutoff)
     summary = calc.equipment_summary(daily, eq, s, e_eff, annual)
     tot = calc.totals(summary)
