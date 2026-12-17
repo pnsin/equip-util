@@ -63,6 +63,19 @@ def itube_selection(logs: pd.DataFrame, s: dt.date, e: dt.date, *, start_only: b
         sel.loc[~has, "equip_code"] = NO_CODE
     # 2026-11-23 사용자: 가동률 시트에는 모두 '주장비' (부장비로 등록된 장비도)
     sel["equip_kind"] = "주장비"
+    # 2026-12-17: i-Tube 한 줄 단위(ITUBE번호 장비, 없으면 맨 위 장비)의 하루 최대 = 8시간 × 묶인 대수 (itube.split_days)
+    eq_all = db.load_equipment()
+    caps = db.day_caps(eq_all)
+    unit = dict(zip(eq_all["id"].astype(int), eq_all["itube_id"])) if "itube_id" in eq_all else {}
+    top_of = dict(zip(eq_all["id"].astype(int), eq_all["root_id"])) if "root_id" in eq_all else {}
+
+    def _limit(v):
+        if pd.isna(v):
+            return None
+        u = unit.get(int(v))
+        u = int(u) if u is not None and pd.notna(u) else int(top_of.get(int(v), v))
+        return caps.get(u, (None,))[0]
+    sel["day_limit"] = sel["equip_id"].map(_limit)
     sel = fill_dept_from_staff(sel, db.staff_depts())
     return fill_from_companies(sel, db.load_companies()), no_code
 
@@ -357,10 +370,16 @@ def _download_body(key: str) -> None:
     if not no_code.empty:
         names = ", ".join(sorted(set(no_code["equip_name"])))
         st.caption(f"ITUBE번호가 없는 장비 실적 {len(no_code)}건은 장비번호 '-'로 들어가요: {names}")
-    if len(sel) > 1000:
-        st.warning("i-Tube는 한 번에 1000건까지 올릴 수 있어요. 기간을 나눠 주세요.", icon=":material/info:")
+    if len(rows) > 1000:
+        st.warning("i-Tube는 한 번에 1000줄까지 올릴 수 있어요. 기간을 나눠 주세요.", icon=":material/info:")
     if sel.empty:
         return
+    out = itube.left_out(records, daily)
+    if out:  # 2026-12-17: 기록이 말없이 빠지지 않게 (가동률과 같이 주말·공휴일·0시간은 i-Tube 시간도 0)
+        fee = sum(db.to_num(r.get("fee"), 0) or 0 for r in out)
+        msg = (f"주말·공휴일에만 쓴 실적이나 0시간 실적 {len(out)}건은 가동률처럼 i-Tube 파일에서도 빠져요"
+               + (f" (이 실적들의 사용료 {fee:,.0f}원은 파일에 안 들어가요)" if fee else ""))
+        (st.warning if fee else st.caption)(msg)
     # 2026-11-24: 엑셀에 들어갈 줄 그대로 i-Tube 규칙 점검 (사업자번호 없는 외부 실적 등은 업로드가 안 됨)
     bad = itube.check_rows(rows)
     if bad:
