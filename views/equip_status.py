@@ -89,7 +89,7 @@ CSS = """<style>
 .tl2.vis .r.dv:hover {background: color-mix(in srgb, var(--gc) 4%, transparent);}
 .tl2.vis .r.dv .bar {border-radius: 0; padding: 0 6px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.8);}
 .tl2.vis .r.dv .bar {align-items: center; flex-wrap: nowrap;}
-.tl2.vis .r.dv .bar em.bx {display: flex; flex-wrap: wrap; align-content: flex-start; height: 24px; overflow: hidden; width: 100%; min-width: 0; font-style: normal;}
+.tl2.vis .r.dv .bar em.bx {display: flex; flex-wrap: nowrap; align-content: flex-start; height: 24px; overflow: hidden; width: 100%; min-width: 0; font-style: normal;}
 .tl2.vis .chx .bar em.bx {height: 20px;}
 .tl2.vis .r.dv > .nm {min-height: 32px; box-sizing: border-box; padding-top: 4px; padding-bottom: 4px;}
 .tl2.vis .r.dv .ln {min-height: 32px;}
@@ -148,9 +148,9 @@ CSS = """<style>
 .tl2 .bar.cl {border-top-left-radius: 0; border-bottom-left-radius: 0;}
 .tl2 .bar.cr {border-top-right-radius: 0; border-bottom-right-radius: 0;}
 .tl2 .bar span, .tl2 .bar small.pd {position: relative; z-index: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
-.tl2 .bar {flex-wrap: wrap; align-content: flex-start; container-type: inline-size;}
+.tl2 .bar {flex-wrap: nowrap; align-content: flex-start; container-type: inline-size;}
 .tl2 .bar span.cn {flex: 0 1 auto; line-height: 24px;}
-.tl2 .bar small.pd {flex: 1 1 3.4em; font-weight: 600; opacity: .9; font-size: .7rem; line-height: 24px;}
+.tl2 .bar small.pd {flex: 0 0 auto; font-weight: 600; opacity: .9; font-size: .7rem; line-height: 24px;}
 .tl2 .chx .bar span.cn, .tl2 .chx .bar small.pd {line-height: 20px;}
 @container (max-width: 14px) {.tl2 .bar span.cn {display: none;}}
 .tl2 .chx {display: none;} .tl2.all .chx {display: grid;}
@@ -275,7 +275,7 @@ def _state(b: dict, today: dt.date) -> str:
 
 def _bar(b: dict, w0: dt.date, w1: dt.date, today: dt.date, hol: set, lane: int, y0: int) -> str:
     """막대 하나. 업체 · 기간은 늘 막대 안 (2026-12-09 사용자: 다 안에 넣고, 너무 짧으면 … 으로). 전체는 말풍선.
-    짧은 막대는 기간이 먼저 줄고(…) 그다음 업체 이름이 … (CSS: 기간이 다 안 들어가면 '12.0…'까지 줄고, 그보다 좁으면 다음 줄로 숨김)."""
+    2026-12-17 사용자: 날짜는 모든 막대에 보이게 → 좁으면 업체 이름이 먼저 … 으로 줄고 날짜는 남음."""
     span = (w1 - w0).days + 1
     a, z = max(b["start"], w0), min(b["end"], w1)
     if z < a:
