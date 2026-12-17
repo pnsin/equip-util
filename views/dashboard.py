@@ -66,7 +66,6 @@ CSS = """<style>
 .dh .ic {width: 46px; height: 46px; border-radius: 14px; display: flex; align-items: center; justify-content: center;
   font-size: 21px; font-weight: 700;}
 .dh .tt {font-size: 24px; font-weight: 700; color: #191918; line-height: 1.3;}
-.dper {font-size: 14px; color: #191918; border: 1px solid #DCD8CE; height: 38px; display: flex; align-items: center; padding: 0 16px; border-radius: 99px; white-space: nowrap;}
 .st-key-dash_pp > div, .st-key-dash_pp [data-testid="stElementContainer"] {margin: 0 !important;}
 .st-key-dash_pp [data-testid="stMarkdownContainer"] p, .st-key-dash_pp [data-testid="stMarkdownContainer"] {margin: 0;}
 .dst {border: 1px solid #E0DCD3; border-radius: 20px; padding: 16px 20px; height: 100%; min-height: 134px; transition: all 0.25s ease; background: var(--panel);}
@@ -278,13 +277,10 @@ def _filters(years: list[int]) -> tuple[int, int | None]:
     with c0:
         page_header("장비 KPI 현황", "현황")
     today = dt.date.today()
-    # 2026-11-19 사용자: 기준일 표시는 표마다 말고 연도 칸 앞에 한 번만, '연도' 글자는 없앰
+    # 2026-12-17 사용자: 연도 칸 앞 'n년 · 오늘 기준' 알약 삭제 (수수료는 월말 매출장 기준이라 '오늘 기준'이 틀림)
     with c1, st.container(horizontal=True, horizontal_alignment="right", vertical_alignment="center",
                           gap="medium", key="dash_pp"):
         ys = sorted(set(years) | {today.year}, reverse=True)
-        y = st.session_state.get("dash_year", today.year)
-        st.markdown(f'<div class="dper">{f"{y}년 · {today:%m/%d} 기준" if y == today.year else f"{y}년"}</div>',
-                    unsafe_allow_html=True, width="content")
         year = st.selectbox("연도", ys, index=ys.index(today.year), key="dash_year", label_visibility="collapsed",
                             format_func=lambda v: f"{v}년", width=130)
     return year, None
