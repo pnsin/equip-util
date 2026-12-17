@@ -53,13 +53,28 @@ CSS = """<style>
 </style>"""
 
 
+def _newest_first(df: pd.DataFrame) -> pd.DataFrame:
+    """2026-12-17 사용자: 수리일 최신이 위로.
+    수리일 없이 고장일만 있는 줄(아직 안 고친 고장)은 맨 위에 고장일 최신순,
+    날짜가 하나도 없는 줄(기관 엑셀에서 옮긴 줄)은 맨 아래 ID 순. 엑셀 내려받기는 ID 순 그대로."""
+    if df.empty:
+        return df
+    fix = pd.to_datetime(df["fix_date"], errors="coerce")
+    fail = pd.to_datetime(df["fail_date"], errors="coerce")
+    grp = fix.notna().map({True: 1, False: 0}).where(fix.notna() | fail.notna(), 2)
+    key = fix.fillna(fail)
+    out = df.assign(_g=grp, _k=key, _i=pd.to_numeric(df["id"], errors="coerce"))
+    out = out.sort_values(["_g", "_k", "_i"], ascending=[True, False, True], na_position="last", kind="stable")
+    return out.drop(columns=["_g", "_k", "_i"]).reset_index(drop=True)
+
+
 def render() -> None:
     st.markdown(CSS, unsafe_allow_html=True)
     msg = st.session_state.pop("maint_saved", None)
     if msg:
         st.toast(msg, icon=":material/check_circle:")
 
-    df = db.load_maint()
+    df = _newest_first(db.load_maint())
     eq = db.load_equipment()
     label_of = dict(zip(eq["id"].astype(int), eq["label"]))
     id_of = {v: k for k, v in label_of.items()}
