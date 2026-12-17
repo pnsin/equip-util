@@ -176,14 +176,15 @@ def _devices(eq: pd.DataFrame, cfg: dict) -> None:
         _cen = db.equip_centers(eq)  # 버튼 건수 = 센터별 장비(맨 위 장비) 수
         center = center_pick("equip_center", counts=center_counts(
             [_cen.get(int(i)) for i, d in zip(eq["id"], eq["depth"]) if d == 0]))
-        st.space("stretch")
-        sub = st.toggle("세부장비", key="equip_subs", help="세부장비도 표에 보이기")
-        q = search_box("equip_q", "장비명·ITUBE번호·관리자·자산번호·비고·장비구분", "장비명·i-Tube번호로 찾기", width=170)
-        add_at = st.container(key="tb_add_equip", width="content")
-        excel_box("equip_xl", xl_eq, xl_heads, "장비", lambda m: _apply_excel(m, rates),
-                  levels=[int(d) for d in eq["depth"]], id_last=("parent_id",), money=(RATE["price_req"], RATE["price_self"]),
-                  finish=lambda b: sheet_io.add_summary(b, "종·대수 요약", f"장비 종·대수 현황 ({dt.date.today():%Y-%m-%d} 기준)",
-                                                        *count_summary(eq)))
+        # 2026-12-17 센터 버튼이 한 줄 정식 이름이라 길어짐 → 오른쪽 도구 묶음은 한 덩어리로, 자리가 모자라면 묶음째 다음 줄 오른쪽
+        with st.container(key="tools_r_equip", horizontal=True, vertical_alignment="center", width="content"):
+            sub = st.toggle("세부장비", key="equip_subs", help="세부장비도 표에 보이기")
+            q = search_box("equip_q", "장비명·ITUBE번호·관리자·자산번호·비고·장비구분", "장비명·i-Tube번호로 찾기", width=170)
+            add_at = st.container(key="tb_add_equip", width="content")
+            excel_box("equip_xl", xl_eq, xl_heads, "장비", lambda m: _apply_excel(m, rates),
+                      levels=[int(d) for d in eq["depth"]], id_last=("parent_id",), money=(RATE["price_req"], RATE["price_self"]),
+                      finish=lambda b: sheet_io.add_summary(b, "종·대수 요약", f"장비 종·대수 현황 ({dt.date.today():%Y-%m-%d} 기준)",
+                                                            *count_summary(eq)))
     # 2026-11-10 주장비를 골라 그 아래 세부장비를 펼쳐 봄 (표 안에서 바로 펼치기는 Streamlit 표가 지원하지 않음)
     pid = {int(i): int(p) for i, p in zip(eq["id"], eq["parent_id"]) if pd.notna(p)}
     has_kids = set(pid.values())
