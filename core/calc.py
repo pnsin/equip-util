@@ -95,7 +95,8 @@ def expand_daily_raw(logs: pd.DataFrame, mode: str = "spread", caps: dict | None
     """
     cols = ["log_id", "equip_id", "day", "hours", "fee"]
     if logs.empty:
-        return pd.DataFrame(columns=cols).astype({"day": "datetime64[ns]", "hours": float, "fee": float})
+        return pd.DataFrame(columns=cols + ["own_hours"]).astype(
+            {"day": "datetime64[ns]", "hours": float, "fee": float, "own_hours": float})
     years = set()
     for s, e in zip(logs["start_date"].dropna(), logs["end_date"].dropna()):
         years.update(range(s.year, e.year + 1))
@@ -128,6 +129,8 @@ def expand_daily_raw(logs: pd.DataFrame, mode: str = "spread", caps: dict | None
         df.loc[off, "hours"] = 0.0
     if caps and not df.empty:
         df = cap_daily(df, caps, hol)
+    if "own_hours" not in df:
+        df["own_hours"] = df["hours"]
     df["day"] = pd.to_datetime(df["day"])
     return df
 
@@ -138,11 +141,20 @@ expand_daily = st.cache_data(ttl=3600, max_entries=16, show_spinner=False)(expan
 
 
 def cap_daily(df: pd.DataFrame, caps: dict, hol: set | None = None) -> pd.DataFrame:
-    """caps 장비의 날짜별 시간을 하루 최대 시간으로 줄이고 주말·공휴일은 0으로 (실적 행 비율대로 나눔)."""
+    """caps 장비의 날짜별 시간을 하루 최대 시간으로 줄이고 주말·공휴일은 0으로 (실적 행 비율대로 나눔).
+
+    caps 값 = 하루 최대 | (하루 최대, 묶음ID) | (하루 최대, 묶음ID, 장비 한 대의 하루 최대).
+    - hours: 묶음(주장비) 합계가 하루 최대를 넘지 않게 나눈 몫 → 가동률·KPI 는 이 값.
+    - own_hours: 장비 한 대만 보고 하루 최대까지 (2026-12-17 사용자: "각 장비들이 보이는건 8시간으로 하고 실제로는
+      8시간만 반영") → 세부장비 줄에 보여 주는 값. 주장비 가동률에는 쓰지 않음.
+    """
     df = df.copy()
-    norm = {int(k): (v if isinstance(v, tuple) else (v, k)) for k, v in caps.items()}
-    lim = df["equip_id"].map(lambda e: norm[int(e)][0] if pd.notna(e) and int(e) in norm else None)
-    grp = df["equip_id"].map(lambda e: norm[int(e)][1] if pd.notna(e) and int(e) in norm else -1)
+    norm = {}
+    for k, v in caps.items():
+        t = v if isinstance(v, tuple) else (v, k)
+        norm[int(k)] = (t[0], t[1], t[2] if len(t) > 2 else t[0])
+    look = lambda j: df["equip_id"].map(lambda e: norm[int(e)][j] if pd.notna(e) and int(e) in norm else None)  # noqa: E731
+    lim, grp, own_lim = look(0), look(1).fillna(-1), look(2)
     hit = lim.notna()
     if not hit.any():
         return df
@@ -151,6 +163,10 @@ def cap_daily(df: pd.DataFrame, caps: dict, hol: set | None = None) -> pd.DataFr
         hol = kr_holidays(set(days.dt.year))
     off = hit & ((days.dt.weekday >= 5) | days.dt.date.isin(hol))
     df.loc[off, "hours"] = 0.0
+    dev = df.groupby([df["equip_id"], days])["hours"].transform("sum")
+    over_d = hit & (dev > own_lim.astype(float))
+    df["own_hours"] = df["hours"]
+    df.loc[over_d, "own_hours"] = df.loc[over_d, "hours"] * own_lim[over_d].astype(float) / dev[over_d]
     tot = df.groupby([grp, days])["hours"].transform("sum")
     over = hit & (tot > lim.astype(float))
     df.loc[over, "hours"] = df.loc[over, "hours"] * lim[over].astype(float) / tot[over]
@@ -269,13 +285,17 @@ def equipment_summary(daily: pd.DataFrame, equip: pd.DataFrame, s: dt.date, e: d
             anc.setdefault(i, []).append(top)
     if len(d):
         x = d[["equip_id", "log_id", "hours", "fee"]].copy()
+        x["own"] = d["own_hours"] if "own_hours" in d else d["hours"]
         x["up"] = [anc.get(int(i), [int(i)]) for i in x["equip_id"]]
         x = x.explode("up")
-        g = x.groupby("up").agg(used=("hours", "sum"), fee=("fee", "sum"), n=("log_id", "nunique"))
+        g = x.groupby("up").agg(used=("hours", "sum"), own=("own", "sum"), fee=("fee", "sum"), n=("log_id", "nunique"))
         g.index = g.index.astype(int)
-        used_of, fee_of, n_of = g["used"].to_dict(), g["fee"].to_dict(), g["n"].to_dict()
+        used_of, own_of, fee_of, n_of = g["used"].to_dict(), g["own"].to_dict(), g["fee"].to_dict(), g["n"].to_dict()
     else:
-        used_of, fee_of, n_of = {}, {}, {}
+        used_of, own_of, fee_of, n_of = {}, {}, {}, {}
+    # 2026-12-17 사용자: 세부장비 줄은 자기 시간(장비 한 대 하루 8시간까지)으로 보여 줌. 가동률·KPI 는 주장비(부장비)만,
+    # 주장비는 세부장비가 여럿 돌아도 하루 8시간까지 (db.day_caps). 세부장비는 산정 대상이 아니라 KPI 합계에 안 들어감.
+    kind_of = dict(zip(tree["id"].astype(int), tree["kind"].astype(str))) if "kind" in tree else {}
     parent = ({int(i): (int(p) if pd.notna(p) else None) for i, p in zip(tree["id"], tree["parent_id"])}
               if "parent_id" in tree else {})
     kpi = dict(zip(tree["id"].astype(int), tree["in_kpi"].astype(bool))) if not tree.empty else {}
@@ -295,6 +315,8 @@ def equipment_summary(daily: pd.DataFrame, equip: pd.DataFrame, s: dt.date, e: d
         rid = int(r.id)
         if rid in desc:
             used, fee, cnt = float(used_of.get(rid, 0.0)), float(fee_of.get(rid, 0.0)), int(n_of.get(rid, 0))
+            if kind_of.get(rid) == "세부장비" and not bool(getattr(r, "in_kpi", False)):
+                used = float(own_of.get(rid, 0.0))
         else:  # 전체 목록에 없는 장비: 자기 실적만
             mine = d[d["equip_id"] == rid] if len(d) else d
             used, fee = float(mine["hours"].sum()) if len(mine) else 0.0, float(mine["fee"].sum()) if len(mine) else 0.0
