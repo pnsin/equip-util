@@ -245,7 +245,7 @@ def build(eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, month: dt.date, group
     return {"days": days, "off": off, "rows": rows, "m0": m0}
 
 
-GRP_W = 96  # 주장비 칸 너비 (CSS --grpw 와 같게)
+GRP_W = 86  # 2026-12-17 사용자 세 번째: 조금 더 작게 (96 → 86). 주장비 칸 너비 (CSS --grpw 와 같게)
 
 
 def is_one_row(name: str) -> bool:
@@ -404,7 +404,7 @@ CSS = """
 .eg-scroll{overflow-x:auto;border:1px solid #DCD8CE;border-radius:14px;background:#FFFFFF}
 table.eg{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%;min-width:var(--minw,900px);
   font-family:inherit;color:#191918}
-.eg col.c-sec{width:92px}.eg col.c-dev{width:var(--devw,190px)}.eg col.c-tot{width:58px}
+.eg col.c-sec{width:82px}.eg col.c-dev{width:var(--devw,190px)}.eg col.c-tot{width:58px}
 .eg th.wk,.eg td.wk{border-right:2px solid #D2C9BA!important}.eg thead tr.wkr th.wkl{height:20px;font-size:12px;font-weight:600;color:#625E56;top:0}.eg thead tr.dtr th{top:20px;height:34px}
 .eg th,.eg td{border-right:1px solid #E0DCD3;border-bottom:1px solid #E0DCD3;text-align:center;padding:0;height:34px;
   font-size:12px;position:relative;box-sizing:border-box}
@@ -416,13 +416,13 @@ table.eg{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%
 .eg td.sec{background:#FAF9F5;color:#55514A;font-weight:700;font-size:12px;padding:4px 6px;line-height:1.35;word-break:keep-all;text-wrap:balance}
 .eg td.dev{text-align:center;padding:0 10px;font-size:12px;background:#FFFFFF}
 .eg td.dev .nm{white-space:normal;word-break:keep-all;overflow-wrap:anywhere;line-height:1.25;margin:4px 0}  /* 장비 이름은 다 보이게, 길면 줄바꿈 (2026-11-24 사용자) */
-.eg col.c-grp{width:var(--grpw,96px)}
+.eg col.c-grp{width:var(--grpw,86px)}
 .eg td.dev .nm .spec{display:block;font-size:11.5px;color:#625E56;margin-top:1px}
-.eg td.grp{background:#FAF8F4;color:#55514A;font-size:11.5px;font-weight:600;line-height:1.3;padding:4px 6px;word-break:keep-all;position:sticky;left:92px;z-index:2}
-.eg.has-grp td.dev:not(.wide),.eg.has-grp th.dev:not(.wide){left:calc(92px + var(--grpw,96px))}
+.eg td.grp{background:#FAF8F4;color:#55514A;font-size:11.5px;font-weight:600;line-height:1.3;padding:4px 6px;word-break:keep-all;position:sticky;left:82px;z-index:2}
+.eg.has-grp td.dev:not(.wide),.eg.has-grp th.dev:not(.wide){left:calc(82px + var(--grpw,86px))}
 .eg td.dev small{display:block;color:#736F66;font-size:10.5px;line-height:1.1;overflow:hidden;text-overflow:ellipsis}
 .eg th.sec,.eg td.sec{position:sticky;left:0;z-index:2}
-.eg th.dev,.eg td.dev{position:sticky;left:92px;z-index:2}
+.eg th.dev,.eg td.dev{position:sticky;left:82px;z-index:2}
 .eg thead th.sec,.eg thead th.dev{z-index:4}
 .eg td.tot{font-weight:700;background:#F2EFE9;font-size:12px}
 .eg td.tot.z{color:#736F66;font-weight:400}
@@ -470,7 +470,8 @@ table.eg{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%
 .eg-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .eg-note{font-size:12px;color:#736F66}
 /* 2026-12-15 사용자: 장비 가동 현황 표와 같은 크기로 조금 작게 (줄 43 → 40px, 글씨 14 → 13) */
-@media (min-width:641px){.eg-root.big .eg th,.eg-root.big .eg td{height:36px}.eg-root.big .eg thead tr.dtr th{height:32px;top:18px}.eg-root.big .eg thead tr.wkr th.wkl{height:18px}.eg-root.big .eg td.dev{font-size:12px}.eg-root.big .eg td.sec,.eg-root.big .eg td.grp{font-size:11.5px}.eg-root.big .eg thead th{font-size:12px}.eg-root.big .cell b{font-size:12px}.eg-root.big .cell span{font-size:9.5px}.eg-root.big .bar{font-size:11px}.eg-root.big .cell{inset:2px}}
+/* 2026-12-17 사용자 세 번째: 같은 비율로 약 10% 더 (줄 36 → 32px, 글씨 1px↓) */
+@media (min-width:641px){.eg-root.big .eg th,.eg-root.big .eg td{height:32px}.eg-root.big .eg thead tr.dtr th{height:29px;top:16px}.eg-root.big .eg thead tr.wkr th.wkl{height:16px}.eg-root.big .eg td.dev{font-size:11px}.eg-root.big .eg td.sec,.eg-root.big .eg td.grp{font-size:10.5px}.eg-root.big .eg thead th{font-size:11px}.eg-root.big .cell b{font-size:11px}.eg-root.big .cell span{font-size:8.5px}.eg-root.big .bar{font-size:10px}.eg-root.big .cell{inset:2px}}
 .eg-empty{padding:40px;text-align:center;color:#55514A;border:1px dashed #DCD8CE;border-radius:14px}
 @media (max-width:640px){
   .eg col.c-sec{width:26px}.eg td.sec{writing-mode:vertical-rl;padding:4px 0;font-size:10px;letter-spacing:.5px}
@@ -983,8 +984,8 @@ def render_grid(container, eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, mont
                 sel = {"eid": pre["eq"], "day": st.session_state.get("cal_day")}
         nd = len(data["days"])
         # 2026-12-15 사용자: 장비 가동 현황 표와 같은 폭 → 왼쪽 이름 칸들의 합 = ui_style.NAME_W (날짜 칸 폭도 같아짐)
-        devw = NAME_W - 92 - (GRP_W if any(r["parent"] for r in data["rows"]) else 0)
+        devw = NAME_W - 82 - (GRP_W if any(r["parent"] for r in data["rows"]) else 0)
         _component()(data={"html": to_html(data, dt.date.today(), sel), "ndays": nd, "sig": f"{g}|{month:%Y-%m}|{hide}",
-                           "minw": NAME_W + nd * (40 if big else 34), "devw": devw, "big": big,
+                           "minw": NAME_W + nd * (36 if big else 34), "devw": devw, "big": big,
                            "done": st.session_state.get("eg_done", 0)},
                      key="eg_grid", on_pick_change=_on_pick)
