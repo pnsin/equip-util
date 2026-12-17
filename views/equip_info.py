@@ -274,7 +274,7 @@ def _gallery(eq: pd.DataFrame, info: dict) -> None:
         for col, r in zip(cols, items[i:i + per]):
             eid = int(r.id)
             img = cover.get(eid)
-            ph = (f"<img src='{photos.data_uri(img)}' alt=''>" if img
+            ph = (f"<img src='{photos.file_url(img)}' alt=''>" if img
                   else _illust(_icon_key(r.name + " " + " ".join(kids_of.get(eid, [])))))
             n_doc, n_spec = cnt["equip_docs"].get(eid, 0), cnt["equip_specs"].get(eid, 0)
             bs = ""
@@ -333,7 +333,7 @@ def _photos(eid: int, name: str, icon: str, info: dict) -> None:
     cur = min(st.session_state.get(k, 0), max(len(ph) - 1, 0))
     if ph:
         p = ph[cur]
-        st.markdown(f"<div class='bigph'><img src='{photos.data_uri(p['photo'] or p['thumb'])}' alt=''></div>",
+        st.markdown(f"<div class='bigph'><img src='{photos.file_url(p['photo'] or p['thumb'])}' alt=''></div>",
                     unsafe_allow_html=True)
     else:
         st.markdown(f"<div class='bigph'>{_illust(icon, 120)}</div>", unsafe_allow_html=True)
@@ -342,7 +342,7 @@ def _photos(eid: int, name: str, icon: str, info: dict) -> None:
         cols = st.columns(5)
         for j, p in enumerate(ph):
             with cols[j % 5], st.container(key=f"phth_{eid}_{j}"):
-                st.markdown(f"<div class='th{' on' if j == cur else ''}'><img src='{photos.data_uri(p['thumb'] or p['photo'])}'"
+                st.markdown(f"<div class='th{' on' if j == cur else ''}'><img src='{photos.file_url(p['thumb'] or p['photo'])}'"
                             " alt=''></div>", unsafe_allow_html=True)
                 st.button("보기", key=f"phgo_{eid}_{j}", on_click=st.session_state.__setitem__, args=(k, j))
         b1, b2 = st.columns(2)
