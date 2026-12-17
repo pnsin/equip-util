@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 import io
+import math
 from copy import copy
 
 import pandas as pd
@@ -215,7 +216,7 @@ def _fill_defaults(rec: dict, known: dict | None = None) -> dict:
 _SUM_KEYS = ("start_date", "end_date", "hours", "fee", "samples")
 
 
-def merge_periods(records: list[dict]) -> list[dict]:
+def merge_periods(records: list[dict], same_day_hours: bool = False) -> list[dict]:
     """하루씩 나뉜 실적을 기간 한 줄로 합침 (2026-11-23, 목록이 너무 길어서).
 
     시작·종료일과 시간·사용료·시료수만 빼고 모든 칸이 같은 실적끼리, 날짜가 이어지면
@@ -237,7 +238,12 @@ def merge_periods(records: list[dict]) -> list[dict]:
         return True
 
     def key(r: dict) -> tuple:
-        return tuple(_cell_value(k, r) for k in KEYS if k not in _SUM_KEYS)
+        k = tuple(_cell_value(k, r) for k in KEYS if k not in _SUM_KEYS)
+        # 2026-12-17: 날짜별 줄을 합칠 때는 하루 시간이 같은 날끼리만 (기간 줄을 하루씩 고르게 나눠 봐도 주장비 하루 8시간 이하)
+        # 그날 그 장비를 혼자 쓴 줄(_solo)은 시간이 달라도 합침 (평균이 그날들 최대를 넘지 않으니까)
+        if not same_day_hours:
+            return k
+        return k + (("혼자",) if r.get("_solo") else ("같이", to_num(r.get("hours"), 0) or 0))
 
     groups: dict[tuple, list[dict]] = {}
     for r in records:
@@ -272,18 +278,19 @@ def split_days(records: list[dict], daily: pd.DataFrame) -> list[dict]:
     daily = calc.expand_daily(전체 실적, caps=db.day_caps()) → 주장비(+세부장비) 하루 합계 최대 8시간, 주말·공휴일 0,
     하루 24시간 기록도 평일 8시간. 같은 날 같은 주장비·같은 내용(업체·목적 등)의 줄은 하나로 합치고
     (노칭기 양극+음극 → 8시간 한 줄), 업체가 다르면 업체마다 한 줄이지만 합계는 8시간을 넘지 않음.
-    사용료 = 실적 사용료를 그 실적의 날짜별 시간 비율대로 나눔 (합계 그대로).
+    사용료 = 실적 사용료를 그 실적의 첫날 줄에 (합계 그대로).
     """
     if daily is None or not records:
         return list(records)
     ids = {r.get("id") for r in records}
     d = daily[daily["log_id"].isin(ids) & (daily["hours"] > 0)]
-    tot = d.groupby("log_id")["hours"].sum().to_dict()
     by_id = {r.get("id"): r for r in records}
     out = []
+    first = d.groupby("log_id")["day"].min().to_dict()
     for lid, day, h in zip(d["log_id"], d["day"], d["hours"]):
         r = by_id[lid]
-        fee = (to_num(r.get("fee"), 0) or 0) * float(h) / tot[lid] if tot.get(lid) else 0
+        # 사용료는 나누지 않고 그 실적의 첫날 줄에 통째로 (원 단위 반올림으로 합계가 어긋나지 않게)
+        fee = (to_num(r.get("fee"), 0) or 0) if day == first[lid] else 0
         day = to_date(day)
         out.append(dict(r, start_date=day, end_date=day, hours=float(h), fee=fee, include_holidays="N"))
     # 같은 날·같은 i-Tube 장비·같은 업체는 한 줄 (내용 칸은 그날 가장 오래 쓴 실적 것, 시간·사용료는 합계)
@@ -297,23 +304,78 @@ def split_days(records: list[dict], daily: pd.DataFrame) -> list[dict]:
             same[k]["samples"] = max(to_num(same[k].get("samples"), 1) or 1, to_num(r.get("samples"), 1) or 1)
         else:
             same[k] = r
-    return list(same.values())
-
-
-def _round_hours(rows: list[dict]) -> list[dict]:
-    """줄마다 정수 시간으로 반올림해도 장비·달 합계가 가동률 계산과 같게 (큰 나머지부터 1시간씩)."""
-    groups: dict[tuple, list[dict]] = {}
+    rows = list(same.values())
+    # 마지막 안전장치: i-Tube 한 줄 단위(장비번호)의 그날 합계가 하루 최대(day_limit, 8시간 × 묶인 대수)를 넘으면 비율대로 줄임
+    # (가동률 묶음과 i-Tube 장비가 어긋나는 장비 구성이 생겨도 i-Tube 에는 하루 최대까지만)
+    day_sum: dict[tuple, float] = {}
     for r in rows:
-        s = to_date(r.get("start_date"))
-        groups.setdefault((to_str(r.get("equip_code")), to_str(r.get("equip_name")), s and (s.year, s.month)), []).append(r)
-    for rs in groups.values():
-        exact = [to_num(r.get("hours"), 0) or 0 for r in rs]
-        ints = [int(x) for x in exact]
-        left = int(round(sum(exact))) - sum(ints)
-        for i in sorted(range(len(rs)), key=lambda i: exact[i] - ints[i], reverse=True)[:max(left, 0)]:
+        k = (to_str(r.get("equip_code")), to_str(r.get("equip_name")), r["start_date"])
+        day_sum[k] = day_sum.get(k, 0.0) + r["hours"]
+    for r in rows:
+        lim = to_num(r.get("day_limit"))
+        t = day_sum[(to_str(r.get("equip_code")), to_str(r.get("equip_name")), r["start_date"])]
+        if lim and t > lim:
+            r["hours"] = r["hours"] * lim / t
+    return rows
+
+
+def left_out(records: list[dict], daily: pd.DataFrame) -> list[dict]:
+    """가동률에 시간이 하나도 안 잡혀 i-Tube 파일에서 빠지는 실적 (주말·공휴일에만 쓴 실적, 0시간 실적)."""
+    if daily is None or not records:
+        return []
+    have = set(daily.loc[daily["hours"] > 0, "log_id"])
+    return [r for r in records if r.get("id") not in have]
+
+
+def _round_days(rows: list[dict]) -> list[dict]:
+    """날짜별 줄의 시간을 정수로: 장비·날짜마다 합계 = 그날 가동률 몫을 반올림한 값 (하루 최대 8시간을 넘지 않음).
+
+    업체가 여럿이면 남는 1시간은 소수점이 큰 쪽부터, 같으면 그동안 덜 받은 업체부터 (날마다 같은 업체만 손해 보지 않게).
+    """
+    carry: dict[tuple, float] = {}
+    days: dict[tuple, list[dict]] = {}
+    for r in rows:
+        days.setdefault((to_str(r.get("equip_code")), to_str(r.get("equip_name")), r["start_date"]), []).append(r)
+    for (code, name, _), rs in sorted(days.items(), key=lambda kv: (kv[0][0], kv[0][1], kv[0][2])):
+        who = [(code, name, to_str(r.get("company")) or f"내부:{to_str(r.get('dept'))}") for r in rs]
+        exact = [float(r["hours"]) for r in rs]
+        # 그날 합계: 반올림하되 장비별로 남은 소수점을 이어 받아 달·연 합계도 가동률과 같게 (내림~올림 사이 → 하루 최대를 넘지 않음)
+        tot = sum(exact)
+        dk = (code, name)
+        target = min(max(int(tot + carry.get(dk, 0.0) + 0.5 + 1e-9), int(tot + 1e-9)), math.ceil(tot - 1e-9))
+        carry[dk] = carry.get(dk, 0.0) + tot - target
+        ints = [int(x + 1e-9) for x in exact]
+        order = sorted(range(len(rs)), key=lambda i: (exact[i] - ints[i]) + carry.get(who[i], 0.0), reverse=True)
+        for i in order[:max(target - sum(ints), 0)]:
             ints[i] += 1
-        for r, x, n in zip(rs, exact, ints):
-            r["hours"] = max(n, 1) if x > 0 else 0  # 아주 짧게 쓴 업체도 i-Tube 에 남게 (0시간 줄은 못 올림)
+        for r, w, x, n in zip(rs, who, exact, ints):
+            carry[w] = carry.get(w, 0.0) + x - n
+            r["hours"] = n
+            r["_solo"] = len(rs) == 1
+    # 반올림으로 0시간이 된 줄은 i-Tube 에 못 올리므로, 그 줄의 사용료는 같은 장비·같은 업체의 가까운 줄로 옮김 (사용료 합계 그대로)
+    by_who: dict[tuple, list[dict]] = {}
+    for r in rows:
+        by_who.setdefault((to_str(r.get("equip_code")), to_str(r.get("equip_name")),
+                           to_str(r.get("company")) or f"내부:{to_str(r.get('dept'))}"), []).append(r)
+    for rs in by_who.values():
+        rs.sort(key=lambda r: r["start_date"])
+        live = [r for r in rs if r["hours"] > 0]
+        for r in rs:
+            if r["hours"] <= 0 and (to_num(r.get("fee"), 0) or 0):
+                if live:
+                    near = min(live, key=lambda x: abs((x["start_date"] - r["start_date"]).days))
+                    near["fee"] = (to_num(near.get("fee"), 0) or 0) + r["fee"]
+                    r["fee"] = 0
+                else:  # 그 업체 줄이 모두 0시간: 그날 시간이 가장 많은 같은 장비 줄에서 1시간을 넘겨받아 남김 (하루 합계 그대로)
+                    k = (to_str(r.get("equip_code")), to_str(r.get("equip_name")), r["start_date"])
+                    big = max(days[k], key=lambda x: x["hours"])
+                    lim = to_num(r.get("day_limit")) or 8
+                    if big["hours"] >= 2:
+                        big["hours"] -= 1
+                    elif sum(x["hours"] for x in days[k]) + 1 > lim:
+                        continue  # 하루 최대가 먼저 (이런 경우는 left_out 처럼 화면에 알림)
+                    r["hours"] = 1
+                    live.append(r)
     return rows
 
 
@@ -321,9 +383,13 @@ def prepare(records: list[dict], history: list[dict] | None = None, daily: pd.Da
     """엑셀에 들어갈 줄 그대로: 빈칸 채우기 → (daily 가 있으면) 날짜별 가동률 몫으로 나누기 → 기간 합치기 → 0시간 줄 빼기."""
     known = known_details(list(history or []) + list(records))
     rows = [_fill_defaults(r, known) for r in split_days(records, daily)]
-    out = merge_periods(rows)
-    if daily is not None:
-        out = _round_hours(out)
+    if daily is not None:  # 날짜별 정수 시간 → 하루 시간이 같은 날끼리만 기간 한 줄로
+        out = merge_periods(_round_days(rows), same_day_hours=True)
+        for r in out:
+            r.pop("_solo", None)
+            r["hours"] = int(round(to_num(r.get("hours"), 0) or 0))
+    else:
+        out = merge_periods(rows)
     return [r for r in out if (to_num(r.get("hours"), 0) or 0) > 0]  # 주말에만 쓴 실적은 빠짐
 
 

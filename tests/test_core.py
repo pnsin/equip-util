@@ -743,9 +743,85 @@ def test_itube_one_row_per_main_equipment_day():
     daily = calc.expand_daily_raw(logs, "spread", caps)
     rows = _it.prepare(recs, [], daily)
     got = sorted((r["equip_code"], r["company"], r["start_date"], r["end_date"], r["hours"], round(r["fee"])) for r in rows)
-    assert got == [("C1", "A", D(2026, 12, 14), D(2026, 12, 15), 12, 150),  # 14일 8h + 15일 4h (같은 업체는 이어서 한 줄)
+    assert got == [("C1", "A", D(2026, 12, 14), D(2026, 12, 14), 8, 150),  # 양극 8h + 음극 8h → 8h 한 줄
+                   ("C1", "A", D(2026, 12, 15), D(2026, 12, 15), 4, 0),  # 15일은 B와 나눠 써서 따로 (하루 시간이 다름)
                    ("C1", "B", D(2026, 12, 15), D(2026, 12, 15), 4, 0),
                    ("C9", "A", D(2026, 12, 7), D(2026, 12, 11), 40, 700)]  # 7일 168h → 평일 5일 × 8h
     assert all(r["include_holidays"] == "N" for r in rows)
     # daily 없이 부르면 예전처럼 입력한 시간 그대로
     assert sum(r["hours"] for r in _it.prepare(recs[:2], [])) == 16
+
+
+def _itube_day_loads(rows):
+    """i-Tube 줄을 평일에 고르게 나눠 본 장비·날짜별 시간 (i-Tube 가 보는 하루 시간)."""
+    import datetime as _dt
+    from core import calc, itube as _it
+    hol = calc.kr_holidays({2025, 2026, 2027})
+    load = {}
+    for r in rows:
+        a, b = r["start_date"], r["end_date"]
+        days = [a + _dt.timedelta(k) for k in range((b - a).days + 1)]
+        wd = [d for d in days if d.weekday() < 5 and d not in hol] or days
+        for d in wd:
+            k = (r["equip_code"], r["equip_name"], d)
+            load[k] = load.get(k, 0) + _it._cell_value("hours", r) / len(wd)
+    return load
+
+
+def test_itube_never_over_8h_random_mix():
+    """2026-12-17 사용자: "무조건 어떤 경우에도 주장비가 8시간을 넘으면 안됨".
+
+    여러 업체·세부장비·주장비 자신·기간 실적(달 넘김·주말 포함·하루 24h)·0시간·공휴일·묶음 장비(4대 = 32h)를 섞어
+    i-Tube 줄을 만들고: 장비·날짜마다 하루 최대 이하, 합계 = 가동률 몫, 사용료 합계 그대로, 시간이 잡힌 실적은 빠지지 않음."""
+    import datetime as _dt
+    import random
+    import pandas as pd
+    from core import calc, itube as _it
+    rnd = random.Random(7)
+    # 장비: 1 주장비(세부 2,3) · 9 충방전 주장비(세부 10) · 81 묶음 4대(세부 82) · 25 번호 없는 시설(세부 27)
+    caps = {1: (8.0, 1), 2: (8.0, 1), 3: (8.0, 1), 9: (8.0, 9), 10: (8.0, 9), 81: (32.0, 81), 82: (32.0, 81),
+            25: (8.0, 25), 27: (8.0, 25)}
+    unit = {1: ("C1", "전극"), 2: ("C1", "전극"), 3: ("C1", "전극"), 9: ("C9", "충방전"), 10: ("C9", "충방전"),
+            81: ("-", "방폭"), 82: ("-", "방폭"), 25: ("-", "항온항습"), 27: ("-", "항온항습")}
+    recs = []
+    for i in range(400):
+        eid = rnd.choice(list(caps))
+        s = _dt.date(2026, 1, 1) + _dt.timedelta(rnd.randrange(0, 360))
+        n = rnd.choice([0, 0, 0, 1, 2, 6, 20, 45])
+        e = s + _dt.timedelta(n)
+        h = rnd.choice([0, 1, 3, 4.5, 5, 7, 8, 8, 12, 24]) * (n + 1)
+        code, name = unit[eid]
+        recs.append(dict(id=i, equip_id=eid, equip_code=code, equip_name=name, company=rnd.choice("가나다라"),
+                         purpose=rnd.choice(["시험", "생산"]), usage_type="외부", brn="1", detail="x", product="p",
+                         purpose_detail="x", samples=1, start_date=s, end_date=e, hours=h,
+                         fee=rnd.choice([0, 0, 10000, 33333]), include_holidays=rnd.choice("NY"),
+                         day_limit=caps[eid][0]))
+    logs = pd.DataFrame(recs)
+    for c in ("start_date", "end_date"):
+        logs[c] = pd.to_datetime(logs[c])
+    daily = calc.expand_daily_raw(logs, "spread", caps)
+    rows = _it.prepare(recs, [], daily)
+    lim = {unit[k]: caps[k][0] for k in caps}
+    over = {k: v for k, v in _itube_day_loads(rows).items() if v > lim[k[:2]] + 1e-9}
+    assert not over
+    # 가동률(KPI) 몫과 같은 합계 (줄마다 정수라 장비마다 반올림 1시간 안쪽)
+    assert abs(sum(r["hours"] for r in rows) - daily["hours"].sum()) <= len(lim)
+    kept = {r["id"] for r in recs} - {r["id"] for r in _it.left_out(recs, daily)}
+    assert sum(r["fee"] for r in rows) == sum(r["fee"] for r in recs if r["id"] in kept)  # 사용료 그대로
+    assert {r["company"] for r in rows} <= set("가나다라") and all(isinstance(r["hours"], int) for r in rows)
+
+
+def test_itube_day_limit_guard():
+    """가동률 묶음과 i-Tube 장비가 어긋나도 i-Tube 장비 하루 최대(day_limit)까지만."""
+    import datetime as _dt
+    import pandas as pd
+    from core import calc, itube as _it
+    d = _dt.date(2026, 12, 16)
+    base = dict(usage_type="외부", brn="1", purpose="시험", equip_code="C1", equip_name="주", detail="x", product="p",
+                purpose_detail="x", samples=1, start_date=d, end_date=d, include_holidays="N", fee=0, day_limit=8.0)
+    recs = [dict(base, id=1, equip_id=1, company="가", hours=8), dict(base, id=2, equip_id=2, company="나", hours=8)]
+    logs = pd.DataFrame(recs)
+    for c in ("start_date", "end_date"):
+        logs[c] = pd.to_datetime(logs[c])
+    daily = calc.expand_daily_raw(logs, "spread", {1: (8.0, 1), 2: (8.0, 2)})  # 가동률은 따로 묶음 (16h)
+    assert sum(r["hours"] for r in _it.prepare(recs, [], daily)) == 8
