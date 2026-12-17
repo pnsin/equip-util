@@ -110,7 +110,7 @@ def _two_lines(name: str) -> str:
 
 def top(year: int, y_tot: dict, kpi: dict, fee: float, eok, won_short, left, right) -> None:
     """2026-12-10 사용자: 두 줄 배치. 왼쪽 = 가동률 칸 · 유지보수 줄 (아래에 장비 가동률), 오른쪽 = 수수료 칸 · 종·대수 줄."""
-    from views.equipment import count_summary
+    from views.equipment import count_summary_now
     gu, gf = float(kpi["util_total"] or 0), float(kpi["fee"] or 0)
     u = float(y_tot["util"] or 0)
     ur = u / gu * 100 if gu else None
@@ -153,7 +153,7 @@ def top(year: int, y_tot: dict, kpi: dict, fee: float, eok, won_short, left, rig
     s1 = (f'<div style="--c:#D97757;--cb:#FDF2EE;--n:4">' + cell("유지보수 · 올해" if year == today.year else f"유지보수 · {year}", cnt(len(yr)))
           + cell("이번 달" if year == today.year else "12월", cnt(n_of(year, rm)))
           + cell("지난달" if year == today.year else "11월", cnt(n_of(pm_y, pm))) + cell("최근 기록", last) + '</div>')
-    blocks, _ = count_summary(eq)
+    blocks, _ = count_summary_now()  # eq 와 같은 지금 장비 목록 전체
     rows = dict(blocks)["센터별"].to_dict("records")
     tot = next((r for r in rows if r["센터"] == "합계"), {"종": 0, "대수": 0})
     cs = [r for r in rows if r["센터"] != "합계"]

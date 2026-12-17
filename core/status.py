@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import io
 
+import numpy as np
 import pandas as pd
 
 from core import calc, db
@@ -51,16 +52,28 @@ def bars(logs: pd.DataFrame, w0: dt.date, w1: dt.date) -> pd.DataFrame:
         return pd.DataFrame(columns=cols)
     ser = lg["series"] if "series" in lg else pd.Series([""] * len(lg), index=lg.index)
     lg["key"] = [to_str(s) or f"#{i}" for s, i in zip(ser, lg["id"])]
+    # 2026-12-17 속도: groupby 로 묶음마다 표를 잘라 정렬하던 것(장비 가동 현황의 0.4초 중 대부분)을 한 번 훑기로.
+    # 결과는 예전과 같음: 묶음 순서 = 처음 나온 순서, 첫 줄 = 시작일 순 정렬(예전과 같은 정렬 방법)의 첫 줄
+    sd = lg["start_date"].to_numpy()
+    ed = lg["end_date"].to_numpy()
+    cre = lg["created_by"].tolist() if "created_by" in lg else [""] * len(lg)
+    cols_ = (lg["equip_id"].tolist(), lg["key"].tolist(), lg["purpose"].tolist(), lg["company"].tolist(),
+             lg["include_holidays"].tolist(), cre, lg["id"].tolist())
+    groups: dict = {}
+    for n, k in enumerate(zip(cols_[0], cols_[1])):
+        if not pd.isna(k[0]):  # groupby 처럼 장비ID 빈 줄은 뺌
+            groups.setdefault(k, []).append(n)
     recs = []
-    for (eid, key), g in lg.groupby(["equip_id", "key"], sort=False):
-        g = g.sort_values("start_date")
-        first = g.iloc[0]
-        p = to_str(first["purpose"])
-        recs.append({"equip_id": int(eid), "key": key, "start": to_date(g["start_date"].min()),
-                     "end": to_date(g["end_date"].max()), "company": to_str(first["company"]) or "내부",
+    for (eid, key), pos in groups.items():
+        if len(pos) > 1:
+            pos = [pos[j] for j in np.argsort(sd[pos], kind="quicksort")]
+        f = pos[0]
+        p = to_str(cols_[2][f])
+        recs.append({"equip_id": int(eid), "key": key, "start": to_date(pd.Timestamp(sd[pos].min())),
+                     "end": to_date(pd.Timestamp(ed[pos].max())), "company": to_str(cols_[3][f]) or "내부",
                      "purpose": p, "cat": PURPOSE_CAT.get(p, "지원"),
-                     "skip_off": all(to_str(v) == "N" for v in g["include_holidays"]),
-                     "staff": to_str(first.get("created_by", "")), "log_ids": [int(i) for i in g["id"]]})
+                     "skip_off": all(to_str(cols_[4][j]) == "N" for j in pos),
+                     "staff": to_str(cre[f]), "log_ids": [int(cols_[6][j]) for j in pos]})
     return pd.DataFrame(recs, columns=cols).sort_values(["equip_id", "start"]).reset_index(drop=True)
 
 

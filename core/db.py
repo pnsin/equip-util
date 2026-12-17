@@ -2432,6 +2432,7 @@ MAINT_TEXT = ("kind", "content", "staff", "note", "purpose", "doc", "sub", "fail
 MAINT_DONE = ["완료", "일부 완료", "미완료"]
 
 
+@snap_cached  # 2026-12-17 속도: 데이터가 바뀔 때만 다시 만듦 (장비 KPI 현황·유지보수 화면마다 0.04초)
 def load_maint() -> pd.DataFrame:
     """유지보수 기록. year = 유지보수 연도(비면 등록일의 해), cost_k = 비용(천원), content = 유지보수 유형.
     순서: 연도 최근부터, 같은 해는 등록 순서 (엑셀 양식과 같은 순서)."""
