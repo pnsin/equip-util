@@ -2009,6 +2009,34 @@ def _equip_record(r: dict) -> dict:
 
 
 @serial
+def _new_equip_dup_codes(edited: pd.DataFrame, orig: dict) -> list[tuple[str, str]]:
+    """새로 들어온 줄(기존 ID 아님) 중 ITUBE번호가 다른 줄과 겹치는 것 → [(번호, 이미 있는 장비 이름)]."""
+    def code(v) -> str:
+        return "" if v is None or (isinstance(v, float) and pd.isna(v)) else str(v).strip()
+    taken: dict[str, str] = {}
+    new_rows = []
+    for r in edited.to_dict("records"):
+        rec = _equip_record(r)
+        if not rec["name"]:
+            continue
+        rid = to_num(r.get("id"))
+        if rid is not None and int(rid) in orig:
+            if code(rec["code"]):
+                taken.setdefault(code(rec["code"]), rec["name"])
+        else:
+            new_rows.append(rec)
+    out = []
+    for rec in new_rows:
+        c = code(rec["code"])
+        if not c:
+            continue
+        if c in taken:
+            out.append((c, taken[c]))
+        else:
+            taken[c] = rec["name"]
+    return out
+
+
 def save_equipment(edited: pd.DataFrame) -> list[str]:
     """장비 표 편집 결과를 반영합니다. 실적이 있는 장비는 삭제하지 않고 오류로 돌려줍니다.
 
@@ -2021,6 +2049,12 @@ def save_equipment(edited: pd.DataFrame) -> list[str]:
     used_ids = set(pd.to_numeric(store.read("usage")["equip_id"], errors="coerce").dropna().astype(int))
     used_ids |= set(pd.to_numeric(store.read("maint")["equip_id"], errors="coerce").dropna().astype(int))  # 유지보수 기록도
     errors: list[str] = []
+    # 2026-12-17 사용자: 엑셀 올리기·장비 추가로 같은 장비가 한 줄 더 생김(ITUBE 2407-D-0098 중복).
+    # 새 줄의 ITUBE번호가 다른 줄과 같으면 저장하지 않고 알림 (기존 줄끼리는 그대로 둠)
+    dup = _new_equip_dup_codes(edited, orig)
+    if dup:
+        return [f"ITUBE번호 {c}은(는) 이미 '{n}' 장비에 있어요. 같은 장비를 두 번 넣지 않도록 저장하지 않았어요."
+                for c, n in dup]
     out, keep = [], set()
     next_id = (max(orig) if orig else 0) + 1
     for pos, r in enumerate(edited.to_dict("records"), start=1):
