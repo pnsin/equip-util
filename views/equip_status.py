@@ -114,6 +114,11 @@ CSS = """<style>
 .tl2 .nm .sd.d-soon {background: #D4A359;}
 .tl2 .hd {height: 56px; border-bottom: 1px solid #E0DCD3;}
 .tl2 .hd .nm.mo {font-size: 1.05rem; font-weight: 750; color: var(--ink); text-align: center; align-items: center; letter-spacing: -.01em;}
+.tl2 .hd .nm.mo .ym {font-family: 'Nunito', 'Pretendard Variable', 'Pretendard', sans-serif; font-weight: 800; white-space: nowrap;
+  display: inline-flex; align-items: baseline; justify-content: center; flex-wrap: wrap; column-gap: .3em;}
+.tl2 .hd .nm.mo .yy {opacity: .55; font-size: .8em; color: var(--ink);}
+.tl2 .hd .nm.mo .mm {color: var(--accent); font-size: 1.15em;}
+.tl2 .hd .nm.mo .ym i {font-style: normal; opacity: .4; font-size: .8em;}
 .tl2 .hd .dy small {display: block; font-size: .64rem; line-height: 1.15; font-weight: 600; color: #55514A;}
 .tl2 .hd .ln {position: relative;}
 .tl2 .hd .wk {position: absolute; top: 3px; font-size: .76rem; color: #2A2825; font-weight: 700; white-space: nowrap; display: flex; justify-content: center;}
@@ -346,10 +351,17 @@ def week_no(mon: dt.date) -> int:
 
 
 def _months(w0: dt.date, w1: dt.date) -> str:
-    """머리 줄 왼쪽 칸의 달 이름: '12월', 달이 걸치면 '11월 · 12월', 해가 바뀌면 '12월 · 2027년 1월'."""
+    """머리 줄 왼쪽 칸의 연·달: 사용 등록 달력 머리처럼 작은 회색 연도 + 큰 주황 달 (2026-12-17 사용자: 해가 바뀌면 연도가 보여야 함).
+    '2026 12월', 달이 걸치면 '2026 11월·12월', 해가 바뀌면 '2026 12월 · 2027 1월'."""
+    yy = lambda y: f"<span class='yy'>{y}</span>"  # noqa: E731
+    mm = lambda m: f"<span class='mm'>{m}월</span>"  # noqa: E731
     if (w0.year, w0.month) == (w1.year, w1.month):
-        return f"{w0.month}월"
-    return f"{w0.month}월 · " + (f"{w1.year}년 " if w1.year != w0.year else "") + f"{w1.month}월"
+        body = f"{yy(w0.year)}{mm(w0.month)}"
+    elif w0.year == w1.year:
+        body = f"{yy(w0.year)}{mm(w0.month)}<i>·</i>{mm(w1.month)}"
+    else:
+        body = f"{yy(w0.year)}{mm(w0.month)}<i>·</i>{yy(w1.year)}{mm(w1.month)}"
+    return f"<span class='ym'>{body}</span>"
 
 
 def _frame(w0: dt.date, w1: dt.date, md: int, today: dt.date) -> tuple[set, float, list[str], list[str]]:
