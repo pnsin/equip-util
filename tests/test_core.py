@@ -697,3 +697,24 @@ def test_itube_selection_skips_future_rows(monkeypatch):
          "equip_name": "a", "equip_code": "1", "usage_type": "외부", "purpose": "시험", "equip_id": 1}])
     sel, _ = ex.itube_selection(logs, dt.date.today(), dt.date.today() + dt.timedelta(days=30))
     assert list(sel["id"]) == ["1"]
+
+
+def test_pole_devices_listed_anode_first(store):
+    """2026-12-17 사용자: 양극 믹서·코터·프레스 → 음극 믹서·코터·프레스 (묶음 이름 줄을 뺀 목록)."""
+    rows, n = [{"id": 1, "name": "전극제조 시스템", "code": "2312-C-0001", "in_kpi": True, "order": 1}], 2
+    for mach in ("5L 믹서", "전극 코터", "롤프레스"):
+        mid = n
+        rows.append({"id": mid, "name": mach, "parent_id": 1, "kind": "세부장비", "in_kpi": False, "order": n})
+        for pole in ("양극", "음극"):
+            n += 1
+            rows.append({"id": n, "name": f"{mach}({pole})", "parent_id": mid, "kind": "세부장비",
+                         "in_kpi": True, "order": n})
+        n += 1
+    rows.append({"id": 50, "name": "칠러", "parent_id": 1, "kind": "세부장비", "in_kpi": True, "order": 99})
+    store.rewrite("equipment", db._rows("equipment", rows))
+    db.clear_caches()
+    names = list(db.load_equipment()["name"])
+    assert names == ["전극제조 시스템", "5L 믹서(양극)", "전극 코터(양극)", "롤프레스(양극)",
+                     "5L 믹서(음극)", "전극 코터(음극)", "롤프레스(음극)", "칠러"]
+    full = list(db.load_equipment(full=True)["name"])  # 장비 정보(시트 그대로)는 기계별 묶음 유지
+    assert full[1:4] == ["5L 믹서", "5L 믹서(양극)", "5L 믹서(음극)"]
