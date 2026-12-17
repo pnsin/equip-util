@@ -78,11 +78,13 @@ def bars(logs: pd.DataFrame, w0: dt.date, w1: dt.date) -> pd.DataFrame:
 
 
 def rows(eq: pd.DataFrame, groups: dict[int, str], bk: pd.DataFrame, w0: dt.date, w1: dt.date,
-         want: str = "전체", center: str = "전체", busy_first: bool = True) -> list[dict]:
+         want: str = "전체", center: str = "전체", busy_first: bool = True,
+         glist: list[str] | None = None) -> list[dict]:
     """화면·엑셀에 보일 장비 줄 (장비 목록 순서, 구분 → 주장비 묶음; 기간에 실적이 있는 묶음을 위로).
 
     줄 = 실적을 넣는 맨 아래 장비 + 실적이 직접 붙은 상위 장비 + 그 위 주장비(묶음 머리). 기간에 없던 장비(도입 전·불용)는 뺌.
     """
+    GL = glist or GROUPS  # 구분 목록 (장비 가동 현황은 2026-12-17부터 장비 사용 등록과 같은 다섯 구분)
     if eq.empty:
         return []
     ts0, ts1 = pd.Timestamp(w0), pd.Timestamp(w1)
@@ -109,22 +111,22 @@ def rows(eq: pd.DataFrame, groups: dict[int, str], bk: pd.DataFrame, w0: dt.date
     def group_of(i: int) -> str:
         """세부장비는 주장비 구분을 따름 (2026-11-21: 주장비가 다른 구분이면 세부장비만 떨어져 보이던 문제)."""
         rg = groups.get(root_of(i), "기타")
-        return rg if rg in GROUPS else groups.get(i, "기타")
+        return rg if rg in GL else groups.get(i, "기타")
 
     # 주장비 구분이 GROUPS 밖이면 세부장비 구분으로: 그 묶음의 첫 세부장비 구분을 묶음 전체에 씀
     first_g: dict[int, str] = {}
     for i in info:
         if i in keep:
-            first_g.setdefault(root_of(i), group_of(i)) if group_of(i) in GROUPS else None
+            first_g.setdefault(root_of(i), group_of(i)) if group_of(i) in GL else None
     out = []
     for i in info:  # load_equipment 순서 = 장비 목록 순서
         if i not in keep:
             continue
         root = root_of(i)
         g = group_of(i)
-        if g not in GROUPS:
+        if g not in GL:
             g = first_g.get(root, g)
-        if g not in GROUPS or (want != "전체" and g != want):
+        if g not in GL or (want != "전체" and g != want):
             continue
         c = cen.get(i, "")
         if center != "전체" and c != center:
@@ -135,7 +137,7 @@ def rows(eq: pd.DataFrame, groups: dict[int, str], bk: pd.DataFrame, w0: dt.date
                     "head": i in has_kids, "own": i in with_bars})
     # 기간에 실적이 있는 묶음(주장비 단위)을 구분 안에서 위로 (2026-11-20 충방전기 현황과 같은 규칙)
     busy_root = {r["root"] for r in out if r["id"] in with_bars}
-    order = {g: k for k, g in enumerate(GROUPS)}
+    order = {g: k for k, g in enumerate(GL)}
     out = [r for _, r in sorted(enumerate(out), key=lambda t: (order[t[1]["group"]],
                                                                busy_first and t[1]["root"] not in busy_root, t[0]))]
     return out

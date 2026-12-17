@@ -67,7 +67,7 @@ def render() -> None:
     # 2026-12-17 사용자: 밑줄 탭 → 장비 정보 센터 버튼과 같은 알약 (견적서 제조파트/시험파트처럼). 동작은 탭 그대로
     from views.common import soft_tabs
     with st.container(key="fee_tabs"):
-        soft_tabs(".st-key-fee_tabs")
+        soft_tabs(".st-key-fee_tabs", colors=[("#C2410C", "#FCE7DD"), ("#1E4D3B", "#E6F2EC")])  # 실적 = 주황, 재무팀 = 초록
         t1, t2 = st.tabs(["실적별 수수료", "재무팀 매출장"])
         with t2:
             _ledger()

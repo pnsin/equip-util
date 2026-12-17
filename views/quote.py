@@ -363,7 +363,7 @@ def render_new() -> None:
                                     format_func=lambda f: f"{f}파트",  # 2026-12-11 사용자: 제조파트·시험파트, 알약 모양
                                     label_visibility="collapsed") or d["form"]
         from views.common import soft_pills
-        soft_pills(f".st-key-q_form_{ver}")  # 2026-12-17 사용자: 장비 정보 센터 버튼과 같은 모양
+        soft_pills(f".st-key-q_form_{ver}", [("#1E4D3B", "#E6F2EC"), ("#9A3412", "#FDE8E4")])  # 제조 = 초록, 시험 = 주황 (가동 현황 구분 색)  # 2026-12-17 사용자: 장비 정보 센터 버튼과 같은 모양
         saved = db.load_quotes()
         labels = {f"{r['no']} · {r['company']}": r for r in saved.to_dict("records")}
         # 2026-12-01 노신: 목록에서 고르면 바로 그 견적서가 열림 (열기 버튼 없음)
