@@ -1570,7 +1570,8 @@ def _board() -> None:
     by_day = _cell_entries(in_month, logs, eq)
     # 칸에 보이는 시간 = 가동률(장비 KPI 현황)과 같은 계산 (충방전기 하루 최대·주말·공휴일 0) (2026-11-20 정확성)
     capped = expand_daily(near, cfg.get("alloc_mode", "spread"), db.day_caps())
-    kpi_h = {(int(i), d.date()): float(h) for i, d, h in zip(capped["log_id"], capped["day"], capped["hours"])}
+    # 2026-12-17 사용자: 칸에는 장비마다 자기 시간(장비 한 대 하루 8시간까지)으로 보이게. 주장비 가동률은 하루 8시간만 (KPI 계산)
+    kpi_h = {(int(i), d.date()): float(h) for i, d, h in zip(capped["log_id"], capped["day"], capped["own_hours"])}
     for dd, v in by_day.items():
         for e in v:
             e["kpi_h"] = kpi_h.get((e["id"], dd), 0.0)  # 가동률에 안 세는 날(주말 표시용 줄)은 0

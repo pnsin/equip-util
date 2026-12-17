@@ -2373,6 +2373,8 @@ def day_caps(eq: pd.DataFrame | None = None) -> dict[int, tuple[float, int]]:
       주장비·부장비는 아래에 있어도 자기 묶음 (예: 방폭챔버 1~4호기 82~85, Lab-scale 아래 초음파 융착기 122).
     - 하루 최대 = 8시간(설정 charger_day_max) × 그 줄에 묶인 주장비 수 (방폭챔버 묶음 #81 = 4대 → 32시간, db unit_n).
     - 충방전기 묶음은 2026-11-04/12-14 규칙 그대로 맨 위 주장비 (예: #45 아래 46~49).
+    - 값 = (묶음 하루 최대, 묶음 장비 ID, 장비 한 대의 하루 최대). 세 번째는 세부장비 줄에 보여 줄 시간용
+      (2026-12-17 사용자: 각 장비는 자기 시간(하루 8시간까지)으로 보이고, 주장비 가동률에는 8시간만).
     실적(사용시간) 자체는 그대로이고 가동률 계산에만 씁니다.
     """
     lim = float(to_num(get_settings().get("charger_day_max"), CHARGER_DAY_MAX) or CHARGER_DAY_MAX)
@@ -2393,14 +2395,17 @@ def day_caps(eq: pd.DataFrame | None = None) -> dict[int, tuple[float, int]]:
             cur = parent[cur]
         return cur
 
+    def n_of(i: int) -> float:  # 하루 최대 = 8시간 × 그 줄에 묶인 주장비 수
+        return lim * max(1, int(to_num(unit_n.get(i), 1) or 1))
+
     out = {}
     for i in ids:
         g = group(i)
-        out[i] = (lim * max(1, int(to_num(unit_n.get(g), 1) or 1)), g)
+        out[i] = (n_of(g), g, n_of(i))
     for i in charger_family(eq):  # 충방전기 + 그 상위 장비: 맨 위 주장비 묶음 (2026-12-14)
         r = root.get(i, i)
         r = int(r) if pd.notna(r) else i
-        out[i] = (lim * max(1, int(to_num(unit_n.get(r), 1) or 1)), r)
+        out[i] = (n_of(r), r, n_of(i))
     return out
 
 
