@@ -31,13 +31,15 @@ def period_picker(key: str, kinds: list[str], default_kind: str, completed: bool
     LAST_ROW = row
     # 2026-12-11 사용자: 기간 단위 버튼(직접 지정·월·분기·반기·연)은 모두 같은 너비 (가장 긴 '직접 지정'에 맞춤)
     # 2026-12-17 사용자: 모양은 장비 정보 센터 버튼과 같게 (soft_pills)
-    bw = 84 if "직접 지정" in kinds else 56
-    soft_pills(f".st-key-{key}_kind", width=bw)
-    pw = min(bw, 62)  # 휴대폰: 다섯 개가 한 줄에 (글자 조금 작게, 좌우 여백 없이)
+    # 2026-12-17 사용자: 글자 색 + 앞 점도 다른 알약처럼 (버튼마다 다른 색)
+    bw = 98 if "직접 지정" in kinds else 70
+    soft_pills(f".st-key-{key}_kind", [PERIOD_COLORS.get(k, PLAIN) for k in kinds], width=bw)
+    pw = min(bw, 66) if len(kinds) > 4 else bw  # 휴대폰: 다섯 개가 한 줄에 (글자 조금 작게, 좌우 여백 없이)
     k3 = f".st-key-{key}_kind" * 3
     st.html(f"<style>@media (max-width:640px){{{k3} [data-testid='stButtonGroup'] button{{width:{pw}px !important;"
             f"min-width:{pw}px !important;padding:0 !important}} {k3} [data-testid='stButtonGroup'] button p"
-            f"{{font-size:.76rem !important}}}}</style>")
+            f"{{font-size:.72rem !important;letter-spacing:-.02em !important}} {k3} [data-testid='stButtonGroup'] button p::before"
+            f"{{margin-right:.22em !important}}}}</style>")
     with row:
         kind = st.segmented_control("기간 단위", kinds, default=default_kind, key=f"{key}_kind", label_visibility=lv) or default_kind
         if extra:
@@ -205,7 +207,10 @@ def center_pick(key: str, counts: dict | None = None) -> str | None:
 
 
 ACCENT = ("#C2410C", "#FCE7DD")  # 고른 버튼 = 연한 살구 바탕 + 진한 주황 글자 (장비 정보 센터 버튼, 2026-12-17)
-PLAIN = ("#55514A", "#FCE7DD")   # 색 구분이 없는 묶음: 글자는 차분한 회갈색, 고르면 살구 바탕 + 주황 글자
+PLAIN = ("#55514A", "#FCE7DD")
+# 기간 단위 버튼 색 (글자·점, 고른 바탕) — 앱 구분 색과 같은 계열
+PERIOD_COLORS = {"직접 지정": ("#C2410C", "#FCE7DD"), "주": ("#55514A", "#EEEBE5"), "월": ("#1E4D3B", "#E6F2EC"),
+                 "분기": ("#8A2E5A", "#F6E3EC"), "반기": ("#4C3575", "#EFEBF8"), "연": ("#2C5470", "#E3EEF5")}   # 색 구분이 없는 묶음: 글자는 차분한 회갈색, 고르면 살구 바탕 + 주황 글자
 
 
 def soft_pills(scope: str, colors: list[tuple[str, str]] | None = None, dots: bool | None = None,
@@ -249,7 +254,7 @@ def soft_pills(scope: str, colors: list[tuple[str, str]] | None = None, dots: bo
     st.html(f"<style>{css}</style>")
 
 
-def soft_tabs(scope: str, width: int = 132) -> None:
+def soft_tabs(scope: str, width: int = 132, colors: list[tuple[str, str]] | None = None) -> None:
     """st.tabs 를 soft_pills 와 같은 알약으로 (밑줄·회색 선 없이, 모두 같은 너비). 탭 동작은 그대로."""
     s = scope + scope
     tl = f"{s} [role='tablist']"
@@ -265,7 +270,14 @@ def soft_tabs(scope: str, width: int = 132) -> None:
             f"{t} p {{font-weight: 700 !important; font-size: .82rem !important; color: {PLAIN[0]} !important; opacity: .8; white-space: nowrap;}} "
             f"{t}[aria-selected='true'] {{background: {ACCENT[1]} !important;}} "
             f"{t}[aria-selected='true'] p {{color: {ACCENT[0]} !important; opacity: 1;}} "
-            f"@media (max-width: 640px) {{{tl} {{display: grid !important; grid-template-columns: 1fr 1fr;}} {t} {{width: 100%;}}}}</style>")
+            f"@media (max-width: 640px) {{{tl} {{display: grid !important; grid-template-columns: 1fr 1fr;}} {t} {{width: 100%;}}}}"
+            + "".join(  # 2026-12-17 사용자: 탭 글자도 다른 알약처럼 색 + 색 점
+                f"{t}:nth-of-type({i}) p {{color: {fg} !important;}} {t}:nth-of-type({i})[aria-selected='true'] {{background: {bg} !important;}} "
+                f"{t}:nth-of-type({i})[aria-selected='true'] p {{color: {fg} !important;}} "
+                f"{t}:nth-of-type({i}) p::before {{content: ''; display: inline-block; width: .55em; height: .55em; border-radius: 50%; "
+                f"background: {fg}; margin-right: .38em; vertical-align: .05em;}} "
+                for i, (fg, bg) in enumerate(colors or [], start=1))
+            + "</style>")
 
 
 def dot_pills(scope: str, colors: list[tuple[str, str]], equal: bool = False) -> None:
