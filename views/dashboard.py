@@ -297,7 +297,7 @@ def _numbers(ver: int, year: int, cm: int, cutoff, ye_eff):
     eq = eq_all = db.load_equipment()
     annual = float(cfg.get("annual_hours") or 2000)
     ys = dt.date(year, 1, 1)
-    daily = calc.expand_daily(logs, cfg.get("alloc_mode", "spread"), db.charger_caps())
+    daily = calc.expand_daily(logs, cfg.get("alloc_mode", "spread"), db.day_caps())
     ref = dt.date(year, 12, 31)
     tr_m = calc.trend(daily, eq, "월", ref, 12, annual, cutoff, eq_all)
     tr_q = calc.trend(daily, eq, "분기", ref, 4, annual, cutoff, eq_all)

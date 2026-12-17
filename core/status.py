@@ -207,7 +207,7 @@ def to_excel(rws: list[dict], logs: pd.DataFrame, eq: pd.DataFrame, year: int, t
     if not lg.empty:
         lg["end_date"] = lg["end_date"].fillna(lg["start_date"])
         lg = lg[(lg["start_date"] <= pd.Timestamp(ye)) & (lg["end_date"] >= pd.Timestamp(ys))]
-    daily = calc.expand_daily(lg, cfg.get("alloc_mode", "spread"), db.charger_caps()) if not lg.empty else None
+    daily = calc.expand_daily(lg, cfg.get("alloc_mode", "spread"), db.day_caps()) if not lg.empty else None
     by_log: dict[tuple[int, dt.date], float] = {}
     if daily is not None and len(daily):
         dd = daily[(daily["day"] >= pd.Timestamp(ys)) & (daily["day"] <= pd.Timestamp(cutoff))]

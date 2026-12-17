@@ -65,7 +65,7 @@ def test_now_next_prefers_running_then_upcoming():
 
 
 def test_excel_same_format_as_test_part_file_and_hours_match_kpi(monkeypatch):
-    monkeypatch.setattr(db, "charger_caps", lambda: {})
+    monkeypatch.setattr(db, "day_caps", lambda eq=None: {})
     monkeypatch.setattr(db, "charger_family", lambda eq, ch=None: set())
     logs, eq = _logs(), _eq()
     ys, ye, today = D(2026, 1, 1), D(2026, 12, 31), D(2026, 11, 21)
