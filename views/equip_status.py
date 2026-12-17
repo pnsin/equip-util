@@ -19,6 +19,7 @@ from core.status import CHARGER, GROUP_LABEL, GROUPS
 from ui_style import BAR_INNER, company_bar_colors, page_header, zoom_css, zoom_toggle
 from views import charger_board
 from views.calendar_entry import CATS
+from views.common import ACCENT, soft_pills
 from views.entry_grid import is_inner, legend_html, month_colors
 
 # 2026-11-23 사용자: 표처럼 칸이 많고 '일정 없는 장비' 줄이 구분마다 반복돼 보기 안 좋음 → A안 (타임라인 정리형)
@@ -46,9 +47,7 @@ WIDE_CSS = """<style>
 .st-key-es_head .ph2::after {display: none;}
 .st-key-es_head::after {content: ''; position: absolute; left: 0; bottom: -1px; width: 120px; height: 2px; background: linear-gradient(90deg, #D97757, transparent);}
 @media (min-width: 641px) {
-  .st-key-es_cat [data-testid="stButtonGroup"] > div:has(> button) {grid-auto-columns: 92px !important;}
-  .st-key-es_cat [data-testid="stButtonGroup"] button {padding: 0 4px !important;}
-  .st-key-es_cat [data-testid="stButtonGroup"] button p {font-size: .82rem;}
+  .st-key-es_cat [data-testid="stButtonGroup"] > div:has(> button) {grid-auto-columns: 116px !important;}  /* 2026-12-17 색 점이 붙어 92 → 116 */
 }
 </style>"""
 
@@ -654,12 +653,15 @@ def render() -> None:
         want = st.segmented_control("구분", ["전체"] + GROUPS, key="es_cat",
                                     default=None if "es_cat" in st.session_state else "전체",
                                     format_func=lambda g: GROUP_LABEL.get(g, g), label_visibility="collapsed") or "전체"
+        # 2026-12-17 사용자: 장비 정보 센터 버튼과 같은 모양 (색 점 = 아래 표의 구분 색)
+        soft_pills(".st-key-es_cat", [ACCENT] + [CATS[g][::-1] for g in GROUPS], phone_cols=3)
         st.space("stretch")
         # 기간 고르기 · 넘기기 (충방전기도 같은 타임라인, 2026-11-23)
         if st.session_state.get("es_span") not in (None, *SPANS):
             st.session_state.pop("es_span")
         st.segmented_control("기간", list(SPANS), key="es_span", default=None if "es_span" in st.session_state else "1달",
                              label_visibility="collapsed", on_change=lambda: st.session_state.update(es_shift=0))
+        soft_pills(".st-key-es_span", width=64)  # 같은 줄 기간 버튼도 같은 모양
         with st.container(key="es_nav", horizontal=True, gap="xsmall", width="content"):
             st.button("", icon=":material/chevron_left:", key="es_prev", on_click=_move, args=(-1,), help="앞 기간")
             st.button("오늘", key="es_today", on_click=_move, args=(0,))

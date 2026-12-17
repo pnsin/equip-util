@@ -362,6 +362,8 @@ def render_new() -> None:
         form = st.segmented_control("양식", list(FORMS), default=d["form"], key=f"q_form_{ver}",
                                     format_func=lambda f: f"{f}파트",  # 2026-12-11 사용자: 제조파트·시험파트, 알약 모양
                                     label_visibility="collapsed") or d["form"]
+        from views.common import soft_pills
+        soft_pills(f".st-key-q_form_{ver}")  # 2026-12-17 사용자: 장비 정보 센터 버튼과 같은 모양
         saved = db.load_quotes()
         labels = {f"{r['no']} · {r['company']}": r for r in saved.to_dict("records")}
         # 2026-12-01 노신: 목록에서 고르면 바로 그 견적서가 열림 (열기 버튼 없음)

@@ -219,7 +219,10 @@ def _gallery(eq: pd.DataFrame, info: dict) -> None:
 
     q = ""  # 2026-11-10 장비가 많지 않아 검색칸 없앰
     with st.container(horizontal=True, vertical_alignment="center"):  # 센터 고르기와 카드/목록을 한 줄에
-        center = common.center_pick("info_center")
+        # 2026-12-17 사용자: 장비 정보처럼 색 점 + 대수, 기타가 0이면 버튼 없앰
+        _cen = db.equip_centers(eq)
+        center = common.center_pick("info_center", counts=common.center_counts(
+            eq.loc[eq["depth"] == 0, "id"].astype(int).map(_cen).tolist()))
         st.space("stretch")
         view = st.segmented_control("보기", ["카드", "목록"], default="카드", key="info_view",
                                     label_visibility="collapsed") or "카드"
