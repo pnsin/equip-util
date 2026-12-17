@@ -110,7 +110,7 @@ def render() -> None:
         eqc = db.equip_centers(eq)
         yr_rows = df[df["year"] == year]
         center = center_pick("maint_center", counts=center_counts(
-            [eqc.get(int(e)) if pd.notna(e) else "" for e in yr_rows["equip_id"]]))
+            [eqc.get(int(e)) if pd.notna(e) else "" for e in yr_rows["equip_id"]]), unit="건")
         # 2026-12-17 센터 버튼 한 줄 정식 이름 → 오른쪽 도구 묶음은 한 덩어리로 (자리가 모자라면 묶음째 다음 줄 오른쪽)
         with st.container(key="tools_r_maint", horizontal=True, vertical_alignment="center", width="content"):
             q = st.text_input("검색", placeholder="장비·고장·업체로 찾기", key="maint_q",

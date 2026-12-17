@@ -15,12 +15,18 @@ import pandas as pd
 import streamlit as st
 
 from core import calc, db, status
-from core.status import CHARGER, GROUP_LABEL, GROUPS
 from ui_style import BAR_INNER, company_bar_colors, page_header, zoom_css, zoom_toggle
 from views import charger_board
-from views.calendar_entry import CATS
 from views.common import ACCENT, soft_pills
-from views.entry_grid import is_inner, legend_html, month_colors
+from views.entry_grid import GROUPS as BOARD, GROUP_PAIR, equip_groups, is_inner, legend_html, month_colors
+
+# 2026-12-17 사용자: 구분 버튼을 장비 사용 등록과 똑같이 (시험(환경)/시험(충방전)/제조(오창)/제조(문백)/분석, 맨 앞 '전체'는 그대로)
+CHG = "시험(충방전)"
+
+
+def _gc(g: str) -> str:
+    """구분 색 (장비 사용 등록 구분 버튼과 같은 색)."""
+    return GROUP_PAIR.get(g, ("#3F3D38", "#EAE8E3"))[0]
 
 # 2026-11-23 사용자: 표처럼 칸이 많고 '일정 없는 장비' 줄이 구분마다 반복돼 보기 안 좋음 → A안 (타임라인 정리형)
 # 장비 이름 칸 하나 + 기간 막대 (업체는 막대 안, 날짜는 옆), 기간 1주/1달 + ‹ 오늘 ›, 일정 없는 장비는 맨 아래 한 상자.
@@ -41,13 +47,15 @@ WIDE_CSS = """<style>
   .st-key-es_dl button {height: 40px; font-weight: 700; padding: 0 8px;}
   .st-key-es_nav {flex-wrap: nowrap !important; width: auto !important;}
   .st-key-es_top {gap: 10px !important;}
+  /* 2026-12-17 구분 버튼이 여섯 개(대수 포함)라 줄이 넘치면 센터·엑셀은 다음 줄 오른쪽 끝으로 */
+  .st-key-es_top > div:has(.st-key-cb_center), .st-key-es_top > .st-key-cb_center {margin-left: auto;}
 }
 .st-key-es_head {position: relative; border-bottom: 1px solid #DCD8CE; margin-bottom: 18px; padding-bottom: 12px;}
 .st-key-es_head .ph2 {border-bottom: none; margin-bottom: 0;}
 .st-key-es_head .ph2::after {display: none;}
 .st-key-es_head::after {content: ''; position: absolute; left: 0; bottom: -1px; width: 120px; height: 2px; background: linear-gradient(90deg, #D97757, transparent);}
 @media (min-width: 641px) {
-  .st-key-es_cat [data-testid="stButtonGroup"] > div:has(> button) {grid-auto-columns: 116px !important;}  /* 2026-12-17 색 점이 붙어 92 → 116 */
+  .st-key-es_cat [data-testid="stButtonGroup"] > div:has(> button) {grid-auto-columns: 140px !important;}  /* 2026-12-17 색 점 + 대수가 붙어 92 → 140 */
 }
 </style>"""
 
@@ -395,7 +403,7 @@ def _device_board(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
     w0, w1, md = window(today)
     span = (w1 - w0).days + 1
     bk = status.bars(logs, w0, w1)
-    rws = status.rows(eq, groups, bk, w0, w1, want, center)
+    rws = status.rows(eq, groups, bk, w0, w1, want, center, glist=BOARD)
     if not rws:
         st.markdown("<div class='tl2' style='padding:28px;text-align:center;color:#55514A'>이 구분·센터에 장비가 없어요.</div>",
                     unsafe_allow_html=True)
@@ -423,7 +431,7 @@ def _device_board(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
         return "now" if "now" in ss else ("soon" if "soon" in ss else "")
 
     out, idle = [], {}
-    secs = GROUPS if want == "전체" else [want]
+    secs = BOARD if want == "전체" else [want]
     for sec in secs:
         roots = [rt for rt, xs in fam.items() if xs[0]["group"] == sec]
         if not roots:
@@ -434,7 +442,7 @@ def _device_board(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
             continue
         n_now = sum(1 for rt in roots if dot(fam_bars[rt]) == "now")
         n_soon = sum(1 for rt in roots if dot(fam_bars[rt]) == "soon")
-        out.append(f"<div class='grpw{'' if out else ' first'}' style='--gc:{CATS[sec][1]}'><div class='grp'><i style='background:{CATS[sec][1]}'></i>{GROUP_LABEL[sec]}"
+        out.append(f"<div class='grpw{'' if out else ' first'}' style='--gc:{_gc(sec)}'><div class='grp'><i style='background:{_gc(sec)}'></i>{sec}"
                    f"<span>오늘 <em>{n_now}</em> · 예정 <em>{n_soon}</em> · 전체 {len(roots)}대</span></div></div>")
         for rt in busy:
             xs = fam[rt]
@@ -443,7 +451,7 @@ def _device_board(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
             nk = n_kids.get(rt, 0)
             sub = " · ".join(x for x in (head["center"], f"세부 {nk}" if nk else "") if x)
             bars, h = lane_html(own, 14)
-            out.append(f"<div class='r dv{'' if own else ' nob'}' style='--gc:{CATS[sec][1]}'><div class='nm' title='{html.escape(head['full'])}'>"
+            out.append(f"<div class='r dv{'' if own else ' nob'}' style='--gc:{_gc(sec)}'><div class='nm' title='{html.escape(head['full'])}'>"
                        f"<b><span class='sd d-{dot(fam_bars[rt])}'></span>{html.escape(head['name'])}</b><small>{html.escape(sub)}</small></div>"
                        f"<div class='ln' style='min-height:{h}px'>{bars}</div></div>")
             for x in xs[1:]:
@@ -451,7 +459,7 @@ def _device_board(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
                 if not bs:  # 이 기간에 실적이 없는 세부장비는 줄을 만들지 않음 (세부 n 으로만)
                     continue
                 bars, h = lane_html(bs)
-                out.append(f"<div class='r dv kid' style='--gc:{CATS[sec][1]};--dp:{max(x['depth'] - 1, 0)}'><div class='nm' title='{html.escape(x['full'])}'>"
+                out.append(f"<div class='r dv kid' style='--gc:{_gc(sec)};--dp:{max(x['depth'] - 1, 0)}'><div class='nm' title='{html.escape(x['full'])}'>"
                            f"<b>{html.escape(x['name'])}</b></div><div class='ln' style='min-height:{h}px'>{bars}</div></div>")
     st.markdown(
         f"<div class='tl2 vis' style='--nw:{NAME_W}px;--n:{len(_vdays(w0, w1))};--md:{md}px'><div class='tl2-in'>"
@@ -461,7 +469,7 @@ def _device_board(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
 
     n_idle = sum(len(v) for v in idle.values())
     if n_idle:
-        ig = "".join(f"<div class='k'><i style='background:{CATS[g][1]}'></i>{GROUP_LABEL[g]}</div><div class='chips'>"
+        ig = "".join(f"<div class='k'><i style='background:{_gc(g)}'></i>{g}</div><div class='chips'>"
                      + "".join(f"<span class='chip' title='{html.escape(r['full'])}'>{html.escape(r['name'])}</span>" for r in rs)
                      + "</div>" for g, rs in idle.items() if rs)
         st.markdown(f"<details class='es-idle'><summary>이 기간 일정 없는 장비 <span>{n_idle}대</span><em></em></summary>"
@@ -520,7 +528,7 @@ def _charger_board(center: str, all_open: bool, today: dt.date) -> None:
         total = int(sum(int(r["ch_count"] or 0) for r in rs))
         used = int(sum(int(r["used"] or 0) for r in rs))
         pct = f" · {used / total:.0%}" if total else ""
-        out.append(f"<div class='grpw{'' if out else ' first'}' style='--gc:{CATS[CHARGER][1]}'><div class='grp'><i style='background:{CATS[CHARGER][1]}'></i>{html.escape(cen)}"
+        out.append(f"<div class='grpw{'' if out else ' first'}' style='--gc:{_gc(CHG)}'><div class='grp'><i style='background:{_gc(CHG)}'></i>{html.escape(cen)}"
                    f"<span>오늘 사용 <em>{used}</em> / {total} ch{pct}</span></div></div>")
         for u in busy:
             urs = [r for r in rs if r["unit"] == u]
@@ -560,7 +568,7 @@ def _charger_board(center: str, all_open: bool, today: dt.date) -> None:
     if out:
         st.markdown(
             "<style>" + "".join(show_css) + "</style>"
-            f"<div class='tl2{' all' if all_open else ''} vis' style='--gc:{CATS[CHARGER][1]};--nw:{NAME_W}px;--n:{len(_vdays(w0, w1))};--md:{md}px'><div class='tl2-in'>"
+            f"<div class='tl2{' all' if all_open else ''} vis' style='--gc:{_gc(CHG)};--nw:{NAME_W}px;--n:{len(_vdays(w0, w1))};--md:{md}px'><div class='tl2-in'>"
             f"<div class='cols'>{''.join(cols)}</div>"
             f"<div class='r hd'><div class='nm mo'>{_months(w0, w1)}</div><div class='ln'>{''.join(hd)}</div></div>"
             + "".join(out) + "</div></div>", unsafe_allow_html=True)
@@ -572,7 +580,7 @@ def _charger_board(center: str, all_open: bool, today: dt.date) -> None:
             by_cen.setdefault(cen, []).append(
                 f"<span class='chip' title='{html.escape(u)}'>{html.escape(charger_board._short(u))}"
                 + (f" <small>{html.escape(spec)}</small>" if spec else "") + "</span>")
-        ig = "".join(f"<div class='k'><i style='background:{CATS[CHARGER][1]}'></i>{html.escape(c)}</div>"
+        ig = "".join(f"<div class='k'><i style='background:{_gc(CHG)}'></i>{html.escape(c)}</div>"
                      f"<div class='chips'>{''.join(v)}</div>" for c, v in by_cen.items())
         st.markdown(f"<details class='es-idle'><summary>이 기간 예약 없는 충방전기 <span>{len(idle)}대 · {n_ch} ch</span><em></em>"
                     f"</summary><div class='ig'>{ig}</div></details>", unsafe_allow_html=True)
@@ -616,10 +624,10 @@ def _excel(want: str, center: str) -> bytes:
     today = dt.date.today()
     ys, ye = dt.date(today.year, 1, 1), dt.date(today.year, 12, 31)
     eq, logs = db.load_equipment(), db.load_logs()
-    groups = status.device_group(eq, db.load_channels())
-    rws = status.rows(eq, groups, status.bars(logs, ys, ye), ys, ye, want, center, busy_first=False)
-    title = "장비 가동 현황 · " + GROUP_LABEL.get(want, "전체") + (f" · {center}" if center != "전체" else "")
-    extra = charger_board.excel_bytes(center) if want in ("전체", CHARGER) else None
+    groups = equip_groups(eq)
+    rws = status.rows(eq, groups, status.bars(logs, ys, ye), ys, ye, want, center, busy_first=False, glist=BOARD)
+    title = "장비 가동 현황 · " + want + (f" · {center}" if center != "전체" else "")
+    extra = charger_board.excel_bytes(center) if want in ("전체", CHG) else None
     return status.to_excel(rws, logs, eq, today.year, today, db.get_settings(), title, extra)
 
 
@@ -641,7 +649,7 @@ def render() -> None:
     today = dt.date.today()
     eq = db.load_equipment()
     logs = db.load_logs()
-    groups = status.device_group(eq, db.load_channels())
+    groups = equip_groups(eq)
     _w0, _w1, _ = window(today)
     st.session_state["_es_cmap"] = month_colors(logs, _w0, _w1)  # 업체 색표 (사용 등록 표와 같은 달 기준)
     cens = set(db.equip_centers(eq).values())
@@ -650,11 +658,21 @@ def render() -> None:
     # 2026-11-21 사용자: 버튼 두 줄이 복잡 → 한 줄 (센터는 작은 선택 칸, 엑셀은 아이콘)
     # 2026-11-23 사용자: 구분 버튼은 시험(환경) / 시험(충방전) / 제조 / 분석 그대로
     with st.container(key="es_top", horizontal=True, gap="small", vertical_alignment="center"):
-        want = st.segmented_control("구분", ["전체"] + GROUPS, key="es_cat",
+        # 2026-12-17 사용자: 다른 화면처럼 버튼에 대수 (= 아래 구분 제목의 '전체 n대', 고른 센터 기준)
+        _bk = status.bars(logs, _w0, _w1)
+        _roots: dict[str, set] = {}
+        for r in status.rows(eq, groups, _bk, _w0, _w1, "전체", st.session_state.get("cb_center") or "전체", glist=BOARD):
+            _roots.setdefault(r["group"], set()).add(r["root"])
+        n_grp = {g: len(_roots.get(g, ())) for g in BOARD}
+        n_grp["전체"] = sum(n_grp.values())
+        if st.session_state.get("es_cat") not in (None, "전체", *BOARD):  # 예전 구분 이름(시험·제조 등)이 남아 있으면 전체로
+            st.session_state.pop("es_cat")
+        want = st.segmented_control("구분", ["전체"] + BOARD, key="es_cat",
                                     default=None if "es_cat" in st.session_state else "전체",
-                                    format_func=lambda g: GROUP_LABEL.get(g, g), label_visibility="collapsed") or "전체"
+                                    format_func=lambda g: f"{g} {n_grp.get(g, 0)}대",
+                                    label_visibility="collapsed") or "전체"
         # 2026-12-17 사용자: 장비 정보 센터 버튼과 같은 모양 (색 점 = 아래 표의 구분 색)
-        soft_pills(".st-key-es_cat", [ACCENT] + [CATS[g][::-1] for g in GROUPS], phone_cols=3)
+        soft_pills(".st-key-es_cat", [ACCENT] + [GROUP_PAIR[g] for g in BOARD], phone_cols=3)
         st.space("stretch")
         # 기간 고르기 · 넘기기 (충방전기도 같은 타임라인, 2026-11-23)
         if st.session_state.get("es_span") not in (None, *SPANS):
@@ -669,7 +687,7 @@ def render() -> None:
         # 2026-12-11 사용자: 아이콘 → '엑셀로 내려받기' 글자 버튼, 센터 칸과 같은 크기(146px, 한 줄에 들어가게)
         center = st.selectbox("센터", ["전체"] + order, key="cb_center",
                               label_visibility="collapsed", width=146) or "전체"
-        tag = GROUP_LABEL.get(want, "전체").replace("(", "_").replace(")", "")
+        tag = want.replace("(", "_").replace(")", "")
         st.download_button("엑셀로 내려받기", lambda want=want, center=center: _excel(want, center),
                            icon=":material/download:", key="es_dl", help="시험파트 가동률 파일 형식", width=146,
                            file_name=f"{today.year}_장비 가동률_{tag}_{today:%y%m%d}.xlsx",
@@ -681,7 +699,7 @@ def render() -> None:
     # st.html(스타일만) = 화면에 빈 줄을 만들지 않음 (2026-12-14 사용자: 버튼 줄과 표 사이 빈 공간 줄이기)
     st.html("<style>@media (min-width:641px){.tl2,.es-idle,.es-leg{zoom:%s}}</style>" % ("1" if big else ".9"))
 
-    if want == CHARGER:
+    if want == CHG:
         with st.container(key="es_chg", horizontal=True, gap="small", vertical_alignment="center"):
             all_open = st.toggle("채널 모두 펼치기", key="cb_all")
         _charger_board(center, all_open, today)
@@ -692,7 +710,7 @@ def render() -> None:
 def render_chargers() -> None:
     """예전 주소 /chargers: 장비 가동 현황의 시험(충방전)으로."""
     from views import common
-    st.session_state.es_cat = CHARGER
+    st.session_state.es_cat = CHG
     if "status" in common.PAGES:
         st.switch_page(common.PAGES["status"])
     render()

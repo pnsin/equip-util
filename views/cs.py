@@ -405,7 +405,7 @@ def render() -> None:
         n_cat = {"전체": len(df), **{c: int((df["category"] == c).sum()) for c in cs.CATS}}
         with st.container(key="cs_catbox", width="content"):  # 장비 사용 등록 구분 버튼처럼 색 점 + 건수
             cat = st.segmented_control("구분", ["전체"] + cs.CATS, default="전체", key="cs_cat",
-                                       format_func=lambda c: f"{c} {n_cat.get(c, 0)}",
+                                       format_func=lambda c: f"{c} {n_cat.get(c, 0)}건",
                                        label_visibility="collapsed") or "전체"
         from views.common import dot_pills
         dot_pills(".st-key-cs_catbox", [("#C2410C", "#FCE7DD"), ("#2C5470", "#E3EEF5"), ("#92400E", "#FEF3C7")])

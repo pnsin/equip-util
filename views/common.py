@@ -184,7 +184,7 @@ CENTER_COLORS = ["#C2410C", "#1E4D3B", "#8A2E5A", "#4C3575", "#55514A"]  # 전�
 CENTER_BGS = ["#FCE7DD", "#E6F2EC", "#F6E3EC", "#EFEBF8", "#EEEBE5"]
 
 
-def center_pick(key: str, counts: dict | None = None) -> str | None:
+def center_pick(key: str, counts: dict | None = None, unit: str = "대") -> str | None:
     """전체 / 센터 셋 중 고르기. 전체면 None.
 
     counts={센터이름|'전체'|'기타': 건수} 를 주면 장비 사용 등록 구분 버튼처럼 '● 이름 n' (색 점 + 건수, 2026-12-15 사용자).
@@ -199,7 +199,8 @@ def center_pick(key: str, counts: dict | None = None) -> str | None:
         brk = {c: c.replace("안전성평가", "안전성\u200b평가").replace("지원센터", "\u200b지원센터") for c in db.CENTERS}
 
         def fmt(x):  # 2026-12-17 사용자: 건수를 붙일 때도 정식 이름, 두 줄은 예쁘지 않아 한 줄로 (예: ● 배터리제조검증지원센터 26)
-            return f"{x} {counts.get(x, 0)}" if counts is not None else brk.get(x, x)
+            # 2026-12-17 사용자: 숫자 뒤 단위도 모든 화면 같게 (장비 = 대, 기록 = 건)
+            return f"{x} {counts.get(x, 0)}{unit}" if counts is not None else brk.get(x, x)
         c = st.segmented_control("센터", opts, default="전체", key=key, format_func=fmt, label_visibility="collapsed")
     if counts is not None:  # 색 점 + 고른 버튼은 그 색 바탕 (장비 사용 등록 구분 버튼과 같은 모양)
         dot_pills(f".st-key-cpk_{key}", list(zip(CENTER_COLORS, CENTER_BGS)), equal=True)

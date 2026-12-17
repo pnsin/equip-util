@@ -931,7 +931,7 @@ def group_row(eq: pd.DataFrame, month: dt.date, right) -> tuple[str, object]:
         if st.session_state.get("eg_grp") not in opts:
             st.session_state.pop("eg_grp", None)
         g = st.pills("구분", opts, default=st.session_state.get("eg_last", GROUPS[0]), key="eg_grp",
-                     label_visibility="collapsed", format_func=lambda x: f"{x}  {cnt.get(x, 0)}대")
+                     label_visibility="collapsed", format_func=lambda x: f"{x} {cnt.get(x, 0)}대")
         g = g or st.session_state.get("eg_last", GROUPS[0])
         st.session_state["eg_last"] = g
         # 2026-12-07 사용자: 스위치 두 개는 버튼 줄과 가로 가운데 맞춤, 맨 오른쪽으로
