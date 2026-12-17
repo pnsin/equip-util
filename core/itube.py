@@ -270,6 +270,76 @@ def merge_periods(records: list[dict], same_day_hours: bool = False) -> list[dic
     return out
 
 
+def merge_safe(rows: list[dict]) -> list[dict]:
+    """날짜별 줄을 가능한 한 기간 한 줄로 합치되, i-Tube 가 기간 줄을 평일마다 고르게 나눠 봐도
+    주장비 하루 최대(day_limit, 보통 8시간)를 넘지 않을 때만 합침 (2026-12-17 사용자: "이전처럼 한 줄로").
+
+    합치는 조건은 merge_periods 와 같음 (같은 내용, 같은 달, 날짜가 이어짐 · 사이 주말·공휴일만 OK) + 위 하루 최대 검사.
+    """
+    if not rows:
+        return rows
+    years = {r["start_date"].year for r in rows}
+    off = calc.kr_holidays(years | {y + 1 for y in years})
+
+    def workdays(a: dt.date, b: dt.date) -> list[dt.date]:
+        days = [a + dt.timedelta(k) for k in range((b - a).days + 1)]
+        return [d for d in days if d.weekday() < 5 and d not in off] or days
+
+    def rest_only(a: dt.date, b: dt.date) -> bool:
+        d = a + dt.timedelta(days=1)
+        while d < b:
+            if d.weekday() < 5 and d not in off:
+                return False
+            d += dt.timedelta(days=1)
+        return True
+
+    dev = lambda r: (to_str(r.get("equip_code")), to_str(r.get("equip_name")))  # noqa: E731
+    load: dict[tuple, float] = {}
+    runs = []
+    for r in rows:
+        run = dict(r, _s=r["start_date"], _e=r["end_date"])
+        run["_wd"] = workdays(run["_s"], run["_e"])
+        for d in run["_wd"]:
+            load[dev(r) + (d,)] = load.get(dev(r) + (d,), 0.0) + float(run["hours"]) / len(run["_wd"])
+        runs.append(run)
+    groups: dict[tuple, list[dict]] = {}
+    for r in runs:
+        groups.setdefault(dev(r) + tuple(_cell_value(k, r) for k in KEYS if k not in _SUM_KEYS), []).append(r)
+    out = []
+    for g in groups.values():
+        g.sort(key=lambda r: r["_s"])
+        cur = None
+        for r in g:
+            ok = (cur is not None and (r["_s"].year, r["_s"].month) == (cur["_s"].year, cur["_s"].month)
+                  and (r["_e"].year, r["_e"].month) == (cur["_s"].year, cur["_s"].month)
+                  and (r["_s"] <= cur["_e"] + dt.timedelta(days=1) or rest_only(cur["_e"], r["_s"])))
+            if ok:
+                wd = workdays(cur["_s"], max(cur["_e"], r["_e"]))
+                h = float(cur["hours"]) + float(r["hours"])
+                lim = (to_num(r.get("day_limit")) or 8.0) + 1e-9
+                old = {}
+                for x in (cur, r):
+                    for d in x["_wd"]:
+                        old[d] = old.get(d, 0.0) + float(x["hours"]) / len(x["_wd"])
+                ok = all(load.get(dev(r) + (d,), 0.0) - old.get(d, 0.0) + h / len(wd) <= lim for d in wd)
+            if ok:
+                for d, v in old.items():
+                    load[dev(r) + (d,)] -= v
+                for d in wd:
+                    load[dev(r) + (d,)] = load.get(dev(r) + (d,), 0.0) + h / len(wd)
+                cur["_e"], cur["_wd"], cur["hours"] = max(cur["_e"], r["_e"]), wd, h
+                cur["fee"] = (to_num(cur.get("fee"), 0) or 0) + (to_num(r.get("fee"), 0) or 0)
+                cur["samples"] = max(to_num(cur.get("samples"), 1) or 1, to_num(r.get("samples"), 1) or 1)
+                continue
+            cur = r
+            out.append(cur)
+    for r in out:
+        r["start_date"], r["end_date"] = r.pop("_s"), r.pop("_e")
+        r.pop("_wd", None)
+    out.sort(key=lambda r: (r["start_date"], to_str(r.get("equip_name"))))
+    return out
+
+
 def split_days(records: list[dict], daily: pd.DataFrame) -> list[dict]:
     """실적을 날짜별 줄로 나누고 사용시간 = 가동률(KPI)과 같은 그날 몫 (2026-12-17).
 
@@ -384,7 +454,7 @@ def prepare(records: list[dict], history: list[dict] | None = None, daily: pd.Da
     known = known_details(list(history or []) + list(records))
     rows = [_fill_defaults(r, known) for r in split_days(records, daily)]
     if daily is not None:  # 날짜별 정수 시간 → 하루 시간이 같은 날끼리만 기간 한 줄로
-        out = merge_periods(_round_days(rows), same_day_hours=True)
+        out = merge_safe(_round_days(rows))
         for r in out:
             r.pop("_solo", None)
             r["hours"] = int(round(to_num(r.get("hours"), 0) or 0))
