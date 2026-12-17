@@ -259,10 +259,26 @@ def _text_px(t: str, wide: float = 12.5, narrow: float = 7.0) -> float:
     return sum(wide if ord(ch) > 0x2E80 else narrow for ch in t)
 
 
+def _two_lines(t: str, px: float) -> float:
+    """낱말 단위로 두 줄로 나눌 때 더 긴 줄의 폭 (글자 폭 어림 × px/12.5)."""
+    w = t.split()
+    if len(w) < 2:
+        return _text_px(t) * px / 12.5
+    return min(max(_text_px(" ".join(w[:k])), _text_px(" ".join(w[k:]))) for k in range(1, len(w))) * px / 12.5
+
+
+def grp_width(rows: list[dict]) -> int:
+    """주장비 칸 너비 = 가장 긴 주장비 이름이 두 줄 안에 들어가게 (최소 GRP_W, 최대 140px).
+    2026-12-17 사용자: 좁은 칸에 이름이 3~4줄로 쌓여 줄 높이가 제각각이던 것 고침."""
+    need = max((_two_lines(r["parent"], 11.5) for r in rows if r["parent"]), default=0)
+    return int(min(140, max(GRP_W, need + 16)))
+
+
 def _dev_width(rows: list[dict]) -> int:
     """장비 칸 너비 = 이 표에서 가장 긴 이름에 맞춤 (2026-11-24 사용자: 칸이 너무 넓은 곳은 줄이기).
     괄호(사양)는 아랫줄이라 따로 잼. 너무 긴 이름은 줄바꿈 (최대 230px)."""
     has_grp = any(r["parent"] for r in rows)
+    gw = grp_width(rows)
     need = 0.0
     for r in rows:
         n = r["name"]
@@ -270,9 +286,14 @@ def _dev_width(rows: list[dict]) -> int:
         main, spec = (n[:i].rstrip(), n[i:]) if i > 0 else (n, "")
         w = max(_text_px(main), _text_px(spec, 11, 6.2))
         if has_grp and not r["parent"]:  # 주장비 칸까지 합친 줄은 그만큼 덜 필요
-            w -= GRP_W
+            w -= gw
         need = max(need, w)
     return int(min(230, max(110, need + 24)))
+
+
+def is_tall(rows: list[dict]) -> bool:
+    """두 줄짜리 이름(괄호 사양 또는 주장비 칸)이 있는 표 → 모든 줄을 같은 높이(34px)로."""
+    return any(r["parent"] or "(" in r["name"] for r in rows)
 
 
 def _name_html(name: str) -> str:
@@ -292,7 +313,7 @@ def to_html(data: dict, today: dt.date, sel: dict | None) -> str:
         return "<div class='eg-empty'>이 구분에는 이번 달에 보일 장비가 없어요.</div>"
     # 2026-11-24 사용자: 같은 주장비 아래 세부장비는 왼쪽에 주장비 이름을 한 번만(셀 병합), 오른쪽에 장비 이름
     has_grp = any(r["parent"] for r in rows)
-    h = ["<div class='eg-scroll'><table class='eg" + (" has-grp" if has_grp else "")
+    h = ["<div class='eg-scroll'><table class='eg" + (" has-grp" if has_grp else "") + (" tall" if is_tall(rows) else "")
          + "'><colgroup><col class='c-sec'>" + ("<col class='c-grp'>" if has_grp else "") + "<col class='c-dev'>"]
     h += ["<col>" for _ in days]
     h.append("</colgroup><thead><tr class='wkr'><th class='sec' rowspan='2'>구분</th>"
@@ -432,7 +453,7 @@ table.eg{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%
 .eg tbody td.sel{box-shadow:inset 0 0 0 2px #D97757}
 .cell{position:absolute;inset:2px;border-radius:5px;display:flex;flex-direction:column;align-items:center;justify-content:center;
   line-height:1.15;cursor:pointer;color:#191918;overflow:hidden}
-.cell b{font-size:12px}.cell span{font-size:9px;letter-spacing:-.2px;opacity:.92;white-space:nowrap}
+.cell b{font-size:12px}.cell span{font-size:9.5px;letter-spacing:-.2px;opacity:.92;white-space:nowrap}
 .bar{position:absolute;top:3px;bottom:3px;left:2px;right:2px;border-radius:6px;border-left:3px solid;display:flex;align-items:center;
   gap:6px;padding:0 8px;font-size:12px;white-space:nowrap;overflow:hidden;cursor:pointer;color:#191918}
 .bar.cl{border-top-left-radius:0;border-bottom-left-radius:0}.bar.cr{border-top-right-radius:0;border-bottom-right-radius:0}
@@ -470,8 +491,10 @@ table.eg{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%
 .eg-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .eg-note{font-size:12px;color:#736F66}
 /* 2026-12-15 사용자: 장비 가동 현황 표와 같은 크기로 조금 작게 (줄 43 → 40px, 글씨 14 → 13) */
-/* 2026-12-17 사용자 세 번째: 같은 비율로 약 10% 더 (줄 36 → 32px, 글씨 1px↓) */
-@media (min-width:641px){.eg-root.big .eg th,.eg-root.big .eg td{height:32px}.eg-root.big .eg thead tr.dtr th{height:29px;top:16px}.eg-root.big .eg thead tr.wkr th.wkl{height:16px}.eg-root.big .eg td.dev{font-size:11px}.eg-root.big .eg td.sec,.eg-root.big .eg td.grp{font-size:10.5px}.eg-root.big .eg thead th{font-size:11px}.eg-root.big .cell b{font-size:11px}.eg-root.big .cell span{font-size:8.5px}.eg-root.big .bar{font-size:10px}.eg-root.big .cell{inset:2px}}
+/* 2026-12-17 사용자 세 번째: 같은 비율로 약 10% 더 (줄 36 → 32px). 같은 날 저녁 사용자: '글자가 잘 안 보임' → 글씨는 12-15 크기로 되돌림
+   (장비 12.5·구분 11.5·날짜 12·시간 12.5·업체 10px). 두 줄 이름(사양·주장비)이 있는 표는 모든 줄 34px 로 같게 (.tall) */
+@media (min-width:641px){.eg-root.big .eg th,.eg-root.big .eg td{height:32px}.eg-root.big .eg.tall tbody td{height:34px}.eg-root.big .eg thead tr.dtr th{height:29px;top:16px}.eg-root.big .eg thead tr.wkr th.wkl{height:16px}.eg-root.big .eg td.dev{font-size:12.5px}.eg-root.big .eg td.dev .nm .spec{font-size:11px}.eg-root.big .eg td.sec,.eg-root.big .eg td.grp{font-size:11.5px}.eg-root.big .eg thead th{font-size:12px}.eg-root.big .cell b{font-size:12.5px}.eg-root.big .cell span{font-size:10px}.eg-root.big .bar{font-size:11px}.eg-root.big .cell{inset:2px}}
+.eg td.dev .nm{line-height:1.2;margin:2px 0}.eg td.grp{line-height:1.2;padding:2px 6px}
 .eg-empty{padding:40px;text-align:center;color:#55514A;border:1px dashed #DCD8CE;border-radius:14px}
 @media (max-width:640px){
   .eg col.c-sec{width:26px}.eg td.sec{writing-mode:vertical-rl;padding:4px 0;font-size:10px;letter-spacing:.5px}
@@ -517,7 +540,7 @@ export default function(component) {
   if (fresh) { box.innerHTML = data.html; box.__html = data.html; }
   box.classList.toggle('big', !!data.big);  // 확대 모드 (2026-12-07)
   const t = box.querySelector('table.eg');
-  if (t) { t.style.setProperty('--ndays', data.ndays); t.style.setProperty('--minw', data.minw + 'px'); t.style.setProperty('--devw', data.devw + 'px'); }
+  if (t) { t.style.setProperty('--ndays', data.ndays); t.style.setProperty('--minw', data.minw + 'px'); t.style.setProperty('--devw', data.devw + 'px'); t.style.setProperty('--grpw', (data.grpw || 86) + 'px'); }
   // 붙여넣기·지우기를 바로 그려 둔 칸: 서버가 그 일을 마칠 때까지는 (그 사이 다른 클릭으로 표가 새로 와도) 다시 덮어 그림
   const P = W.__egPend;
   if (P && (data.done || 0) >= P.n) { W.__egPend = null; if (P.sig === data.sig) cue(P); }
@@ -986,8 +1009,14 @@ def render_grid(container, eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, mont
                 sel = {"eid": pre["eq"], "day": st.session_state.get("cal_day")}
         nd = len(data["days"])
         # 2026-12-15 사용자: 장비 가동 현황 표와 같은 폭 → 왼쪽 이름 칸들의 합 = ui_style.NAME_W (날짜 칸 폭도 같아짐)
-        devw = NAME_W - 82 - (GRP_W if any(r["parent"] for r in data["rows"]) else 0)
+        # 2026-12-17 사용자: 칸 크기가 제각각·글자가 안 보임 → 주장비 칸이 있는 표는 NAME_W 를 셋으로 나누면 장비 칸이
+        # 77px 뿐이라 이름이 5~7줄로 쌓였음. 장비·주장비 칸은 이름에 맞춘 너비 이상으로 (그만큼 날짜 칸이 조금 좁아짐)
+        rws = data["rows"]
+        hg = any(r["parent"] for r in rws)
+        grpw = grp_width(rws) if hg else 0
+        devw = max(NAME_W - 82 - grpw, _dev_width(rws))
+        left = 82 + grpw + devw
         _component()(data={"html": to_html(data, dt.date.today(), sel), "ndays": nd, "sig": f"{g}|{month:%Y-%m}|{hide}",
-                           "minw": NAME_W + nd * (36 if big else 34), "devw": devw, "big": big,
+                           "minw": left + nd * (36 if big else 34), "devw": devw, "grpw": grpw or GRP_W, "big": big,
                            "done": st.session_state.get("eg_done", 0)},
                      key="eg_grid", on_pick_change=_on_pick)
