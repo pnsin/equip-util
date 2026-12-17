@@ -1786,7 +1786,7 @@ def _tree_sort(df: pd.DataFrame) -> pd.DataFrame:
         t = i if recs[i]["code"] else t
         out.append(i)
         depth[i], root[i], itube[i] = d, r, t
-        for k in sorted(kids.get(i, []), key=key):
+        for k in _pole_first(sorted(kids.get(i, []), key=key), recs):
             walk(k, d + 1, r, t)
 
     for i in sorted(kids.get(None, []), key=key):
@@ -1797,6 +1797,22 @@ def _tree_sort(df: pd.DataFrame) -> pd.DataFrame:
     df["root_id"] = [root[i] for i in out]
     df["itube_id"] = pd.array([itube[i] for i in out], dtype="Int64")
     return df
+
+
+_POLE = re.compile(r"[(（]\s*(양극|음극)\s*[)）]")
+
+
+def _pole_first(ids: list, recs: dict) -> list:
+    """같은 상위 장비 아래 '(양극)/(음극)' 장비는 양극을 모두 먼저, 그다음 음극 (각각 원래 순서대로).
+
+    2026-12-17 사용자: 양극 믹서·코터·프레스 → 음극 믹서·코터·프레스 순서 (공정 순서는 '순서' 열 그대로).
+    양극·음극이 아닌 장비는 제자리에 두고, 양극·음극 장비가 차지하던 자리 안에서만 순서를 바꿈.
+    """
+    pole = {i: m.group(1) for i in ids if (m := _POLE.search(str(recs[i]["name"])))}
+    if len(set(pole.values())) < 2:
+        return ids
+    poles = iter([i for i in ids if pole.get(i) == "양극"] + [i for i in ids if pole.get(i) == "음극"])
+    return [next(poles) if i in pole else i for i in ids]
 
 
 def descendants(eq: pd.DataFrame) -> dict[int, list[int]]:
