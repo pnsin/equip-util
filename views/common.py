@@ -30,11 +30,14 @@ def period_picker(key: str, kinds: list[str], default_kind: str, completed: bool
                        gap="small", key=f"{key}_pp")
     LAST_ROW = row
     # 2026-12-11 사용자: 기간 단위 버튼(직접 지정·월·분기·반기·연)은 모두 같은 너비 (가장 긴 '직접 지정'에 맞춤)
+    # 2026-12-17 사용자: 모양은 장비 정보 센터 버튼과 같게 (soft_pills)
     bw = 84 if "직접 지정" in kinds else 56
-    st.html(f"<style>.st-key-{key}_kind .stButtonGroup button{{width:{bw}px !important;min-width:{bw}px !important;"
-            "justify-content:center;padding-left:0 !important;padding-right:0 !important}"
-            f"@media (max-width:640px){{.st-key-{key}_kind .stButtonGroup button{{width:{min(bw, 64)}px !important;"
-            f"min-width:{min(bw, 64)}px !important}}}}</style>")
+    soft_pills(f".st-key-{key}_kind", width=bw)
+    pw = min(bw, 62)  # 휴대폰: 다섯 개가 한 줄에 (글자 조금 작게, 좌우 여백 없이)
+    k3 = f".st-key-{key}_kind" * 3
+    st.html(f"<style>@media (max-width:640px){{{k3} [data-testid='stButtonGroup'] button{{width:{pw}px !important;"
+            f"min-width:{pw}px !important;padding:0 !important}} {k3} [data-testid='stButtonGroup'] button p"
+            f"{{font-size:.76rem !important}}}}</style>")
     with row:
         kind = st.segmented_control("기간 단위", kinds, default=default_kind, key=f"{key}_kind", label_visibility=lv) or default_kind
         if extra:
@@ -201,12 +204,79 @@ def center_pick(key: str, counts: dict | None = None) -> str | None:
     return None if c in (None, "전체") else c
 
 
+ACCENT = ("#C2410C", "#FCE7DD")  # 고른 버튼 = 연한 살구 바탕 + 진한 주황 글자 (장비 정보 센터 버튼, 2026-12-17)
+PLAIN = ("#55514A", "#FCE7DD")   # 색 구분이 없는 묶음: 글자는 차분한 회갈색, 고르면 살구 바탕 + 주황 글자
+
+
+def soft_pills(scope: str, colors: list[tuple[str, str]] | None = None, dots: bool | None = None,
+               width: int | None = None, phone_cols: int | None = None) -> None:
+    """고르기 버튼 묶음 공통 모양 (2026-12-17 사용자: 모든 고르기 버튼을 장비 정보 센터 버튼처럼).
+
+    테두리 없는 연한 살구빛 알약 · 고른 버튼은 그 색의 연한 바탕 + 진한 글자 · 한 줄 · 묶음 안 버튼은 모두 같은 너비.
+    scope = 묶음을 감싼 키 클래스 (예 '.st-key-es_cat'). colors=[(글자색, 고른 바탕색)] 버튼 순서대로 → 색 점도 붙음.
+    colors 가 없으면 모든 버튼이 PLAIN (점 없음, 고르면 ACCENT). width = 버튼 너비 고정(px),
+    phone_cols = 휴대폰에서 같은 너비 n칸 격자.
+    """
+    dots = bool(colors) if dots is None else dots
+    s = scope + scope  # 앱 전체 기본 알약 모양(ui_style)보다 앞서게
+    btn = f"{s} [data-testid='stButtonGroup'] button"
+    on = f"{btn}[aria-checked='true'], {btn}[kind*='Active']"
+    css = (f"{btn} {{border: none !important; box-shadow: none !important; background: rgba(217,119,87,0.10) !important; "
+           f"border-radius: 999px !important; min-height: 34px !important; height: 34px !important; padding: 0 10px !important; "
+           f"justify-content: center; transition: background .12s;}} "
+           f"{btn}:hover {{background: rgba(217,119,87,0.17) !important;}} "
+           f"{btn} p {{font-weight: 700 !important; font-size: .82rem !important; white-space: nowrap !important; "
+           f"line-height: 1.2 !important; letter-spacing: 0 !important; color: {PLAIN[0]} !important; opacity: .8;}} "
+           f"{on} {{background: {ACCENT[1]} !important;}} "
+           f"{btn}[aria-checked='true'] p, {btn}[kind*='Active'] p {{color: {ACCENT[0]} !important; opacity: 1;}} ")
+    if width:
+        css += f"{btn} {{width: {width}px !important; min-width: {width}px !important;}} "
+    for i, (fg, bg) in enumerate(colors or [], start=1):
+        b = f"{btn}:nth-of-type({i})"
+        css += (f"{b} p {{color: {fg} !important;}} "
+                f"{b}[aria-checked='true'], {b}[kind*='Active'] {{background: {bg} !important;}} "
+                f"{b}[aria-checked='true'] p, {b}[kind*='Active'] p {{color: {fg} !important;}} ")
+        if dots:
+            css += (f"{b} p::before {{content: ''; display: inline-block; width: .55em; height: .55em; border-radius: 50%; "
+                    f"background: {fg}; margin-right: .38em; vertical-align: .05em;}} ")
+    if phone_cols:
+        g = f"{s} [data-testid='stButtonGroup'] > div"
+        css += (f"@media (max-width: 640px) {{{s}, {s} [data-testid='stElementContainer'], {s} [data-testid='stButtonGroup'] "
+                f"{{width: 100% !important; max-width: 100% !important; flex: 1 1 100% !important;}} "
+                f"{g} {{display: grid !important; grid-template-columns: repeat({phone_cols}, minmax(0, 1fr)); gap: 5px !important; width: 100% !important;}} "
+                f"{btn} {{width: 100% !important; min-width: 0 !important; padding: 0 4px !important; justify-content: center !important;}} "
+                f"{btn} > div {{margin: 0 auto; justify-content: center;}}}} ")
+    st.html(f"<style>{css}</style>")
+
+
+def soft_tabs(scope: str, width: int = 132) -> None:
+    """st.tabs 를 soft_pills 와 같은 알약으로 (밑줄·회색 선 없이, 모두 같은 너비). 탭 동작은 그대로."""
+    s = scope + scope
+    tl = f"{s} [role='tablist']"
+    t = f"{tl} [role='tab']"
+    st.html(f"<style>{tl} {{gap: 6px !important; border-bottom: none !important; margin-bottom: .6rem;}} "
+            f"{s} .react-aria-SelectionIndicator, {s} [data-baseweb='tab-highlight'], {s} [data-baseweb='tab-border'] {{display: none !important;}} "
+            f"{s} [data-testid='stTabs'] > div:first-child, {s} [role='tablist'] {{border: none !important; box-shadow: none !important;}} "
+            f"{tl}::after, {tl}::before {{display: none !important;}} "
+            f"{t} {{border-radius: 999px !important; background: rgba(217,119,87,0.10) !important; height: 34px !important; "
+            f"width: {width}px; display: flex; align-items: center; justify-content: center; padding: 0 10px !important; border: none !important; "
+            f"cursor: pointer; transition: background .12s;}} "
+            f"{t}:hover {{background: rgba(217,119,87,0.17) !important;}} "
+            f"{t} p {{font-weight: 700 !important; font-size: .82rem !important; color: {PLAIN[0]} !important; opacity: .8; white-space: nowrap;}} "
+            f"{t}[aria-selected='true'] {{background: {ACCENT[1]} !important;}} "
+            f"{t}[aria-selected='true'] p {{color: {ACCENT[0]} !important; opacity: 1;}} "
+            f"@media (max-width: 640px) {{{tl} {{display: grid !important; grid-template-columns: 1fr 1fr;}} {t} {{width: 100%;}}}}</style>")
+
+
 def dot_pills(scope: str, colors: list[tuple[str, str]], equal: bool = False) -> None:
-    """scope 안 고르기 버튼들을 장비 사용 등록 구분 버튼처럼: 색 점 + 한 줄 글자, 고르면 그 색 바탕. colors=[(글자색, 바탕색)].
+    """색 점 + 건수 고르기 버튼 (장비 사용 등록 구분 · 센터 버튼). 모양은 soft_pills 와 같음.
 
     equal=True: 긴 이름(센터 정식 이름)도 한 줄 그대로, 버튼은 모두 가장 긴 이름에 맞춘 같은 너비 (2026-12-17 사용자).
     한 줄에 다 안 들어가는 폭에서는 글자가 아니라 버튼째 다음 줄로 (휴대폰은 한 줄에 하나씩).
     """
+    soft_pills(scope, colors)
+    if not equal:
+        return
     g = f'{scope}{scope} [data-testid="stButtonGroup"] > div'
     # 모든 버튼 = 가장 긴 '● 배터리제조검증지원센터 nnn' 한 줄 너비 (190px). 줄 안에 다 안 들어가면 버튼째 다음 줄로, 휴대폰은 한 줄에 하나씩
     css = (f"{scope}, div:has(> {scope}), {scope} [data-testid='stElementContainer'], {scope} [data-testid='stButtonGroup'] "
@@ -216,17 +286,8 @@ def dot_pills(scope: str, colors: list[tuple[str, str]], equal: bool = False) ->
            f"padding: 0 8px !important; grid-column: auto !important;}} "
            f"{g} > button p {{white-space: nowrap !important; line-height: 1.2 !important; font-size: .8rem !important; letter-spacing: 0 !important;}} "
            f"@media (max-width: 640px) {{{g} > button {{flex: 1 1 100% !important; width: 100% !important; height: 34px !important; min-height: 34px !important;}} "
-           f"{g} {{gap: 5px !important;}}}} "
-           if equal else "")
-    for i, (fg, bg) in enumerate(colors, start=1):
-        b = f'{scope} [data-testid="stButtonGroup"] button:nth-of-type({i})'
-        css += (f"{b} {{border: none !important; background: rgba(217,119,87,0.10) !important; opacity: .75; "
-                f"height: 32px !important; min-height: 32px !important;}} "
-                f"{b}[aria-checked='true'] {{background: {bg} !important; opacity: 1;}} "
-                f"{b} p {{color: {fg} !important; font-weight: 700; font-size: .8rem !important; white-space: nowrap;}} "
-                f"{b} p::before {{content: ''; display: inline-block; width: .55em; height: .55em; border-radius: 50%; "
-                f"background: {fg}; margin-right: .35em; vertical-align: .05em;}}")
-    st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
+           f"{g} {{gap: 5px !important;}}}} ")
+    st.html(f"<style>{css}</style>")
 
 
 def center_counts(centers) -> dict:

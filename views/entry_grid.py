@@ -23,8 +23,9 @@ from ui_style import BAR_INNER, BAR_OUTER, COMPANY_PALETTE, NAME_W, company_bar_
 # 2026-11-23 사용자: 문백 장비(제조 라인 + 충방전기 + 실환경모사·안전시험 챔버)는 예전 문백 엑셀처럼 한 버튼에
 MB = "제조(문백)"  # 문백 센터 장비 (제조 라인·시험 챔버; 충방전기는 2026-12-16부터 시험(충방전)). 2026-11-24 사용자: 버튼 이름은 제조(문백)
 GROUPS = ["시험(환경)", "시험(충방전)", "제조(오창)", MB, "분석"]
-GROUP_DOT = {"시험(환경)": "#D97757", "시험(충방전)": "#B0567F", "제조(오창)": "#4A6B5D", MB: "#D4A359",
-             "분석": "#7A65A8", "기타": "#736F66"}
+# 구분 버튼 (글자·점 색, 고른 바탕색) — 장비 가동 현황 구분 버튼과 같은 색 (2026-12-17)
+GROUP_PAIR = {"시험(환경)": ("#9A3412", "#FDE8E4"), "시험(충방전)": ("#8A2E5A", "#F6E3EC"), "제조(오창)": ("#1E4D3B", "#E6F2EC"),
+              MB: ("#92400E", "#FEF3C7"), "분석": ("#4C3575", "#EFEBF8"), "기타": ("#3F3D38", "#EAE8E3")}
 WEEK = "월화수목금토일"
 # 막대 색 = ui_style (2026-12-15 사용자: "업체별로 색은 좀 다르면 좋겠는데요") — 내부 = 살구, 외부 업체마다 다른 연한 색.
 # 장비 사용 등록 표·장비 가동 현황이 같은 규칙(month_colors)이라 같은 업체 = 같은 색.
@@ -936,11 +937,10 @@ def group_row(eq: pd.DataFrame, month: dt.date, right) -> tuple[str, object]:
         # 2026-12-07 사용자: 스위치 두 개는 버튼 줄과 가로 가운데 맞춤, 맨 오른쪽으로
         with st.container(key="eg_sw", horizontal=True, vertical_alignment="center", gap="medium", width="content"):
             out = right(g)
-    dot_css = "".join(
-        f'.st-key-eg_grp [data-testid="stButtonGroup"] button:nth-of-type({i}) p::before {{content:"";display:inline-block;'
-        f'width:.55em;height:.55em;border-radius:50%;background:{GROUP_DOT[x]};margin-right:.45em;vertical-align:.05em}}'
-        for i, x in enumerate(opts, start=1))
-    st.markdown(f"<style>{dot_css} .st-key-eg_top{{flex-wrap:wrap;align-items:center}}"
+    # 2026-12-17 사용자: 장비 정보 센터 버튼과 같은 모양 (고르면 연한 바탕, 색 점 = 장비 가동 현황 구분 색)
+    from views.common import soft_pills
+    soft_pills(".st-key-eg_grp", [GROUP_PAIR[x] for x in opts], phone_cols=2)
+    st.markdown(f"<style>.st-key-eg_top{{flex-wrap:wrap;align-items:center}}"
                 " .st-key-cal_view2{{margin-right:.15rem;padding-right:.6rem;border-right:1.5px solid #E5DED2}}"
                 " .st-key-cal_view2 [data-testid='stButtonGroup']{{background:#F3EFE7;border-radius:12px;padding:3px;gap:2px}}"
                 " .st-key-cal_view2 button{{border:none !important;background:transparent !important;border-radius:9px !important;"
@@ -951,7 +951,6 @@ def group_row(eq: pd.DataFrame, month: dt.date, right) -> tuple[str, object]:
                 " .st-key-cal_view2 button[aria-checked='true'] p,.st-key-cal_view2 button[kind*='Active'] p,"
                 ".st-key-cal_view2 button[aria-checked='true'] span,.st-key-cal_view2 button[kind*='Active'] span{{color:#C4623F !important}} .st-key-eg_sw{{margin-left:auto}} .st-key-eg_top>div:has(.st-key-eg_sw){{margin-left:auto}}"
                 " .st-key-eg_top{{gap:.6rem !important}} .st-key-eg_grp [data-testid='stButtonGroup']{{gap:.4rem}}"
-                " .st-key-eg_grp [data-testid='stButtonGroup'] button{{padding-left:.6rem !important;padding-right:.6rem !important}}"
                 " .st-key-eg_sw [data-testid='stTooltipHoverTarget'],.st-key-eg_sw [data-testid='stTooltipIcon']{{display:none}}"
                 " @media (max-width:640px){{.st-key-cal_view2{{border-right:none !important}}}}"
                 " .st-key-eg_top{{padding-bottom:.85rem;border-bottom:1px solid #F0EAE0;margin-bottom:.15rem}}"
