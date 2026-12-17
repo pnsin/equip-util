@@ -443,6 +443,23 @@ table.eg{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%
 .eg tbody td.rs .cell{box-shadow:inset 0 0 0 2px #C26344}
 .eg tbody td.cp{outline:2px dashed #D97757;outline-offset:-3px}
 .cell.pend{opacity:1}  /* 2026-12-11 사용자: 붙여넣기가 느려 보임 → 저장을 기다리는 칸도 바로 진하게 */
+/* 2026-12-17 사용자: 붙여넣기가 됐는지 바로 알 수 있게 — 붙인 칸에만 짧게 표시 (배너·글 없음, 칸 크기 그대로)
+   붙이는 순간 = 살짝 튀어나오며 주황 테두리 · 저장을 기다리는 동안 = 연한 주황 테두리
+   저장됨 = 초록 테두리가 퍼지며 사라짐 + 오른쪽 위 작은 ✓ · 저장 안 됨(겹침·다른 사람이 먼저 고침 등) = 빨간 테두리로 살짝 흔들림 */
+.cell.pend{box-shadow:inset 0 0 0 1.5px rgba(217,119,87,.55)}
+.cell.eg-pop{animation:egPop .42s cubic-bezier(.3,1.5,.6,1)}
+@keyframes egPop{0%{transform:scale(.78);box-shadow:0 0 0 4px rgba(217,119,87,.5)}100%{transform:scale(1);box-shadow:inset 0 0 0 1.5px rgba(217,119,87,.55)}}
+.cell.eg-ok{animation:egOk 1.6s ease-out}
+@keyframes egOk{0%{box-shadow:0 0 0 0 rgba(74,107,93,.75),inset 0 0 0 2px #4A6B5D}30%{box-shadow:0 0 0 5px rgba(74,107,93,0),inset 0 0 0 2px #4A6B5D}60%{box-shadow:0 0 0 0 rgba(74,107,93,0),inset 0 0 0 2px #4A6B5D}100%{box-shadow:0 0 0 0 rgba(74,107,93,0),inset 0 0 0 2px rgba(74,107,93,0)}}
+.cell.eg-ok::after{content:"✓";position:absolute;top:0;right:2px;font-size:9px;font-weight:800;color:#4A6B5D;animation:egTick 1.6s ease-out forwards}
+@keyframes egTick{0%,60%{opacity:1}100%{opacity:0}}
+.eg tbody td.eg-no{animation:egNo 1.3s ease-out}
+@keyframes egNo{0%,45%{box-shadow:inset 0 0 0 2px #C84B31;background:rgba(200,75,49,.12)}100%{box-shadow:inset 0 0 0 2px rgba(200,75,49,0)}}
+.eg tbody td.eg-no>*{animation:egShake .36s ease-in-out}
+@keyframes egShake{0%,100%{translate:0}25%{translate:-3px}75%{translate:3px}}
+.eg tbody td.eg-del{animation:egDel .6s ease-out}
+@keyframes egDel{0%{background:rgba(217,119,87,.32)}100%{background:transparent}}
+@media (prefers-reduced-motion:reduce){.cell.eg-pop,.eg tbody td.eg-no>*{animation:none}}
 .eg-tip{font-size:12px;color:#736F66;margin-top:6px}
 .eg-foot{display:flex;justify-content:space-between;gap:12px;margin-top:10px;flex-wrap:wrap}
 .eg-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#55514A}
@@ -475,6 +492,21 @@ export default function(component) {
   const W = window;
   let box = parentElement.querySelector('.eg-root');
   if (!box) { box = document.createElement('div'); box.className = 'eg-root'; parentElement.appendChild(box); }
+  // 2026-12-17 사용자: 붙여넣기·지우기가 저장됐는지 칸에 짧게 표시 (저장된 칸 = 초록 ✓, 안 된 칸 = 빨간 흔들림)
+  const flash = (el, c) => { el.classList.remove(c); void el.offsetWidth; el.classList.add(c); setTimeout(() => el.classList.remove(c), 1700); };
+  const txt = (c, q) => { const x = c.querySelector(q); return x ? x.textContent : ''; };
+  function cue(P) {
+    P.cells.forEach(x => {
+      if (!x.eid) return;
+      const tds = [...box.querySelectorAll(`td[data-eid="${x.eid}"][data-day="${x.day}"]`)];
+      const hit = tds.map(td => [...td.querySelectorAll('.cell')].find(c => txt(c, 'b') === x.b && txt(c, 'span') === x.co)).find(c => c);
+      if (x.kind === 'paste') {
+        if (hit) flash(hit, 'eg-ok');
+        else { const tr = box.querySelector(`tbody tr[data-ri="${x.ri}"]`), el = tr && tr.querySelector(`td[data-ci="${x.ci}"]`);
+               const td = el && el.dataset.eid === String(x.eid) ? el : tds[0]; if (td) flash(td, 'eg-no'); }
+      } else if (hit) flash(hit.parentElement, 'eg-no');  // 지웠는데 그대로 남음 = 지우기가 안 됨
+    });
+  }
   // 2026-12-01 부드럽게: 같은 표면 다시 그리지 않고, 다시 그려도 옆으로 넘긴 위치는 그대로
   const fresh = box.__html !== data.html;
   if (fresh) { box.innerHTML = data.html; box.__html = data.html; }
@@ -483,7 +515,7 @@ export default function(component) {
   if (t) { t.style.setProperty('--ndays', data.ndays); t.style.setProperty('--minw', data.minw + 'px'); t.style.setProperty('--devw', data.devw + 'px'); }
   // 붙여넣기·지우기를 바로 그려 둔 칸: 서버가 그 일을 마칠 때까지는 (그 사이 다른 클릭으로 표가 새로 와도) 다시 덮어 그림
   const P = W.__egPend;
-  if (P && (data.done || 0) >= P.n) W.__egPend = null;
+  if (P && (data.done || 0) >= P.n) { W.__egPend = null; if (P.sig === data.sig) cue(P); }
   else if (P && P.sig === data.sig) {
     P.cells.forEach(x => {
       const tr = box.querySelector(`tbody tr[data-ri="${x.ri}"]`), el = tr && tr.querySelector(`td[data-ci="${x.ci}"]`);
@@ -589,7 +621,11 @@ export default function(component) {
       const pend = [], n = Date.now();
       for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
         const td = cellAt(r, c);
-        if (td && td.querySelector('[data-log]')) { td.innerHTML = ''; td.classList.remove('has'); pend.push({ri: r, ci: c, html: ''}); }
+        const it = td && td.querySelector('[data-log]');
+        if (it) {
+          pend.push({ri: r, ci: c, html: '', kind: 'del', eid: td.dataset.eid, day: td.dataset.day, b: txt(it, 'b'), co: txt(it, 'span')});
+          td.innerHTML = ''; td.classList.remove('has'); flash(td, 'eg-del');
+        }
       }
       W.__egPend = {sig: data.sig, n, cells: pend}; box.__html = null;
       setTriggerValue('pick', {t: 'del', items: out, n});
@@ -627,8 +663,10 @@ export default function(component) {
         // 2026-12-09 사용자: 붙여넣기가 느림 → 서버 저장을 기다리지 않고 바로 칸에 그려 둠 (저장 뒤 표를 새로 그림)
         td.innerHTML = it.html; td.classList.add('has');
         const nc = td.querySelector('.cell');
-        if (nc) { nc.classList.remove('picked', 'jl', 'jr'); nc.classList.add('pend'); nc.removeAttribute('data-log'); }
-        pend.push({ri: r0 + it.dr, ci: c0 + it.dc, html: td.innerHTML});
+        if (nc) { nc.classList.remove('picked', 'jl', 'jr', 'eg-ok', 'eg-pop'); nc.classList.add('pend'); nc.removeAttribute('data-log'); }
+        pend.push({ri: r0 + it.dr, ci: c0 + it.dc, html: td.innerHTML, kind: 'paste', eid: td.dataset.eid, day: td.dataset.day,
+                   b: nc ? txt(nc, 'b') : '', co: nc ? txt(nc, 'span') : ''});
+        if (nc) nc.classList.add('eg-pop');  // 그려 둔 html 에는 넣지 않음 (다시 덮어 그릴 때 또 튀지 않게)
       });
       if (out.length) {
         const n = Date.now();
@@ -813,7 +851,13 @@ def _on_pick() -> None:
         # 2026-12-09 빠르게: 표 부분만 다시 그림. 메뉴의 '되돌리기' 버튼이 생기거나 없어질 때만 화면 전체를 다시 그림
         had = db.last_undo() is not None
         st.session_state["eg_done"] = ev.get("n") or 0  # 표가 '바로 그려 둔 칸'을 내려놓는 표시 (실패해도)
-        {"paste": _paste, "del": _delete, "undo": _undo}[ev["t"]](ev.get("items") or [])
+        try:
+            {"paste": _paste, "del": _delete, "undo": _undo}[ev["t"]](ev.get("items") or [])
+        except db.Conflict:
+            # 2026-12-17: 다른 사람이 먼저 고친 칸 → 저장 안 함. 표는 원래대로 (안 된 칸은 빨갛게 흔들림),
+            # 화면 전체를 다시 그려 맨 위 '새로 불러오기' 알림이 보이게
+            st.session_state["_eg_full"] = True
+            return
         if (db.last_undo() is not None) != had:
             st.session_state["_eg_full"] = True
         return
