@@ -229,14 +229,14 @@ def _devices(eq: pd.DataFrame, cfg: dict) -> None:
                                                                           "국가연구시설장비번호", "도입일", "불용일", KPI_COL, "비고"],
         card={"rows": CARD_ROWS, "new_ok": {"관리자", "장비위치"},
               "placeholders": {PARENT: "없음 (따로 쓰는 장비)"}, "blank_values": {PARENT: NO_PARENT},
-              "hints": {PARENT: "큰 시스템에 딸린 장비면 그 시스템을 고르세요. 사용시간이 위 장비에 함께 더해져요."}},
+              "hints": {PARENT: "큰 시스템에 딸린 장비면 그 시스템을 고르세요. 사용시간이 위 장비에 함께 더해져요 (위 장비는 하루 8시간까지)."}},
         head_extra=_kpi_switch,
         column_config={
             TREE: st.column_config.TextColumn(TREE, width=36, disabled=True),
             "장비명(한글)": st.column_config.TextColumn(required=True, width=240),  # 2026-12-11 조금 좁게
             PARENT: st.column_config.SelectboxColumn(
                 options=[NO_PARENT] + list(label_of.values()), width="medium", default=NO_PARENT,
-                help="이 장비가 딸린 큰 장비(시스템). 고르면 사용시간이 그 장비에 함께 더해져요. 따로 쓰는 장비면 비워 두세요."),
+                help="이 장비가 딸린 큰 장비(시스템). 고르면 사용시간이 그 장비에 함께 더해져요 (그 장비는 하루 8시간까지). 따로 쓰는 장비면 비워 두세요."),
             "대분류": st.column_config.TextColumn(width="small"),
             "보고 분류": st.column_config.SelectboxColumn(
                 options=report.CATS, width=120,

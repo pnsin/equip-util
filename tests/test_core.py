@@ -718,3 +718,34 @@ def test_pole_devices_listed_anode_first(store):
                      "5L 믹서(음극)", "전극 코터(음극)", "롤프레스(음극)", "칠러"]
     full = list(db.load_equipment(full=True)["name"])  # 장비 정보(시트 그대로)는 기계별 묶음 유지
     assert full[1:4] == ["5L 믹서", "5L 믹서(양극)", "5L 믹서(음극)"]
+
+
+def test_itube_one_row_per_main_equipment_day():
+    """2026-12-17 사용자: i-Tube 는 주장비가 대표라 같은 날 하루 최대 8시간 한 줄 (노칭기 양극·음극 각 8h → 8h).
+
+    업체가 다르면 업체마다 한 줄이지만 합계는 8시간, 사용료는 그대로. 하루 24h 기록은 평일 8h."""
+    import datetime as _dt
+    import pandas as pd
+    from core import calc, itube as _it
+    D = _dt.date
+    base = dict(purpose="생산", usage_type="외부", company="A", brn="1", equip_name="주장비", equip_code="C1",
+                detail="x", product="p", purpose_detail="x", samples=1, include_holidays="N")
+    recs = [dict(base, id=1, equip_id=2, start_date=D(2026, 12, 14), end_date=D(2026, 12, 14), hours=8, fee=100),
+            dict(base, id=2, equip_id=3, start_date=D(2026, 12, 14), end_date=D(2026, 12, 14), hours=8, fee=50),
+            dict(base, id=3, equip_id=2, company="B", start_date=D(2026, 12, 15), end_date=D(2026, 12, 15), hours=8, fee=0),
+            dict(base, id=4, equip_id=3, start_date=D(2026, 12, 15), end_date=D(2026, 12, 15), hours=8, fee=0),
+            dict(base, id=5, equip_id=9, equip_name="긴 시험", equip_code="C9", include_holidays="Y",
+                 start_date=D(2026, 12, 7), end_date=D(2026, 12, 13), hours=168, fee=700)]
+    logs = pd.DataFrame(recs)
+    for c in ("start_date", "end_date"):
+        logs[c] = pd.to_datetime(logs[c])
+    caps = {1: (8.0, 1), 2: (8.0, 1), 3: (8.0, 1), 9: (8.0, 9)}
+    daily = calc.expand_daily_raw(logs, "spread", caps)
+    rows = _it.prepare(recs, [], daily)
+    got = sorted((r["equip_code"], r["company"], r["start_date"], r["end_date"], r["hours"], round(r["fee"])) for r in rows)
+    assert got == [("C1", "A", D(2026, 12, 14), D(2026, 12, 15), 12, 150),  # 14일 8h + 15일 4h (같은 업체는 이어서 한 줄)
+                   ("C1", "B", D(2026, 12, 15), D(2026, 12, 15), 4, 0),
+                   ("C9", "A", D(2026, 12, 7), D(2026, 12, 11), 40, 700)]  # 7일 168h → 평일 5일 × 8h
+    assert all(r["include_holidays"] == "N" for r in rows)
+    # daily 없이 부르면 예전처럼 입력한 시간 그대로
+    assert sum(r["hours"] for r in _it.prepare(recs[:2], [])) == 16

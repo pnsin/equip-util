@@ -67,6 +67,11 @@ def itube_selection(logs: pd.DataFrame, s: dt.date, e: dt.date, *, start_only: b
     return fill_from_companies(sel, db.load_companies()), no_code
 
 
+def kpi_daily(logs: pd.DataFrame, cfg: dict) -> pd.DataFrame:
+    """가동률(KPI)과 같은 날짜별 몫: 주장비 하루 최대 8시간·주말·공휴일 0 (i-Tube 줄 시간에 씀, 2026-12-17)."""
+    return calc.expand_daily(logs, cfg.get("alloc_mode", "spread"), db.day_caps())
+
+
 def _history(logs: pd.DataFrame) -> list[dict]:
     """빈 지원개요·제품명을 채울 때 참고할 전체 실적 (업체·i-Tube 장비·내용만)."""
     cols = [c for c in ("id", "start_date", "itube_code", "company", "dept", "purpose", "detail", "product") if c in logs]
@@ -138,7 +143,9 @@ def render_itube() -> None:
     sel, no_code = itube_selection(logs, s, e, start_only=basis.startswith("사용시작일"), types=types)
     m1, m2, m3 = st.columns(3)
     m1.metric("건수", f"{len(sel):,}")
-    m2.metric("사용시간", f"{sel['hours'].sum():,.0f} h")
+    daily = kpi_daily(logs, cfg)
+    rows = itube.prepare(sel.to_dict("records"), _history(logs), daily) if not sel.empty else []
+    m2.metric("사용시간", f"{sum(itube._cell_value('hours', r) or 0 for r in rows):,.0f} h")
     m3.metric("수수료", f"{sel['fee'].sum():,.0f} 원")
 
     if not no_code.empty:
@@ -163,8 +170,8 @@ def render_itube() -> None:
     if records:
         pairs = [(n, c) for n, c in zip(eq["name"], eq["code"]) if c]
         hist = _history(logs)
-        data = lambda records=records, pairs=pairs, template=template, hist=hist: itube.make_itube_file(  # noqa: E731 - 누를 때만 만듦
-            records, pairs, template, hist)
+        data = lambda records=records, pairs=pairs, template=template, hist=hist, daily=daily: itube.make_itube_file(  # noqa: E731
+            records, pairs, template, hist, daily)
         with _btn_row("itube"):
             st.download_button("i-Tube 장비일지 내려받기", data=data, file_name=fname, mime=XLSX,
                                type="primary", width=BTN_W, icon=":material/download:")
@@ -333,8 +340,11 @@ def _download_body(key: str) -> None:
     if sel.empty and no_code.empty:
         empty_state("이 기간에는 실적이 없어요", f"{s:%Y-%m-%d} ~ {e:%Y-%m-%d}", icon="🗓️")
         return
+    records, hist = sel.to_dict("records"), _history(logs)
+    daily = kpi_daily(logs, cfg)
+    rows = itube.prepare(records, hist, daily) if records else []  # 엑셀에 들어갈 줄 그대로 (주장비 하루 최대 8시간, 2026-12-17)
     # 2026-12-11 사용자: 요약 숫자 칸을 다른 화면(장비별 가동률 아래 칸)과 같은 모양으로 (굵은 숫자 + 작은 단위)
-    tiles = [("실적", f"{len(sel):,}", "건"), ("사용시간", f"{sel['hours'].sum():,.0f}", "h"),
+    tiles = [("실적", f"{len(sel):,}", "건"), ("사용시간", f"{sum(itube._cell_value('hours', r) or 0 for r in rows):,.0f}", "h"),
              ("장비", f"{sel['equip_code'].nunique():,}", "대")]
     st.markdown(
         "<style>.itt{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:2px 0 6px}"
@@ -351,15 +361,14 @@ def _download_body(key: str) -> None:
         st.warning("i-Tube는 한 번에 1000건까지 올릴 수 있어요. 기간을 나눠 주세요.", icon=":material/info:")
     if sel.empty:
         return
-    records, hist = sel.to_dict("records"), _history(logs)
     # 2026-11-24: 엑셀에 들어갈 줄 그대로 i-Tube 규칙 점검 (사업자번호 없는 외부 실적 등은 업로드가 안 됨)
-    bad = itube.check_rows(itube.prepare(records, hist))
+    bad = itube.check_rows(rows)
     if bad:
         st.warning(f"i-Tube가 받아 주지 않을 줄 {len(bad)}건이 있어요. 아래 내용을 고친 뒤 내려받아 주세요.",
                    icon=":material/warning:")
         st.dataframe(pd.DataFrame(bad), hide_index=True, width="stretch",
                      column_config={"시작일": st.column_config.DateColumn(format="YYYY-MM-DD")})
-    args = (records, [(n, c) for n, c in zip(eq["name"], eq["code"]) if c], itube_template(cfg), hist)
+    args = (records, [(n, c) for n, c in zip(eq["name"], eq["code"]) if c], itube_template(cfg), hist, daily)
     data = lambda args=args: itube.make_itube_file(*args)  # noqa: E731 - 누를 때만 만듦
     fname = _itube_filename(cfg, s, e)
     if picked:
