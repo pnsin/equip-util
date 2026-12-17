@@ -460,7 +460,9 @@ table.eg{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%
 @keyframes egShake{0%,100%{translate:0}25%{translate:-3px}75%{translate:3px}}
 .eg tbody td.eg-del{animation:egDel .6s ease-out}
 @keyframes egDel{0%{background:rgba(217,119,87,.32)}100%{background:transparent}}
-@media (prefers-reduced-motion:reduce){.cell.eg-pop,.eg tbody td.eg-no>*{animation:none}}
+.cell.eg-copy{animation:egCopy .7s ease-out}
+@keyframes egCopy{0%{transform:scale(.88);box-shadow:0 0 0 0 rgba(217,119,87,.7),inset 0 0 0 2px #D97757}40%{transform:scale(1.03);box-shadow:0 0 0 6px rgba(217,119,87,0),inset 0 0 0 2px #D97757}100%{transform:scale(1);box-shadow:0 0 0 0 rgba(217,119,87,0),inset 0 0 0 2px rgba(217,119,87,0)}}
+@media (prefers-reduced-motion:reduce){.cell.eg-copy,.cell.eg-pop,.eg tbody td.eg-no>*{animation:none}}
 .eg-tip{font-size:12px;color:#736F66;margin-top:6px}
 .eg-foot{display:flex;justify-content:space-between;gap:12px;margin-top:10px;flex-wrap:wrap}
 .eg-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#55514A}
@@ -642,6 +644,8 @@ export default function(component) {
       if (!items.length) return;
       ev.preventDefault();
       W.__egClip = {sig: data.sig, items}; paintClip();
+      // 2026-12-17 사용자: 복사했을 때도 됐다는 느낌 → 복사한 칸이 짧게 반짝임 (점선 테두리는 그대로 남음)
+      box.querySelectorAll('td.cp .cell').forEach(c => flash(c, 'eg-copy'));
     } else if (k === 'v') {
       const clip = W.__egClip; if (!clip) return;
       ev.preventDefault();
