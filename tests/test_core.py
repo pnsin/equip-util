@@ -718,3 +718,16 @@ def test_pole_devices_listed_anode_first(store):
                      "5L 믹서(음극)", "전극 코터(음극)", "롤프레스(음극)", "칠러"]
     full = list(db.load_equipment(full=True)["name"])  # 장비 정보(시트 그대로)는 기계별 묶음 유지
     assert full[1:4] == ["5L 믹서", "5L 믹서(양극)", "5L 믹서(음극)"]
+
+
+def test_new_equipment_with_existing_itube_is_blocked(store):
+    """2026-12-17: 같은 ITUBE번호의 장비가 새 줄로 한 번 더 들어가지 않게 (엑셀 올리기·장비 추가)."""
+    _tree_store(store)
+    eq = db.load_equipment(full=True)
+    dup = pd.DataFrame([{"name": "시스템", "code": "2312-C-0001", "in_kpi": True}])
+    errors = db.save_equipment(pd.concat([eq, dup], ignore_index=True))
+    assert errors and "2312-C-0001" in errors[0]
+    assert len(db.load_equipment(full=True)) == len(eq)
+    ok = pd.DataFrame([{"name": "새 장비", "code": "2312-C-9999", "in_kpi": True}])
+    assert not db.save_equipment(pd.concat([eq, ok], ignore_index=True))
+    assert len(db.load_equipment(full=True)) == len(eq) + 1
