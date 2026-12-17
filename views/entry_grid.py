@@ -942,7 +942,9 @@ def group_row(eq: pd.DataFrame, month: dt.date, right) -> tuple[str, object]:
     from views.common import soft_pills
     soft_pills(".st-key-eg_grp", [GROUP_PAIR[x] for x in opts], phone_cols=2)
     st.markdown(f"<style>.st-key-eg_top{{flex-wrap:wrap;align-items:center}}"
-                " .st-key-cal_view2{{margin-right:.15rem;padding-right:.6rem;border-right:1.5px solid #E5DED2}}"
+                " .st-key-cal_view2{{margin-left:.15rem;padding-left:.6rem;border-left:1.5px solid #E5DED2}}"
+                # 2026-12-17 사용자: 달력형/엑셀형은 잘 안 써서 줄 맨 오른쪽으로 (주말 숨기기·작게 보기 다음)
+                " .st-key-cal_view2,.st-key-eg_top>div:has(.st-key-cal_view2){{order:99}}"
                 " .st-key-cal_view2 [data-testid='stButtonGroup']{{background:#F3EFE7;border-radius:12px;padding:3px;gap:2px}}"
                 " .st-key-cal_view2 button{{border:none !important;background:transparent !important;border-radius:9px !important;"
                 "box-shadow:none !important;min-height:36px;padding:0 9px !important}}"
@@ -953,7 +955,7 @@ def group_row(eq: pd.DataFrame, month: dt.date, right) -> tuple[str, object]:
                 ".st-key-cal_view2 button[aria-checked='true'] span,.st-key-cal_view2 button[kind*='Active'] span{{color:#C4623F !important}} .st-key-eg_sw{{margin-left:auto}} .st-key-eg_top>div:has(.st-key-eg_sw){{margin-left:auto}}"
                 " .st-key-eg_top{{gap:.6rem !important}} .st-key-eg_grp [data-testid='stButtonGroup']{{gap:.4rem}}"
                 " .st-key-eg_sw [data-testid='stTooltipHoverTarget'],.st-key-eg_sw [data-testid='stTooltipIcon']{{display:none}}"
-                " @media (max-width:640px){{.st-key-cal_view2{{border-right:none !important}}}}"
+                " @media (max-width:640px){{.st-key-cal_view2{{border-left:none !important}}}}"
                 " .st-key-eg_top{{padding-bottom:.85rem;border-bottom:1px solid #F0EAE0;margin-bottom:.15rem}}"
                 " .st-key-eg_sw .stElementContainer{{display:flex;align-items:center}}</style>"
                 .replace("{{", "{").replace("}}", "}"), unsafe_allow_html=True)
