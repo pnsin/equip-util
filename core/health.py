@@ -212,7 +212,7 @@ def run(logs: pd.DataFrame, eq: pd.DataFrame, ch: pd.DataFrame, companies: pd.Da
             anc_pairs.update(gid[hit.any(axis=1)].tolist())
             anc_pairs.update(pid[hit.any(axis=0)].tolist())
     add("parent_child", NOTE, "주장비와 그 세부장비에 같은 기간 실적",
-        "세부장비 시간은 주장비에 더해져요. 같은 일을 주장비와 세부장비에 한 번씩 넣었다면 두 번 세어져요. 다른 일이면 괜찮아요.",
+        "세부장비 시간은 주장비에 더해지지만 주장비는 하루 8시간까지만 세어요. 같은 일을 주장비와 세부장비에 한 번씩 넣었다면 하나는 지워 주세요. 다른 일이면 괜찮아요.",
         ok[ok["id"].isin(anc_pairs)].sort_values(["start_date", "eid"]))
 
     # 같은 챔버를 기간이 겹치게 두 업체가 통째로 쓴 것 (채널을 나눠 쓴 게 아니면 중복 예약)

@@ -264,10 +264,66 @@ def merge_periods(records: list[dict]) -> list[dict]:
     return out
 
 
-def prepare(records: list[dict], history: list[dict] | None = None) -> list[dict]:
-    """엑셀에 들어갈 줄 그대로: 빈칸 채우기 → 기간 합치기 → 0시간 줄 빼기."""
+def split_days(records: list[dict], daily: pd.DataFrame) -> list[dict]:
+    """실적을 날짜별 줄로 나누고 사용시간 = 가동률(KPI)과 같은 그날 몫 (2026-12-17).
+
+    사용자: "어차피 주장비가 대표로 써지는 것이기 때문에 하루에는 한줄만 들어가는게 맞습니다. 노칭기가 하루에
+    양극음극 각각 8시간씩 돌았으면 아이튜브 자료에는 하루에 8시간 기록만 남는거죠."
+    daily = calc.expand_daily(전체 실적, caps=db.day_caps()) → 주장비(+세부장비) 하루 합계 최대 8시간, 주말·공휴일 0,
+    하루 24시간 기록도 평일 8시간. 같은 날 같은 주장비·같은 내용(업체·목적 등)의 줄은 하나로 합치고
+    (노칭기 양극+음극 → 8시간 한 줄), 업체가 다르면 업체마다 한 줄이지만 합계는 8시간을 넘지 않음.
+    사용료 = 실적 사용료를 그 실적의 날짜별 시간 비율대로 나눔 (합계 그대로).
+    """
+    if daily is None or not records:
+        return list(records)
+    ids = {r.get("id") for r in records}
+    d = daily[daily["log_id"].isin(ids) & (daily["hours"] > 0)]
+    tot = d.groupby("log_id")["hours"].sum().to_dict()
+    by_id = {r.get("id"): r for r in records}
+    out = []
+    for lid, day, h in zip(d["log_id"], d["day"], d["hours"]):
+        r = by_id[lid]
+        fee = (to_num(r.get("fee"), 0) or 0) * float(h) / tot[lid] if tot.get(lid) else 0
+        day = to_date(day)
+        out.append(dict(r, start_date=day, end_date=day, hours=float(h), fee=fee, include_holidays="N"))
+    # 같은 날·같은 i-Tube 장비·같은 업체는 한 줄 (내용 칸은 그날 가장 오래 쓴 실적 것, 시간·사용료는 합계)
+    same: dict[tuple, dict] = {}
+    for r in sorted(out, key=lambda r: -r["hours"]):
+        k = (to_str(r.get("equip_code")), to_str(r.get("equip_name")), r["start_date"],
+             to_str(r.get("company")) or f"내부:{to_str(r.get('dept'))}")
+        if k in same:
+            same[k]["hours"] += r["hours"]
+            same[k]["fee"] += r["fee"]
+            same[k]["samples"] = max(to_num(same[k].get("samples"), 1) or 1, to_num(r.get("samples"), 1) or 1)
+        else:
+            same[k] = r
+    return list(same.values())
+
+
+def _round_hours(rows: list[dict]) -> list[dict]:
+    """줄마다 정수 시간으로 반올림해도 장비·달 합계가 가동률 계산과 같게 (큰 나머지부터 1시간씩)."""
+    groups: dict[tuple, list[dict]] = {}
+    for r in rows:
+        s = to_date(r.get("start_date"))
+        groups.setdefault((to_str(r.get("equip_code")), to_str(r.get("equip_name")), s and (s.year, s.month)), []).append(r)
+    for rs in groups.values():
+        exact = [to_num(r.get("hours"), 0) or 0 for r in rs]
+        ints = [int(x) for x in exact]
+        left = int(round(sum(exact))) - sum(ints)
+        for i in sorted(range(len(rs)), key=lambda i: exact[i] - ints[i], reverse=True)[:max(left, 0)]:
+            ints[i] += 1
+        for r, x, n in zip(rs, exact, ints):
+            r["hours"] = max(n, 1) if x > 0 else 0  # 아주 짧게 쓴 업체도 i-Tube 에 남게 (0시간 줄은 못 올림)
+    return rows
+
+
+def prepare(records: list[dict], history: list[dict] | None = None, daily: pd.DataFrame | None = None) -> list[dict]:
+    """엑셀에 들어갈 줄 그대로: 빈칸 채우기 → (daily 가 있으면) 날짜별 가동률 몫으로 나누기 → 기간 합치기 → 0시간 줄 빼기."""
     known = known_details(list(history or []) + list(records))
-    out = merge_periods([_fill_defaults(r, known) for r in records])
+    rows = [_fill_defaults(r, known) for r in split_days(records, daily)]
+    out = merge_periods(rows)
+    if daily is not None:
+        out = _round_hours(out)
     return [r for r in out if (to_num(r.get("hours"), 0) or 0) > 0]  # 주말에만 쓴 실적은 빠짐
 
 
@@ -284,14 +340,16 @@ def check_rows(rows: list[dict]) -> list[dict]:
 
 
 def make_itube_file(records: list[dict], equipment_rows: list[tuple[str, str]],
-                    template_bytes: bytes | None = None, history: list[dict] | None = None) -> bytes:
+                    template_bytes: bytes | None = None, history: list[dict] | None = None,
+                    daily: pd.DataFrame | None = None) -> bytes:
     """실적 목록을 i-Tube 업로드 양식에 채워 xlsx 바이트로 돌려줍니다.
 
     template_bytes 가 있으면(설정에서 올린 공식 양식) 그 파일에 그대로 채우고,
     없으면 build_blank 로 만든 양식에 채웁니다.
     history: 빈칸을 채울 때 참고할 전체 실적 (없으면 records 만 참고).
+    daily: 가동률 계산의 날짜별 몫 (calc.expand_daily + db.day_caps). 주면 주장비 하루 최대 8시간 (split_days).
     """
-    records = prepare(records, history)
+    records = prepare(records, history, daily)
     if template_bytes:
         wb = load_workbook(io.BytesIO(template_bytes))
         ws = wb["Sheet1"] if "Sheet1" in wb.sheetnames else wb.worksheets[0]

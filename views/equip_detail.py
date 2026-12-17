@@ -94,7 +94,7 @@ def _ago(d: dt.date, today: dt.date) -> str:
 
 def _sub_breakdown(eq: pd.DataFrame, family: list[int], daily: pd.DataFrame, s, e, annual: float,
                    target: float, top: int) -> None:
-    """세부장비별 가동률 + 위 장비 합계. 세부장비 시간은 위 장비에 더해집니다."""
+    """세부장비별 가동률 + 위 장비 합계. 세부장비 시간은 위 장비에 더해지고 위 장비는 하루 8시간까지 (db.day_caps)."""
     fam = eq[eq["id"].isin(family)]  # 장비 목록 순서 = 위 장비 바로 아래 세부장비
     sm = calc.equipment_summary(daily, fam, s, e, annual, eq).set_index("equip_id")
     base = int(fam.loc[fam["id"] == top, "depth"].iloc[0])
@@ -122,7 +122,7 @@ def _sub_breakdown(eq: pd.DataFrame, family: list[int], daily: pd.DataFrame, s, 
         rows.append(f"<div class='sb-r leaf' style='--d:1'><div class='sb-n'><i></i>(위 장비에 바로 입력)</div>"
                     f"<div class='sb-bar'></div><div class='sb-v'></div><div class='sb-h'>{own:,.0f} h</div>"
                     f"<div class='sb-s'>{own / top_used * 100 if top_used else 0:.0f}%</div></div>")
-    section_bar(w("세부장비별 가동률"), sub="세부장비 사용시간은 위 장비에 더해집니다 · 오른쪽 %는 합계 중 차지하는 몫")
+    section_bar(w("세부장비별 가동률"), sub="세부장비 시간은 위 장비에 더해지지만 위 장비는 하루 8시간까지만 셉니다 · 오른쪽 %는 위 장비 시간 대비")
     head = ("<div class='sb-r sb-head'><div class='sb-n'>장비</div><div class='sb-bar'></div>"
             f"<div class='sb-v'>{html.escape(w('가동률'))}</div><div class='sb-h'>사용시간</div><div class='sb-s'>몫</div></div>")
     st.markdown(f"<div class='sb'>{head}{''.join(rows)}</div>", unsafe_allow_html=True)
