@@ -104,3 +104,41 @@ def test_bar_label_inside_and_company_color():
     assert f"--c:{entry_grid.company_color('앤비티에스')}" in h
     h2, _ = es._lanes([dict(b, company="충북테크노파크")], D(2026, 12, 1), D(2026, 12, 31), D(2026, 12, 9), set(), 30)
     assert ">내부</span>" in h2 and f"--cb:{es.INNER[0]}" in h2
+
+
+def _bars_reference(logs, w0, w1):
+    """2026-12-17 속도 개선 전 bars (groupby) — 새 bars 와 결과가 똑같은지 비교용."""
+    from core.db import to_date, to_str
+    lg = logs[logs["start_date"].notna()].copy()
+    lg["end_date"] = lg["end_date"].fillna(lg["start_date"])
+    lg = lg[(lg["start_date"] <= pd.Timestamp(w1)) & (lg["end_date"] >= pd.Timestamp(w0))]
+    lg["key"] = [to_str(s) or f"#{i}" for s, i in zip(lg["series"], lg["id"])]
+    recs = []
+    for (eid, key), g in lg.groupby(["equip_id", "key"], sort=False):
+        g = g.sort_values("start_date")
+        first = g.iloc[0]
+        p = to_str(first["purpose"])
+        recs.append({"equip_id": int(eid), "key": key, "start": to_date(g["start_date"].min()),
+                     "end": to_date(g["end_date"].max()), "company": to_str(first["company"]) or "내부",
+                     "purpose": p, "cat": status.PURPOSE_CAT.get(p, "지원"),
+                     "skip_off": all(to_str(v) == "N" for v in g["include_holidays"]),
+                     "staff": to_str(first.get("created_by", "")), "log_ids": [int(i) for i in g["id"]]})
+    return pd.DataFrame(recs, columns=list(status.bars(logs.iloc[:0], w0, w1).columns)).sort_values(
+        ["equip_id", "start"]).reset_index(drop=True)
+
+
+def test_bars_same_as_before_speedup():
+    import random
+    rnd = random.Random(7)
+    rows = []
+    for i in range(1, 400):
+        s = pd.Timestamp("2026-01-01") + pd.Timedelta(days=rnd.randrange(0, 360))
+        rows.append(dict(id=i, equip_id=rnd.choice([1, 2, 3, 4, 5, None]), start_date=s if rnd.random() > .03 else pd.NaT,
+                         end_date=(s + pd.Timedelta(days=rnd.randrange(0, 40))) if rnd.random() > .2 else pd.NaT,
+                         include_holidays=rnd.choice(["Y", "N", ""]), hours=1, fee=0,
+                         purpose=rnd.choice(["시험", "생산", "분석", "교육", ""]), company=rnd.choice(["", "A", "B"]),
+                         created_by=rnd.choice(["", "박", "구"]), series=rnd.choice(["", "", "S1", "S2", "S3"])))
+    logs = pd.DataFrame(rows)
+    logs["equip_id"] = logs["equip_id"].astype("float")
+    for w0, w1 in [(D(2026, 1, 1), D(2026, 12, 31)), (D(2026, 3, 1), D(2026, 5, 31)), (D(2026, 11, 1), D(2027, 1, 31))]:
+        assert status.bars(logs, w0, w1).to_dict("records") == _bars_reference(logs, w0, w1).to_dict("records")

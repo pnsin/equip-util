@@ -38,3 +38,6 @@ maxUploadSize = 20
 disconnectedSessionTTL = 43200
 # static/ 폴더(로고) 를 주소로 내보냄: 화면마다 그림을 글자로 다시 보내지 않게
 enableStaticServing = true
+# 2026-12-17 속도: 화면을 다시 그릴 때마다 보내는 글자(디자인 CSS·표 등)를 압축해서 보냄 (보내는 양 약 1/4).
+# 브라우저가 압축을 못 받으면 예전처럼 그대로 보냄 (설정만 켜는 것이라 화면·데이터는 그대로)
+enableWebsocketCompression = true

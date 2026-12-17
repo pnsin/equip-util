@@ -71,7 +71,7 @@ def _summary(eq: pd.DataFrame) -> str:
     coded = set(eq.loc[eq["code"] != "", "root_id"].astype(int)) if "root_id" in eq else set()
     unreg = top[(top["code"] == "") & ~top["id"].astype(int).isin(coded)]
     # 2026-11-19: 줄 수(장비 37·세부장비 85) 대신 종·대수 (종합 현황·엑셀 요약과 같은 세는 법)
-    tot = dict(count_summary(eq)[0])["센터별"].iloc[-1]
+    tot = dict(count_summary_now()[0])["센터별"].iloc[-1]  # eq = 지금 장비 목록 전체 (_page)
     pills = [("a", "종", int(tot["종"])), ("a", "대수", int(tot["대수"])), ("w", "i-Tube 번호 없음", len(unreg))]
     # 2026-12-10 사용자: 종·대수 알약은 제목 줄 맨 오른쪽에
     return "<div class='eq-sum'>" + "".join(
@@ -117,6 +117,12 @@ def count_summary(eq: pd.DataFrame) -> tuple[list[tuple[str, pd.DataFrame]], lis
     if n_ret:
         notes.append(f"· 불용일이 있는 {n_ret}대는 빼고 셌어요.")
     return [("대분류별", by_group), ("센터별", by_center)], notes
+
+
+@db.snap_cached
+def count_summary_now() -> tuple[list[tuple[str, pd.DataFrame]], list[str]]:
+    """2026-12-17 속도: 지금 장비 목록 전체(full)의 종·대수 요약. 데이터가 바뀔 때만 다시 셈 (KPI 현황·장비 정보 화면)."""
+    return count_summary(db.load_equipment(full=True))
 
 
 def _page(title: str) -> tuple[pd.DataFrame, dict]:

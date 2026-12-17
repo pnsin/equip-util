@@ -312,7 +312,7 @@ def _download_body(key: str) -> None:
     # 2026-11-10: 분야는 입력할 때 고른 '사용목적'이 아니라 장비의 '장비용도'(제조·시험·분석)로 나눔.
     # 장비마다 분야가 하나라 각 담당자가 자기 분야만 내려받아도 겹치거나 빠지는 실적이 없음.
     field_of = equip_fields(eq)
-    all_sel, _ = itube_selection(logs, s, e, start_only=True)
+    all_sel, all_no_code = itube_selection(logs, s, e, start_only=True)
     cnt = all_sel["equip_id"].map(lambda v: field_of.get(int(v), "기타")).value_counts() if not all_sel.empty else {}
     used = set(field_of.values())  # 장비가 하나도 없는 조합(예: 분석 · MV센터)은 목록에 안 보임
     opts = ["전체"] + [f for f in FIELDS if f in cnt or (f != "기타" and f in used)]
@@ -326,7 +326,7 @@ def _download_body(key: str) -> None:
     _option_counts({f: total if f == "전체" else int(cnt.get(f, 0)) for f in opts})
     if "전체" in picked:  # 전체를 고르면 나머지는 무시
         picked = []
-    sel, no_code = itube_selection(logs, s, e, start_only=True)
+    sel, no_code = all_sel, all_no_code  # 2026-12-17 속도: 위와 같은 조건이라 다시 고르지 않음 (예전엔 같은 계산을 두 번)
     if picked:
         sel = sel[sel["equip_id"].map(lambda v: field_of.get(int(v), "기타")).isin(picked)]
         no_code = no_code[no_code["equip_id"].map(lambda v: field_of.get(int(v), "기타")).isin(picked)]

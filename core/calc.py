@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import calendar
+import functools
 import datetime as dt
 
 import pandas as pd
@@ -72,9 +73,16 @@ def kr_holidays(years) -> set[dt.date]:
     if _holidays is None:
         return set()
     try:
-        return set(_holidays.country_holidays("KR", years=sorted(years)).keys())
+        # 2026-12-17 속도: 같은 해의 공휴일은 한 번만 만듦 (i-Tube 제출 화면은 실적 줄마다 불러 0.07초씩 쓰였음).
+        # 돌려줄 때는 새 set 으로 복사 (받은 쪽이 고쳐도 기억해 둔 값은 그대로)
+        return set(_kr_holidays_of(tuple(sorted({int(y) for y in years}))))
     except Exception:
         return set()
+
+
+@functools.lru_cache(maxsize=64)
+def _kr_holidays_of(years: tuple[int, ...]) -> frozenset[dt.date]:
+    return frozenset(_holidays.country_holidays("KR", years=list(years)).keys())
 
 
 def expand_daily_raw(logs: pd.DataFrame, mode: str = "spread", caps: dict | None = None) -> pd.DataFrame:

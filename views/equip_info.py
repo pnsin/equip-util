@@ -71,10 +71,16 @@ def _itube(code: str, n_units: int = 0) -> str:
 
 def _unit_codes(eq: pd.DataFrame) -> dict[int, int]:
     """ITUBE번호가 없는 장비 → 그 아래 ITUBE번호가 있는 장비 수."""
+    # 2026-12-17 속도: 장비마다 표 전체를 다시 거르던 것(카드 화면 0.2초)을 사전 한 번으로 (결과는 같음)
+    code_of: dict = {}
+    for i, c in zip(eq["id"].tolist(), eq["code"].tolist()):
+        code_of.setdefault(i, c)  # 같은 ID 가 둘이면 예전처럼 첫 줄
+    has_code = [(i, c != "") for i, c in zip(eq["id"].tolist(), eq["code"].tolist())]
     out: dict[int, int] = {}
     for top, ids in db.descendants(eq).items():
-        if not str(eq.loc[eq["id"] == top, "code"].iat[0]).strip():
-            n = int((eq["id"].isin([i for i in ids if i != top]) & (eq["code"] != "")).sum())
+        if not str(code_of[top]).strip():
+            want = {i for i in ids if i != top}
+            n = sum(1 for i, ok in has_code if ok and i in want)
             if n:
                 out[int(top)] = n
     return out
