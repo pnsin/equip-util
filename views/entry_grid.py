@@ -19,7 +19,7 @@ from core import period as per
 from core.calc import expand_daily_raw
 from core import guest
 from core.period import kr_holidays
-from ui_style import BAR_BUSY, BAR_INNER, BUSY_TONES, BAR_OUTER, COMPANY_PALETTE, NAME_W, company_bar_colors, company_color_map, zoom_css, zoom_toggle
+from ui_style import BAR_BUSY, BAR_INNER, BAR_MINE, BUSY_TONES, BAR_OUTER, COMPANY_PALETTE, NAME_W, company_bar_colors, company_color_map, zoom_css, zoom_toggle
 
 # 2026-11-23 사용자: 문백 장비(제조 라인 + 충방전기 + 실환경모사·안전시험 챔버)는 예전 문백 엑셀처럼 한 버튼에
 MB = "제조(문백)"  # 문백 센터 장비 (제조 라인·시험 챔버; 충방전기는 2026-12-16부터 시험(충방전)). 2026-11-24 사용자: 버튼 이름은 제조(문백)
@@ -33,7 +33,7 @@ WEEK = "월화수목금토일"
 INNER = BAR_INNER[1]
 OUTER = BAR_OUTER[1]
 _BG = {BAR_INNER[1]: BAR_INNER[0], BAR_BUSY[1]: BAR_BUSY[0], **{fg: bg for bg, fg in COMPANY_PALETTE},
-       **{fg: bg for bg, fg in BUSY_TONES}}
+       **{fg: bg for bg, fg in BUSY_TONES}, BAR_MINE[1]: BAR_MINE[0]}
 
 
 def equip_groups(eq: pd.DataFrame) -> dict[int, str]:
@@ -214,7 +214,7 @@ def build(eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, month: dt.date, group
             items_by_eq.setdefault(int(eid), []).append({
                 "log": int(first["id"]), "s": s, "e": e, "period": period, "h": hlab, "days": per_day,
                 "co": short_company(comp), "full": comp or "내부",
-                "color": busy_tone(int(eid)) if comp == guest.BUSY else company_color(comp, cmap),
+                "color": busy_tone(int(eid)) if comp == guest.BUSY else (BAR_MINE[1] if guest.on() else company_color(comp, cmap)),
                 "ch": _ch_label(first)})
 
     # 보이는 날짜: 주말·공휴일 숨기기를 켜도, 하루짜리 실적이 있는 날은 보임

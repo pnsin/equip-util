@@ -1181,6 +1181,7 @@ def company_color_map(names, order: dict | None = None) -> dict[str, tuple[str, 
 BUSY_NAME = "사용 중"
 BAR_BUSY = ("#ECEAE5", "#8A8578")
 # 2026-12-22 사용자: 외부 화면이 회색 하나라 보기 안 좋음 → '사용 중' 칸은 장비 묶음(맨 위 장비)마다 연한 색
+BAR_MINE = ("#FFE066", "#5C4300")  # 2026-12-22 사용자: 외부 화면에서 NBTS가 넣은 칸 = 밝은 색
 BUSY_TONES = [("#EAF0F8", "#4F6A88"), ("#F0ECF8", "#6A5C96"), ("#F8EBF0", "#8F5570"),
               ("#E9F4EE", "#4F7A64"), ("#F7F0E0", "#85693A"), ("#EDEFF1", "#5A6470")]
 
