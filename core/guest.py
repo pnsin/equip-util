@@ -31,6 +31,11 @@ def writer() -> str:
     return f"외부({name})"
 
 
+def company() -> str:
+    """외부가 고를 수 있는 사용 업체 (2026-12-22 사용자: 다른 업체는 안 보이게). 설정 guest_company."""
+    return db.to_str(db.get_settings().get("guest_company"))
+
+
 def on() -> bool:
     return bool(st.session_state.get("guest"))
 

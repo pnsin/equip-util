@@ -76,7 +76,7 @@ def check_password() -> bool:
         with st.container(key="login_card"):
             ui_style.login_head(failed)
             with st.form("login", border=False, enter_to_submit=True):
-                value = st.text_input("비밀번호", type="password", placeholder="팀 비밀번호를 입력해 주세요", icon=":material/lock:",
+                value = st.text_input("비밀번호", type="password", placeholder="비밀번호를 입력해 주세요", icon=":material/lock:",
                                       label_visibility="collapsed")
                 if failed:
                     st.markdown('<div class="login-err">비밀번호가 맞지 않아요. 다시 입력해 주세요.</div>',

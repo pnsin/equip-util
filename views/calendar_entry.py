@@ -2010,9 +2010,14 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
             if where:  # 어느 주장비 소속인지 작게 (시간은 주장비에 합산)
                 st.markdown(f"<div class='ep-path'><span>소속</span>{html.escape(where)}</div>", unsafe_allow_html=True)
             c1, c2 = st.columns(2, gap="small")
-            v_comp = c1.selectbox("사용 업체", comp_opts,
-                                  index=ix(comp_opts, db.to_str(cur["company"])) if cur is not None else None,
-                                  placeholder="내부면 비워 두기", key=f"ep_comp_{k}")
+            if guest.on():  # 외부 로그인: 다른 업체 이름은 안 보이게, 위탁 업체 하나만 (2026-12-22 사용자)
+                g_comp = (db.to_str(cur["company"]) if cur is not None else "") or guest.company()
+                v_comp = c1.selectbox("사용 업체", [g_comp] if g_comp else [], index=0 if g_comp else None,
+                                      disabled=True, key=f"ep_comp_{k}")
+            else:
+                v_comp = c1.selectbox("사용 업체", comp_opts,
+                                      index=ix(comp_opts, db.to_str(cur["company"])) if cur is not None else None,
+                                      placeholder="내부면 비워 두기", key=f"ep_comp_{k}")
             if guest.on():  # 외부 로그인: TP 담당자는 문백 담당으로 고정, 새 업체 등록은 팀이
                 g_staff = db.to_str(cur["created_by"]) if cur is not None else guest.STAFF
                 v_staff = c2.selectbox("TP 담당자", [g_staff], index=0, disabled=True, key=f"ep_staff_{k}")

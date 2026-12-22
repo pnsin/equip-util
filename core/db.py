@@ -2647,13 +2647,16 @@ class GuestDenied(Exception):
     """외부(위탁) 로그인이 자기 실적·문백 장비 밖을 고치려 할 때 (화면에서 먼저 막지만 마지막으로 한 번 더)."""
 
 
-def _guest_guard(ids: list, equip_ids: list | None = None) -> None:
+def _guest_guard(ids: list, equip_ids: list | None = None, records: list | None = None) -> None:
     if not st.session_state.get("guest"):
         return
     from core import guest  # 서로 불러오는 것을 피해 여기서
     if ids and not guest.can_touch(ids):
         raise GuestDenied("팀이 넣은 실적은 고칠 수 없어요")
     ok = guest.scope_ids(load_equipment())
+    comp = guest.company()
+    if records is not None and any(to_str(r.get("company")) != comp for r in records if "company" in r):
+        raise GuestDenied("위탁 업체 실적만 입력할 수 있어요")
     if any(e not in (None, "") and int(to_num(e, -1)) not in ok for e in (equip_ids or [])):
         raise GuestDenied("문백 장비만 입력할 수 있어요")
 
@@ -2662,7 +2665,7 @@ def insert_logs(records: list[dict], user: str = "", ids_out: list | None = None
     """실적을 추가하고 추가한 건수를 돌려줍니다. ids_out 을 주면 새 id 를 담아 줍니다 (되돌리기용)."""
     if not records:
         return 0
-    _guest_guard([], [r.get("equip_id") for r in records])
+    _guest_guard([], [r.get("equip_id") for r in records], records)
     now = dt.datetime.now().replace(microsecond=0)
     names = _equip_names()
     depts = staff_depts()
@@ -2692,7 +2695,7 @@ def update_logs(changes: dict[int, dict]) -> int:
     """고친 실적만 그 행에 다시 씁니다 (다른 사람이 동시에 추가·수정한 행은 건드리지 않음)."""
     if not changes:
         return 0
-    _guest_guard(list(changes), [r.get("equip_id") for r in changes.values()])
+    _guest_guard(list(changes), [r.get("equip_id") for r in changes.values()], list(changes.values()))
     store = get_store()
     # 내용과 행 번호를 한 번에 (2026-12-14: 탭 전체 대신 고칠 줄만)
     df, where = store.read_some("usage", [str(int(i)) for i in changes])
