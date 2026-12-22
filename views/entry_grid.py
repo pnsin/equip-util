@@ -426,6 +426,10 @@ def to_html(data: dict, today: dt.date, sel: dict | None) -> str:
     # 색 안내: 내부 = 살구, 외부 업체 = 업체마다 다른 색 (2026-12-15)
     used = {it["color"] for r in rows for lane in r["lanes"] for it in lane}
     leg = legend_html(INNER in used, bool(used - {INNER}))
+    if guest.on():  # 외부 화면: NBTS 칸(노랑) · 팀 실적(사용 중)
+        mini = "".join(f"<i style='background:{bg};box-shadow:inset 0 0 0 1px {fg}33;margin-right:1px'></i>" for bg, fg in BUSY_TONES[:4])
+        leg = (f"<span><i style='background:{BAR_MINE[0]};box-shadow:inset 0 0 0 1px {BAR_MINE[1]}33'></i>NBTS 입력</span>"
+               f"<span>{mini}&nbsp;사용 중 (다른 사용)</span>")
     h.append(f"<div class='eg-foot'><div class='eg-leg'>{leg}</div><div class='eg-note'>칸 고르기(끌기·Shift+클릭) · Ctrl+C / Ctrl+V · Delete · Ctrl+Z</div></div>")
     return "".join(h)
 
@@ -528,9 +532,9 @@ table.eg{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%
 }
 """
 # 2026-12-22 사용자: 외부 화면이 심심함 → 칸 안이 아니라 머리줄·왼쪽 구분/장비 칸에 색 (팀 화면은 그대로, .cmp 일 때만)
-CSS += ("".join(f".eg-root.cmp .eg td.sec[data-t='{i}'],.eg-root.cmp .eg td.grp[data-t='{i}']{{background:{bg};color:{fg}}}"
-                f".eg-root.cmp .eg td.dev[data-t='{i}']{{background:linear-gradient(90deg,{bg}99,#FFFFFF);"
-                f"box-shadow:inset 3px 0 0 {fg}55}}" for i, (bg, fg) in enumerate(BUSY_TONES))
+# 2026-12-22 사용자: 왼쪽 구분·장비 칸은 모두 한 색으로
+CSS += (".eg-root.cmp .eg td.sec,.eg-root.cmp .eg td.grp,.eg-root.cmp .eg td.dev{background:#FDF1EA;color:#5A3420}"
+        + ".eg-root.cmp .eg td.sec,.eg-root.cmp .eg td.grp{font-weight:700}"
         + ".eg-root.cmp .eg thead th:not(.today){background:#FBE6DA;color:#8E3F1F}"
         + ".eg-root.cmp .eg thead tr.wkr th.wkl{background:#F6D3C0;color:#7A3418}"
         + ".eg-root.cmp .eg thead th:not(.today) small{color:#A0583A}"
