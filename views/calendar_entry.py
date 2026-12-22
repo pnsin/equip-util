@@ -2037,11 +2037,24 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
                                           else LANE_PURPOSE.get(lane, "생산"))
             v_eid = eq_id.get(v_eq)
             chunks: list[dict] = []
+            from_day = False  # 장기 실적을 이날부터만 고치기
             if v_mode == "기간":
                 p_start, p_end = per.series_span(series) if is_series else (
                     (pre["start"], pre["end"]) if pre and pre.get("mode") == "기간" else (day, day + dt.timedelta(days=6)))
+                # 2026-12-22 사용자: 장기 실적을 중간 날짜에서 열어 고치면 그날부터만 바뀌어야 함 (앞 기간은 그대로)
+                if is_series and p_start < day <= p_end:
+                    v_scope = st.segmented_control(
+                        "고칠 범위", ["from", "all"], key=f"ep_scope_{k}", default="from",
+                        format_func=lambda m: f"{day.month}/{day.day}부터 바꾸기" if m == "from"
+                        else f"전체 기간 ({p_start.month}/{p_start.day}~)",
+                        help=f"{day.month}/{day.day}부터 바꾸기: {day.month}/{day.day} 전 기록은 그대로 두고, 이날부터만 새 값으로 저장해요.\n\n"
+                             "전체 기간: 처음 시작한 날부터 모두 바꿔요 (업체명·담당자 오타 고칠 때).") or "from"
+                    from_day = v_scope == "from"
                 c1, c2 = st.columns(2, gap="small")
-                v_ps = c1.date_input("시작일", value=p_start, format="YYYY-MM-DD", key=f"ep_ps_{k}")
+                if from_day:  # 시작일은 고른 날로 고정
+                    v_ps = c1.date_input("시작일", value=day, format="YYYY-MM-DD", key=f"ep_psf_{k}", disabled=True)
+                else:
+                    v_ps = c1.date_input("시작일", value=p_start, format="YYYY-MM-DD", key=f"ep_ps_{k}")
                 if f"ep_pe_{k}" not in st.session_state or st.session_state[f"ep_pe_{k}"] < v_ps:
                     st.session_state[f"ep_pe_{k}"] = max(p_end, v_ps)
                 v_pe = c2.date_input("종료일", min_value=v_ps, format="YYYY-MM-DD", key=f"ep_pe_{k}",
@@ -2123,6 +2136,10 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
                     picked[i] = [n for n in st.pills(f"채널 {i}", [ALL_CH] + free, selection_mode="multi", key=pk,
                                                      on_change=_ch_toggle, args=(pk, free),
                                                      label_visibility="collapsed") or [] if n != ALL_CH]
+                # 2026-12-22: 챔버의 채널을 모두 빼면 그 챔버를 안 쓰는 것으로 (전엔 '채널을 고르세요'로 저장이 막힘)
+                if any(picked.get(i) for i in v_ch):
+                    v_ch = [i for i in v_ch if picked.get(i) or not all_chs.get(i)]
+                    picked = {i: p for i, p in picked.items() if i in v_ch}
                 part = {i: chg.fmt(p) for i, p in picked.items() if set(p) != set(all_chs.get(i, []))}
                 if len(v_ch) == 1:
                     v_part = part.get(v_ch[0], "")
@@ -2209,7 +2226,11 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
                         key = (db.to_str(cur.get("series")) if cur is not None else "") or (
                             f"S{db._new_ids(1)[0]}" if len(chunks) > 1 else "")
                         parts = chunks if v_mode == "기간" else [{"start_date": day, "end_date": day, "hours": rec["hours"]}]
-                        upd, add, gone = per.plan_changes(old, parts, rec, key if v_mode == "기간" else "")
+                        if from_day and v_mode == "기간":  # 이날 앞은 그대로, 이날부터는 새 묶음
+                            key = f"S{db._new_ids(1)[0]}" if len(chunks) > 1 else ""
+                            upd, add, gone = per.plan_from(old, day, chunks, rec, key)
+                        else:
+                            upd, add, gone = per.plan_changes(old, parts, rec, key if v_mode == "기간" else "")
                         db.precheck("usage", upd, gone)  # 일부만 저장되는 일이 없게 먼저 한 번에 확인
                         db.update_logs(upd)
                         db.insert_logs(add)
