@@ -38,6 +38,8 @@ _BG = {BAR_INNER[1]: BAR_INNER[0], BAR_BUSY[1]: BAR_BUSY[0], **{fg: bg for bg, f
 def equip_groups(eq: pd.DataFrame) -> dict[int, str]:
     """장비 ID → 버튼. 구분은 장비 가동 현황과 같은 규칙(맨 위 장비를 따름), 제조만 센터로 오창(제조검증·MV)/문백."""
     from core import status
+    if guest.on():  # 2026-12-22 사용자: 외부(위탁) 화면은 문백 장비 전부를 한 표로 (버튼 없이)
+        return {int(i): MB for i in eq["id"]}
     grp = status.device_group(eq, db.load_channels())
     cen = db.equip_centers(eq)
     root = {int(i): int(r) for i, r in zip(eq["id"], eq["root_id"]) if pd.notna(r) and int(r)} if "root_id" in eq else {}
@@ -954,7 +956,7 @@ def group_row(eq: pd.DataFrame, month: dt.date, right) -> tuple[str, object]:
     opts = GROUPS + (["기타"] if any(v == "기타" and i in leaves for i, v in groups.items()) else [])
     guest_on = guest.on()
     if guest_on:  # 2026-12-22 외부(위탁) 로그인: 문백 장비가 있는 버튼만 (제조(문백) · 문백 충방전기)
-        opts = [x for x in [MB, "시험(충방전)"] if cnt.get(x)]
+        opts = [MB]
     with st.container(key="eg_top", horizontal=True, vertical_alignment="center", gap="small"):
         # 2026-12-07 사용자: 보기 전환은 구분 버튼과 달라 보이게 (회색 바탕 스위치 + 아이콘 + 오른쪽 세로줄)
         view = None if guest_on else st.segmented_control(
@@ -969,7 +971,7 @@ def group_row(eq: pd.DataFrame, month: dt.date, right) -> tuple[str, object]:
             st.session_state["eg_last"] = opts[0] if guest_on else GROUPS[0]
         if st.session_state.get("eg_grp") not in opts:
             st.session_state.pop("eg_grp", None)
-        g = st.pills("구분", opts, default=st.session_state.get("eg_last", GROUPS[0]), key="eg_grp",
+        g = MB if guest_on else st.pills("구분", opts, default=st.session_state.get("eg_last", GROUPS[0]), key="eg_grp",
                      label_visibility="collapsed",
                      format_func=lambda x: f"{'충방전기(문백)' if guest_on and x == '시험(충방전)' else x} {cnt.get(x, 0)}대")
         g = g or st.session_state.get("eg_last", GROUPS[0])
