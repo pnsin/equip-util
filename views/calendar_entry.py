@@ -1048,6 +1048,9 @@ def _do_pending_delete() -> None:
         return
     if ask["kind"] == "days":
         _delete_days(ask["days"])
+    elif ask["kind"] == "cell":  # 장기 실적에서 그날만 (나머지 날은 남김)
+        from views.entry_grid import _delete
+        _delete([{"log": ask["id"], "day": ask["day"].isoformat()}])
     elif ask["kind"] == "ids":
         _delete_ids(ask["ids"], f"실적 {len(ask['ids'])}건 삭제")
         st.session_state.pop("cal_picks", None)
@@ -1974,11 +1977,12 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
 
         with form:
             is_series = not series.empty
-            day_h = 8.0  # 장기 실적의 이날 시간 (단기로 열면 이 값으로 시작)
+            day_h, day_fee = 8.0, 0.0  # 장기 실적의 이날 시간·수수료 몫 (단기로 열면 이 값으로 시작)
             if is_series:
                 dd = expand_daily_raw(series, cfg.get("alloc_mode", "spread"))
                 dd = dd[dd["day"] == pd.Timestamp(day)]
                 day_h = float(dd["hours"].sum()) if not dd.empty else per.per_day_of(series)
+                day_fee = float(dd["fee"].sum()) if not dd.empty else 0.0
             with st.container(horizontal=True, gap="small", key="ep_top", vertical_alignment="center"):
                 v_mode = st.segmented_control("입력 방식", ["하루", "기간"], key=f"ep_mode_{k}",
                                               default="기간" if pre and pre.get("mode") == "기간" else "하루",
@@ -2159,7 +2163,11 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
                     pressed = st.button("저장", icon=":material/check:", type="primary", key="ep_save", width="stretch")
                     del_pressed = st.button("삭제", icon=":material/delete:", key="ep_del", width="stretch")
                 if del_pressed:
-                    if is_series:
+                    if is_series and v_mode == "하루":  # 단기로 연 장기 실적: 저장과 똑같이 이날만
+                        st.session_state.cal_delask = {
+                            "kind": "cell", "id": int(edit_id), "day": day,
+                            "text": f"{day:%m/%d} 하루만 삭제할까요?"}
+                    elif is_series:
                         a_, b_ = per.series_span(series)
                         st.session_state.cal_delask = {
                             "kind": "ids", "ids": [int(i) for i in series["id"]],
@@ -2225,7 +2233,7 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
                         db.update_logs(upd)
                         db.delete_logs(gone)
                         db.insert_logs(add + [rec | {"start_date": day, "end_date": day, "series": "",
-                                                     "fee": 0, "fee_log": ""}])
+                                                     "fee": day_fee, "fee_log": ""}])
                     elif v_mode == "기간" or is_series:
                         old = series if is_series else (logs[logs["id"] == edit_id] if cur is not None else logs.iloc[0:0])
                         key = (db.to_str(cur.get("series")) if cur is not None else "") or (
