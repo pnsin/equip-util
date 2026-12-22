@@ -71,7 +71,9 @@ def _cap(w0, w1) -> str:
     z = .9 if st.session_state.get("zoom_small") else .92
     w = (NAME_W + len(_vdays(w0, w1)) * 78) * z
     st.html("<style>@media (min-width:641px){.st-key-es_top,.st-key-es_chg{max-width:%.1fpx;"
-            "margin-left:auto !important;margin-right:auto !important}}</style>" % w)
+            "margin-left:auto !important;margin-right:auto !important}"
+            # 같은 날 사용자: 제목 줄(제목·밑줄·'주말 숨기기·작게 보기' 스위치)도 표 양 끝에
+            ".st-key-es_head{max-width:%.1fpx;margin-left:auto !important;margin-right:auto !important}}</style>" % (w, w))
     return " cap"
 
 
