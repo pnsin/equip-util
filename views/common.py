@@ -15,13 +15,15 @@ LAST_ROW = None  # period_picker 가 만든 줄 (뒤에서 같은 줄에 위젯�
 
 def period_picker(key: str, kinds: list[str], default_kind: str, completed: bool = False,
                   years: list[int] | None = None, extra=None, align: str = "left",
-                  date_width: int | str = 150, labels: bool = True) -> tuple[dt.date, dt.date, str, str]:
+                  date_width: int | str = 150, labels: bool = True,
+                  default_ref: dt.date | None = None) -> tuple[dt.date, dt.date, str, str]:
     """기간 단위와 기간을 한 줄에 나란히 고르고 (시작일, 종료일, 이름, 단위)를 돌려줍니다.
 
     completed=True 면 기본값이 '직전에 끝난 기간'(예: 11월이면 3분기)입니다.
     align="right" 면 줄을 오른쪽 끝에 붙임 (2026-11-10). 같은 줄에 더 붙이려면 LAST_ROW 를 씀.
     date_width="stretch" 면 시작일·종료일 칸이 남는 폭을 나눠 가짐 (i-Tube 제출, 2026-12-10).
     labels=False 면 '기간 단위'·'연도' 같은 칸 이름을 숨김 (제목 줄 안에 둘 때, 2026-12-11 사용자).
+    default_ref 를 주면 그 날이 든 분기를 기본으로 (직접 지정 = 그 분기 첫날~끝날, 월·분기·반기·연도 그 날 기준).
     """
     global LAST_ROW
     today = dt.date.today()
@@ -44,14 +46,15 @@ def period_picker(key: str, kinds: list[str], default_kind: str, completed: bool
         kind = st.segmented_control("기간 단위", kinds, default=default_kind, key=f"{key}_kind", label_visibility=lv) or default_kind
         if extra:
             extra()
-        ref = today
+        ref = default_ref or today
         if completed and kind in ("월", "분기", "반기"):
             ref = period_bounds(kind, today)[0] - dt.timedelta(days=1)
 
         if kind == "직접 지정":  # 시작일과 종료일을 따로 고름 (기본: 이번 달 1일 ~ 오늘)
-            s = st.date_input("시작일", value=today.replace(day=1), format="YYYY-MM-DD", key=f"{key}_from", width=date_width, label_visibility=lv)
-            e = st.date_input("종료일", value=today, format="YYYY-MM-DD", key=f"{key}_to", width=date_width, label_visibility=lv)
-            s, e = s or today.replace(day=1), e or today
+            s0, e0 = (period_bounds("분기", default_ref)[:2] if default_ref else (today.replace(day=1), today))
+            s = st.date_input("시작일", value=s0, format="YYYY-MM-DD", key=f"{key}_from", width=date_width, label_visibility=lv)
+            e = st.date_input("종료일", value=e0, format="YYYY-MM-DD", key=f"{key}_to", width=date_width, label_visibility=lv)
+            s, e = s or s0, e or e0
             if e < s:
                 s, e = e, s
             return s, e, f"{s:%Y-%m-%d} ~ {e:%Y-%m-%d}", kind

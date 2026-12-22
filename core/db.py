@@ -147,7 +147,7 @@ TABLES = {
 INFO_TABS = ("equip_specs", "equip_docs", "equip_photos", "equip_notes")
 
 DEFAULT_SETTINGS = {
-    "org_name": "차세대에너지센터 차세대전지팀",
+    "org_name": "차세대에너지센터 배터리산업팀",  # 2026-12-22: 팀 이름 바뀜 (차세대전지팀 → 배터리산업팀)
     "org_suffix": "배터리연구지원센터",
     "dept_default": "차세대에너지센터",
     "annual_hours": 2000,

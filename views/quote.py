@@ -18,6 +18,7 @@ import streamlit as st
 
 from core import db, quote_doc, quotes
 from core.quote_doc import DISC_LABELS, EXTRA_TITLE, FORMS, MAX_EXTRAS, MAX_LINES, UNITS
+from core.fee_ledger import TEAM_NOW
 from ui_style import page_header
 from views import common
 from views.common import excel_box
@@ -659,7 +660,7 @@ def _ledger_xlsx(df: pd.DataFrame, year: int) -> bytes:
     heads = ["구분", "발급일자", "견적번호", "No."] + list(LEDGER.values())[2:]
     n = len(heads)
     ws.cell(1, 1, "재단법인 충북테크노파크").font = Font(bold=True, size=12)
-    ws.cell(2, 1, f"차세대전지팀 견적서 발급대장({year})").font = Font(bold=True, size=14)
+    ws.cell(2, 1, f"{TEAM_NOW} 견적서 발급대장({year})").font = Font(bold=True, size=14)
     for r in (1, 2):
         ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=n)
         ws.cell(r, 1).alignment = Alignment(horizontal="center")

@@ -845,3 +845,12 @@ def test_itube_merge_safe_keeps_one_line_when_safe():
     assert len(out) == 4
     solo = [dict(base, company="가", start_date=D(2026, 1, d), end_date=D(2026, 1, d), hours=h) for d, h in ((5, 8), (6, 3), (7, 5))]
     assert [(r["start_date"], r["end_date"], r["hours"]) for r in _it.merge_safe(solo)] == [(D(2026, 1, 5), D(2026, 1, 7), 16)]
+
+
+def test_itube_default_ref_first_month_of_quarter():
+    import datetime as dt
+    from views.export import itube_default_ref
+    assert itube_default_ref(dt.date(2027, 1, 5)) == dt.date(2026, 12, 31)
+    assert itube_default_ref(dt.date(2026, 10, 20)) == dt.date(2026, 9, 30)
+    assert itube_default_ref(dt.date(2026, 12, 22)) is None
+    assert itube_default_ref(dt.date(2026, 11, 2)) is None
