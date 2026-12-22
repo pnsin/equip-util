@@ -24,6 +24,9 @@ _CSS = """<style>
 .st-key-guest_bar .g-t{font-size:1.25rem;font-weight:800;color:#2B2925}
 .st-key-guest_bar .g-s{color:#736F66;font-size:.82rem;margin-left:.6rem}
 .st-key-cal_toprow{display:none !important}
+/* 2026-12-22 사용자: 브라우저 125%로 본 크기가 딱 좋음 → 큰 모니터에서는 100%에서도 그 크기로.
+   작은 화면이나 이미 브라우저를 키운 화면은 조건에 안 걸려 그대로 (두 번 커지지 않음) */
+@media (min-width:1700px) and (min-height:1180px){.stApp [data-testid='stMainBlockContainer'].block-container{zoom:1.25}}
 </style>"""
 
 
