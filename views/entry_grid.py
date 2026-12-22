@@ -1080,8 +1080,10 @@ def render_grid(container, eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, mont
         # 입력 카드가 열려 옆에 있을 때는 그대로 (표 자리가 좁아짐)
         if nd > 7 and not guest.on() and not st.session_state.get("cal_open"):
             cw = (NAME_W + _span_days(month, hide) * DAY_MAX) * (.92 if big else 1) + 32
+            # 같은 날 사용자: 맨 위 제목 줄(아이콘·제목·밑줄)도 흰 카드 양 끝에 맞춤
             st.html("<style>@media (min-width:641px){.st-key-calcard{box-sizing:border-box;max-width:%.1fpx;"
-                    "margin-left:auto !important;margin-right:auto !important}}</style>" % cw)
+                    "margin-left:auto !important;margin-right:auto !important}"
+                    ".ph2{max-width:%.1fpx;margin-left:auto !important;margin-right:auto !important}}</style>" % (cw, cw))
         _component()(data={"html": to_html(data, dt.date.today(), sel), "ndays": nd, "sig": f"{g}|{month:%Y-%m}|{hide}",
                            "minw": left + nd * (36 if big else 34), "maxw": NAME_W + _span_days(month, hide) * DAY_MAX if nd > 7 and not guest.on() else 0, "devw": devw, "grpw": grpw or GRP_W, "big": big, "cmp": guest.on(),
                            "done": st.session_state.get("eg_done", 0)},
