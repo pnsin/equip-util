@@ -13,6 +13,7 @@ from core import chargers as chg, db, rules, seed
 from core import period as per
 from core.calc import expand_daily, expand_daily_raw, kr_holidays
 from ui_style import T, page_header
+from core import guest
 from views.common import new_company_dialog, num_input
 
 WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"]
@@ -1488,6 +1489,9 @@ def _board() -> None:
     eq = db.load_equipment()
     comp = db.load_companies()
     logs = db.load_logs()
+    if guest.on():  # 2026-12-22 외부(위탁) 로그인: 문백 장비와 그 실적만, 달력형만
+        eq, logs = guest.limit(eq, logs)
+        st.session_state["cal_view2"] = "달력형"
 
     today = dt.date.today()
     day: dt.date = st.session_state.setdefault("cal_day", today)
@@ -1841,6 +1845,8 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
     eq_id = {**dict(zip(eq["label"], eq["id"])), **dict(zip(eq["short"], eq["id"]))}
 
     chans = db.load_channels()
+    if guest.on():
+        chans = chans[pd.to_numeric(chans["equip_id"], errors="coerce").isin(set(eq["id"].astype(int)))]
     chargers = db.charger_ids(eq, chans)
     cat_of = dict(zip(eq["id"].astype(int), (_cat_of(u) for u in eq.get("use", pd.Series([""] * len(eq))))))
     cat_of.update({i: CHARGER_GROUP for i in chargers})  # 충방전기는 '시험(충방전기)'로 따로
@@ -1865,6 +1871,9 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
     ver = st.session_state.setdefault("cal_ver", 0)
 
     pick = st.session_state.get("cal_pick")
+    if pick and guest.on() and not guest.can_touch([pick.get("id")]):  # 외부: 팀 실적은 열지 않음 (새 입력으로)
+        st.session_state.pop("cal_pick", None)
+        pick = None
     orig = {int(r["id"]): r for r in rows.to_dict("records")}
     edit_id = int(pick["id"]) if pick and pick["day"] == day and int(pick["id"]) in orig else None
     series = logs.iloc[0:0]  # 고치는 기간 실적 묶음 (달마다 한 줄)
@@ -1912,6 +1921,7 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
                      "company": db.to_str(r["company"]) or "내부", "hours": float(r["hours"])}
                 if st.button(f"{_md(e['equip'])}\n\n{_hours(e['hours'])} · {_md(e['company'])}",
                              key=f"ep_row_{CAT_KEY[c]}_{rid}", width="stretch",
+                             disabled=guest.on() and e["company"] == guest.BUSY,
                              type="primary" if rid == edit_id else "secondary"):
                     _pick_row(day, e)
                     st.rerun()
@@ -1927,6 +1937,7 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
                         if st.button(f"{_md(short_of.get(r['equip_id'], '?'))}\n\n"
                                      f"{r['start_date']:%m/%d}~{r['end_date']:%m/%d} · {_md(comp_name)}",
                                      key=f"ep_row_{CAT_KEY[c]}_p{rid}", width="stretch",
+                                     disabled=guest.on() and comp_name == guest.BUSY,
                                      type="primary" if not series.empty and rid in set(series["id"].astype(int)) else "secondary"):
                             st.session_state.cal_pick = {"day": day, "id": rid, "rec": r, "period": True,
                                                          "label": f"{short_of.get(r['equip_id'], '?')} · {comp_name}"}
@@ -1999,13 +2010,22 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
             if where:  # 어느 주장비 소속인지 작게 (시간은 주장비에 합산)
                 st.markdown(f"<div class='ep-path'><span>소속</span>{html.escape(where)}</div>", unsafe_allow_html=True)
             c1, c2 = st.columns(2, gap="small")
-            v_comp = c1.selectbox("사용 업체", comp_opts,
-                                  index=ix(comp_opts, db.to_str(cur["company"])) if cur is not None else None,
-                                  placeholder="내부면 비워 두기", key=f"ep_comp_{k}")
-            v_staff = c2.selectbox("TP 담당자", staff_opts,
-                                   index=ix(staff_opts, db.to_str(cur["created_by"]) if cur is not None else last_staff),
-                                   placeholder="담당자 선택", key=f"ep_staff_{k}")
-            if st.button("새 업체 등록", icon=":material/add:", key="ep_newcomp", type="tertiary"):
+            if guest.on():  # 외부 로그인: 다른 업체 이름은 안 보이게, 위탁 업체 하나만 (2026-12-22 사용자)
+                g_comp = (db.to_str(cur["company"]) if cur is not None else "") or guest.company()
+                v_comp = c1.selectbox("사용 업체", [g_comp] if g_comp else [], index=0 if g_comp else None,
+                                      disabled=True, key=f"ep_comp_{k}")
+            else:
+                v_comp = c1.selectbox("사용 업체", comp_opts,
+                                      index=ix(comp_opts, db.to_str(cur["company"])) if cur is not None else None,
+                                      placeholder="내부면 비워 두기", key=f"ep_comp_{k}")
+            if guest.on():  # 외부 로그인: TP 담당자는 문백 담당으로 고정, 새 업체 등록은 팀이
+                g_staff = db.to_str(cur["created_by"]) if cur is not None else guest.STAFF
+                v_staff = c2.selectbox("TP 담당자", [g_staff], index=0, disabled=True, key=f"ep_staff_{k}")
+            else:
+                v_staff = c2.selectbox("TP 담당자", staff_opts,
+                                       index=ix(staff_opts, db.to_str(cur["created_by"]) if cur is not None else last_staff),
+                                       placeholder="담당자 선택", key=f"ep_staff_{k}")
+            if not guest.on() and st.button("새 업체 등록", icon=":material/add:", key="ep_newcomp", type="tertiary"):
                 new_company_dialog()
             tp = st.container(horizontal=True, gap="medium", key="ep_tp")  # 넓으면 한 줄, 좁으면 두 줄
             tp1 = tp2 = tp

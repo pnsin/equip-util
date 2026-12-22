@@ -17,8 +17,9 @@ import streamlit as st
 from core import db
 from core import period as per
 from core.calc import expand_daily_raw
+from core import guest
 from core.period import kr_holidays
-from ui_style import BAR_INNER, BAR_OUTER, COMPANY_PALETTE, NAME_W, company_bar_colors, company_color_map, zoom_css, zoom_toggle
+from ui_style import BAR_BUSY, BAR_INNER, BAR_OUTER, COMPANY_PALETTE, NAME_W, company_bar_colors, company_color_map, zoom_css, zoom_toggle
 
 # 2026-11-23 사용자: 문백 장비(제조 라인 + 충방전기 + 실환경모사·안전시험 챔버)는 예전 문백 엑셀처럼 한 버튼에
 MB = "제조(문백)"  # 문백 센터 장비 (제조 라인·시험 챔버; 충방전기는 2026-12-16부터 시험(충방전)). 2026-11-24 사용자: 버튼 이름은 제조(문백)
@@ -31,12 +32,14 @@ WEEK = "월화수목금토일"
 # 장비 사용 등록 표·장비 가동 현황이 같은 규칙(month_colors)이라 같은 업체 = 같은 색.
 INNER = BAR_INNER[1]
 OUTER = BAR_OUTER[1]
-_BG = {BAR_INNER[1]: BAR_INNER[0], **{fg: bg for bg, fg in COMPANY_PALETTE}}
+_BG = {BAR_INNER[1]: BAR_INNER[0], BAR_BUSY[1]: BAR_BUSY[0], **{fg: bg for bg, fg in COMPANY_PALETTE}}
 
 
 def equip_groups(eq: pd.DataFrame) -> dict[int, str]:
     """장비 ID → 버튼. 구분은 장비 가동 현황과 같은 규칙(맨 위 장비를 따름), 제조만 센터로 오창(제조검증·MV)/문백."""
     from core import status
+    if guest.on():  # 2026-12-22 사용자: 외부(위탁) 화면은 문백 장비 전부를 한 표로 (버튼 없이)
+        return {int(i): MB for i in eq["id"]}
     grp = status.device_group(eq, db.load_channels())
     cen = db.equip_centers(eq)
     root = {int(i): int(r) for i, r in zip(eq["id"], eq["root_id"]) if pd.notna(r) and int(r)} if "root_id" in eq else {}
@@ -70,6 +73,8 @@ def short_company(name: str) -> str:
     n = db.to_str(name)
     if is_inner(n):
         return "내부"
+    if n == guest.BUSY:
+        return n
     n = re.sub(r"\(주\)|㈜|주식회사|\(재\)|\(사\)|재단법인|사단법인|\(유\)|유한회사", "", n).strip()
     return n[:5] or "내부"
 
@@ -88,7 +93,7 @@ def month_colors(logs: pd.DataFrame, d0: dt.date, d1: dt.date) -> dict:
     end = logs["end_date"].fillna(logs["start_date"])
     near = logs[(logs["start_date"] <= pd.Timestamp(m1)) & (end >= pd.Timestamp(m0))]
     names = [db.to_str(c) for c in near["company"]] if "company" in near else []
-    names = [n for n in names if not is_inner(n)]
+    names = [n for n in names if not is_inner(n) and n != guest.BUSY]
     try:
         co = db.load_companies()
         from ui_style import _company_key
@@ -881,8 +886,14 @@ def _on_pick() -> None:
         # 2026-12-09 빠르게: 표 부분만 다시 그림. 메뉴의 '되돌리기' 버튼이 생기거나 없어질 때만 화면 전체를 다시 그림
         had = db.last_undo() is not None
         st.session_state["eg_done"] = ev.get("n") or 0  # 표가 '바로 그려 둔 칸'을 내려놓는 표시 (실패해도)
+        items = ev.get("items") or []
+        if ev["t"] in ("paste", "del") and guest.on():  # 외부 로그인: 자기가 넣은 실적만 복사·덮어쓰기·지우기
+            items = [it for it in items if guest.can_touch([it.get("log"), it.get("over")])]
+            if len(items) < len(ev.get("items") or []):
+                st.toast("팀이 넣은 실적은 고칠 수 없어요")
+                st.session_state["_eg_full"] = True
         try:
-            {"paste": _paste, "del": _delete, "undo": _undo}[ev["t"]](ev.get("items") or [])
+            {"paste": _paste, "del": _delete, "undo": _undo}[ev["t"]](items)
         except db.Conflict:
             # 2026-12-17: 다른 사람이 먼저 고친 칸 → 저장 안 함. 표는 원래대로 (안 된 칸은 빨갛게 흔들림),
             # 화면 전체를 다시 그려 맨 위 '새로 불러오기' 알림이 보이게
@@ -911,6 +922,9 @@ def _on_pick() -> None:
     else:
         st.session_state.pop("cal_lane", None)
     st.session_state["cal_pv"] = st.session_state.get("cal_pv", 0) + 1
+    if ev.get("t") == "log" and not guest.can_touch([ev.get("log")]):  # 외부: 팀 실적은 열지 않음
+        st.toast("팀이 넣은 실적이라 열 수 없어요")
+        return
     if ev.get("t") == "log":
         logs = db.load_logs()
         hit = logs[logs["id"] == int(ev["log"])]
@@ -940,22 +954,26 @@ def group_row(eq: pd.DataFrame, month: dt.date, right) -> tuple[str, object]:
     leaves = set(db.pick_ids(eq, month))
     cnt = {g: sum(1 for i, v in groups.items() if v == g and i in leaves) for g in GROUPS}
     opts = GROUPS + (["기타"] if any(v == "기타" and i in leaves for i, v in groups.items()) else [])
+    guest_on = guest.on()
+    if guest_on:  # 2026-12-22 외부(위탁) 로그인: 문백 장비가 있는 버튼만 (제조(문백) · 문백 충방전기)
+        opts = [MB]
     with st.container(key="eg_top", horizontal=True, vertical_alignment="center", gap="small"):
         # 2026-12-07 사용자: 보기 전환은 구분 버튼과 달라 보이게 (회색 바탕 스위치 + 아이콘 + 오른쪽 세로줄)
-        view = st.segmented_control("보기", ["달력형", "엑셀형"], key="cal_view2", label_visibility="collapsed",
-                                    format_func=lambda v: {"달력형": ":material/calendar_view_month: 달력형",
-                                                           "엑셀형": ":material/table: 엑셀형"}[v])
+        view = None if guest_on else st.segmented_control(
+            "보기", ["달력형", "엑셀형"], key="cal_view2", label_visibility="collapsed",
+            format_func=lambda v: {"달력형": ":material/calendar_view_month: 달력형", "엑셀형": ":material/table: 엑셀형"}[v])
         st.session_state["cal_view2_last"] = view or "달력형"
         # 예전 버튼 이름(제조(문백) 등)이 남아 있으면 첫 버튼으로
         old = {"문백": MB}.get(st.session_state.get("eg_last"))  # 이름만 바뀐 버튼은 그 버튼으로
         if old:
             st.session_state["eg_last"] = old
         if st.session_state.get("eg_last") not in opts:
-            st.session_state["eg_last"] = GROUPS[0]
+            st.session_state["eg_last"] = opts[0] if guest_on else GROUPS[0]
         if st.session_state.get("eg_grp") not in opts:
             st.session_state.pop("eg_grp", None)
-        g = st.pills("구분", opts, default=st.session_state.get("eg_last", GROUPS[0]), key="eg_grp",
-                     label_visibility="collapsed", format_func=lambda x: f"{x} {cnt.get(x, 0)}대")
+        g = MB if guest_on else st.pills("구분", opts, default=st.session_state.get("eg_last", GROUPS[0]), key="eg_grp",
+                     label_visibility="collapsed",
+                     format_func=lambda x: f"{'충방전기(문백)' if guest_on and x == '시험(충방전)' else x} {cnt.get(x, 0)}대")
         g = g or st.session_state.get("eg_last", GROUPS[0])
         st.session_state["eg_last"] = g
         # 2026-12-07 사용자: 스위치 두 개는 버튼 줄과 가로 가운데 맞춤, 맨 오른쪽으로
