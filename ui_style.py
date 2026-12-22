@@ -1178,19 +1178,18 @@ def company_color_map(names, order: dict | None = None) -> dict[str, tuple[str, 
     return out
 
 
-BUSY_NAME = "사용 중"
+BUSY_NAME = "충북TP"
 BAR_BUSY = ("#ECEAE5", "#8A8578")
-# 2026-12-22 사용자: 외부 화면이 회색 하나라 보기 안 좋음 → '사용 중' 칸은 장비 묶음(맨 위 장비)마다 연한 색
-BAR_MINE = ("#FFE066", "#5C4300")  # 2026-12-22 사용자: 외부 화면에서 NBTS가 넣은 칸 = 밝은 색
-BUSY_TONES = [("#EAF0F8", "#4F6A88"), ("#F0ECF8", "#6A5C96"), ("#F8EBF0", "#8F5570"),
-              ("#E9F4EE", "#4F7A64"), ("#F7F0E0", "#85693A"), ("#EDEFF1", "#5A6470")]
+# 2026-12-22 사용자: 외부 화면 색은 딱 두 가지 — 충북TP가 넣은 칸 = 파랑, NBTS가 넣은 칸 = 빨강
+BAR_MINE = ("#FBD3CF", "#A3201A")
+BAR_TP = ("#D9E8F7", "#1F4E86")
 
 
 def company_bar_colors(name: str, inner: bool, cmap: dict | None = None) -> tuple[str, str]:
     """업체별 막대 색 (바탕, 글씨): 내부 = 살구, 외부 업체 = company_color_map 의 색 (없으면 그 업체 원래 색)."""
     if inner:
         return BAR_INNER
-    if name == BUSY_NAME:  # 외부 로그인 화면: 팀이 넣은 실적은 이름 없이 회색 (core/guest.py)
+    if name == BUSY_NAME:  # 외부 로그인 화면: 팀이 넣은 실적은 '충북TP'로만 (core/guest.py)
         return BAR_BUSY
     k = _company_key(name)
     if not k:
