@@ -430,9 +430,24 @@ def legend_html(inner: bool = True, outer: bool = True) -> str:
     return "".join(out)
 
 
+# 2026-12-22 사용자: "한 칸 한 칸이 좌우로 너무 긴 것 같음, 이름 칸 말고 날짜 칸만 줄여 주세요"
+# → 날짜 칸 폭은 DAY_MAX px 까지 (표가 화면보다 좁으면 표 상자도 그만큼만). 이름 칸은 그대로. 외부 화면은 따로(1320px).
+# 60px 은 너무 작다 함 → 원래(약 89px)보다 조금만 좁게 78px.
+# 같은 날 사용자: 장비 가동 현황 표와 전체 폭이 같게 → 상한 = NAME_W + 날짜 수 × DAY_MAX (가동 현황 .tl2.cap 과 같은 식)
+DAY_MAX = 78
+
+
+def _span_days(month: dt.date, hide: bool) -> int:
+    """가동 현황 1달 표의 날짜 칸 수와 같게 (공휴일도 칸으로 셈) → 두 표 전체 폭이 같음."""
+    d, n = month.replace(day=1), 0
+    while d.month == month.month:
+        n += (not hide) or d.weekday() < 5
+        d += dt.timedelta(days=1)
+    return n
+
 CSS = """
 :host{display:block}
-.eg-scroll{overflow-x:auto;border:1px solid #DCD8CE;border-radius:14px;background:#FFFFFF}
+.eg-scroll{max-width:var(--maxw,none);box-sizing:border-box;margin:0 auto;overflow-x:auto;border:1px solid #DCD8CE;border-radius:14px;background:#FFFFFF}
 table.eg{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%;min-width:var(--minw,900px);
   font-family:inherit;color:#191918}
 .eg col.c-sec{width:82px}.eg col.c-dev{width:var(--devw,190px)}.eg col.c-tot{width:58px}
@@ -567,6 +582,7 @@ export default function(component) {
   if (fresh) { box.innerHTML = data.html; box.__html = data.html; }
   box.classList.toggle('big', !!data.big);  // 확대 모드 (2026-12-07)
   box.classList.toggle('cmp', !!data.cmp);  // 외부 화면: 줄 낮게 (2026-12-22)
+  box.style.setProperty('--maxw', data.maxw ? data.maxw + 'px' : 'none');  // 날짜 칸 폭 상한 (2026-12-22)
   const t = box.querySelector('table.eg');
   if (t) { t.style.setProperty('--ndays', data.ndays); t.style.setProperty('--minw', data.minw + 'px'); t.style.setProperty('--devw', data.devw + 'px'); t.style.setProperty('--grpw', (data.grpw || 86) + 'px'); }
   // 붙여넣기·지우기를 바로 그려 둔 칸: 서버가 그 일을 마칠 때까지는 (그 사이 다른 클릭으로 표가 새로 와도) 다시 덮어 그림
@@ -1061,6 +1077,6 @@ def render_grid(container, eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, mont
         devw = max(NAME_W - 82 - grpw, _dev_width(rws))
         left = 82 + grpw + devw
         _component()(data={"html": to_html(data, dt.date.today(), sel), "ndays": nd, "sig": f"{g}|{month:%Y-%m}|{hide}",
-                           "minw": left + nd * (36 if big else 34), "devw": devw, "grpw": grpw or GRP_W, "big": big, "cmp": guest.on(),
+                           "minw": left + nd * (36 if big else 34), "maxw": NAME_W + _span_days(month, hide) * DAY_MAX if nd > 7 and not guest.on() else 0, "devw": devw, "grpw": grpw or GRP_W, "big": big, "cmp": guest.on(),
                            "done": st.session_state.get("eg_done", 0)},
                      key="eg_grid", on_pick_change=_on_pick)
