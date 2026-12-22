@@ -19,7 +19,7 @@ from core import period as per
 from core.calc import expand_daily_raw
 from core import guest
 from core.period import kr_holidays
-from ui_style import BAR_BUSY, BAR_INNER, BAR_OUTER, COMPANY_PALETTE, NAME_W, company_bar_colors, company_color_map, zoom_css, zoom_toggle
+from ui_style import BAR_BUSY, BAR_INNER, BUSY_TONES, BAR_OUTER, COMPANY_PALETTE, NAME_W, company_bar_colors, company_color_map, zoom_css, zoom_toggle
 
 # 2026-11-23 사용자: 문백 장비(제조 라인 + 충방전기 + 실환경모사·안전시험 챔버)는 예전 문백 엑셀처럼 한 버튼에
 MB = "제조(문백)"  # 문백 센터 장비 (제조 라인·시험 챔버; 충방전기는 2026-12-16부터 시험(충방전)). 2026-11-24 사용자: 버튼 이름은 제조(문백)
@@ -32,7 +32,8 @@ WEEK = "월화수목금토일"
 # 장비 사용 등록 표·장비 가동 현황이 같은 규칙(month_colors)이라 같은 업체 = 같은 색.
 INNER = BAR_INNER[1]
 OUTER = BAR_OUTER[1]
-_BG = {BAR_INNER[1]: BAR_INNER[0], BAR_BUSY[1]: BAR_BUSY[0], **{fg: bg for bg, fg in COMPANY_PALETTE}}
+_BG = {BAR_INNER[1]: BAR_INNER[0], BAR_BUSY[1]: BAR_BUSY[0], **{fg: bg for bg, fg in COMPANY_PALETTE},
+       **{fg: bg for bg, fg in BUSY_TONES}}
 
 
 def equip_groups(eq: pd.DataFrame) -> dict[int, str]:
@@ -134,6 +135,20 @@ def build(eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, month: dt.date, group
     root = {int(i): int(r) for i, r in zip(eq["id"], eq["root_id"]) if pd.notna(r) and int(r)} if "root_id" in eq else {}
     cen = db.equip_centers(eq)
     cmap = month_colors(logs, m0, m1)
+    # 외부 화면 '사용 중' 칸 색: 장비 묶음(맨 위 장비)마다 하나, 시험 챔버(맨 위 장비가 여럿)는 한 색
+    from core import status as _st
+    _dg = _st.device_group(eq, db.load_channels())
+    _tops: list = []
+    for i in order:
+        r = root.get(i, i)
+        t = "시험" if _dg.get(r) == "시험" else r
+        if t not in _tops:
+            _tops.append(t)
+
+    def busy_tone(i: int) -> str:
+        r = root.get(i, i)
+        t = "시험" if _dg.get(r) == "시험" else r
+        return BUSY_TONES[(_tops.index(t) if t in _tops else 0) % len(BUSY_TONES)][1]
 
     near = logs[(logs["start_date"] <= ts1) & (logs["end_date"].fillna(logs["start_date"]) >= ts0)] if not logs.empty else logs
     near = near[near["equip_id"].map(lambda v: groups.get(int(v)) == group)] if not near.empty else near
@@ -198,7 +213,8 @@ def build(eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, month: dt.date, group
                 per_day = {s: hours}
             items_by_eq.setdefault(int(eid), []).append({
                 "log": int(first["id"]), "s": s, "e": e, "period": period, "h": hlab, "days": per_day,
-                "co": short_company(comp), "full": comp or "내부", "color": company_color(comp, cmap),
+                "co": short_company(comp), "full": comp or "내부",
+                "color": busy_tone(int(eid)) if comp == guest.BUSY else company_color(comp, cmap),
                 "ch": _ch_label(first)})
 
     # 보이는 날짜: 주말·공휴일 숨기기를 켜도, 하루짜리 실적이 있는 날은 보임
@@ -500,6 +516,7 @@ table.eg{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%
    (장비 12.5·구분 11.5·날짜 12·시간 12.5·업체 10px). 두 줄 이름(사양·주장비)이 있는 표는 모든 줄 34px 로 같게 (.tall) */
 @media (min-width:641px){.eg-root.big .eg th,.eg-root.big .eg td{height:32px}.eg-root.big .eg.tall tbody td{height:34px}.eg-root.big .eg thead tr.dtr th{height:29px;top:16px}.eg-root.big .eg thead tr.wkr th.wkl{height:16px}.eg-root.big .eg td.dev{font-size:12.5px}.eg-root.big .eg td.dev .nm .spec{font-size:11px}.eg-root.big .eg td.sec,.eg-root.big .eg td.grp{font-size:11.5px}.eg-root.big .eg thead th{font-size:12px}.eg-root.big .cell b{font-size:12.5px}.eg-root.big .cell span{font-size:10px}.eg-root.big .bar{font-size:11px}.eg-root.big .cell{inset:2px}}
 .eg td.dev .nm{line-height:1.2;margin:2px 0}.eg td.grp{line-height:1.2;padding:2px 6px}
+.eg-root.cmp .eg th,.eg-root.cmp .eg td{height:26px}.eg-root.cmp .eg.tall tbody td{height:28px}.eg-root.cmp .eg thead tr.dtr th{height:28px}.eg-root.cmp .eg td.dev .nm{margin:0;line-height:1.15}.eg-root.cmp .cell{inset:1px}.eg-root.cmp .cell b{font-size:11px}.eg-root.cmp .cell span{font-size:8.5px}.eg-root.cmp .eg td.dev small{font-size:9.5px}
 .eg-empty{padding:40px;text-align:center;color:#55514A;border:1px dashed #DCD8CE;border-radius:14px}
 @media (max-width:640px){
   .eg col.c-sec{width:26px}.eg td.sec{writing-mode:vertical-rl;padding:4px 0;font-size:10px;letter-spacing:.5px}
@@ -544,6 +561,7 @@ export default function(component) {
   const fresh = box.__html !== data.html;
   if (fresh) { box.innerHTML = data.html; box.__html = data.html; }
   box.classList.toggle('big', !!data.big);  // 확대 모드 (2026-12-07)
+  box.classList.toggle('cmp', !!data.cmp);  // 외부 화면: 줄 낮게 (2026-12-22)
   const t = box.querySelector('table.eg');
   if (t) { t.style.setProperty('--ndays', data.ndays); t.style.setProperty('--minw', data.minw + 'px'); t.style.setProperty('--devw', data.devw + 'px'); t.style.setProperty('--grpw', (data.grpw || 86) + 'px'); }
   // 붙여넣기·지우기를 바로 그려 둔 칸: 서버가 그 일을 마칠 때까지는 (그 사이 다른 클릭으로 표가 새로 와도) 다시 덮어 그림
@@ -1012,8 +1030,11 @@ def render_grid(container, eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, mont
         h = st.toggle("주말 숨기기", value=True, key="eg_hide")
         return h, zoom_toggle("eg_zoom")
 
-    with top or container:
-        g, (hide, big) = group_row(eq, month, _switches)
+    if guest.on():  # 2026-12-22 사용자: 외부 화면은 버튼·스위치 줄 없이 작게, 한 화면에 쏙 (주말은 숨김)
+        g, hide, big = MB, True, False
+    else:
+        with top or container:
+            g, (hide, big) = group_row(eq, month, _switches)
     with container:
         zoom_css("eg_zoom", big)
         data = build(eq, logs, cfg, month, g, hide)
@@ -1035,6 +1056,6 @@ def render_grid(container, eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, mont
         devw = max(NAME_W - 82 - grpw, _dev_width(rws))
         left = 82 + grpw + devw
         _component()(data={"html": to_html(data, dt.date.today(), sel), "ndays": nd, "sig": f"{g}|{month:%Y-%m}|{hide}",
-                           "minw": left + nd * (36 if big else 34), "devw": devw, "grpw": grpw or GRP_W, "big": big,
+                           "minw": left + nd * (36 if big else 34), "devw": devw, "grpw": grpw or GRP_W, "big": big, "cmp": guest.on(),
                            "done": st.session_state.get("eg_done", 0)},
                      key="eg_grid", on_pick_change=_on_pick)
