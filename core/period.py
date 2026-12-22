@@ -81,30 +81,3 @@ def plan_changes(old: pd.DataFrame, chunks: list[dict], base: dict, series: str)
             add.append(rec)
     gone = [i for ids in by_month.values() for i in ids]
     return upd, add, gone
-
-
-def plan_from(old: pd.DataFrame, day: dt.date, chunks: list[dict], base: dict,
-              series: str) -> tuple[dict, list[dict], list[int]]:
-    """기간 실적을 '이날부터' 고칠 때: day 앞은 그대로 두고 day 부터만 새 값으로 (2026-12-22 사용자).
-
-    - day 전에 끝나는 줄: 그대로.
-    - day 를 걸치는 줄: 종료일을 day 전날로 줄이고 시간도 그만큼 줄임 (센 날이 없으면 지움).
-    - day 부터 시작하는 줄: 새로 나눈 달들(chunks)로 바꿈 (같은 달 줄은 고쳐 씀).
-    """
-    if old.empty:
-        return plan_changes(old, chunks, base, series)
-    per_day = per_day_of(old)
-    skip_old = all(to_str(v) == "N" for v in old.get("include_holidays", pd.Series(["Y"])))
-    starts = old["start_date"].map(to_date)
-    ends = old["end_date"].map(to_date)
-    later = old[starts >= day]
-    upd, add, gone = plan_changes(later, chunks, base, series)
-    for r, s, e in zip(old.to_dict("records"), starts, ends):
-        if s < day <= e:
-            cut = day - dt.timedelta(days=1)
-            n = count_days(s, cut, skip_old)
-            if n:
-                upd[int(r["id"])] = {"equip_id": r.get("equip_id"), "end_date": cut, "hours": int(round(per_day * n))}
-            else:
-                gone.append(int(r["id"]))
-    return upd, add, gone

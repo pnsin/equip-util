@@ -1974,13 +1974,18 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
 
         with form:
             is_series = not series.empty
+            day_h = 8.0  # 장기 실적의 이날 시간 (단기로 열면 이 값으로 시작)
+            if is_series:
+                dd = expand_daily_raw(series, cfg.get("alloc_mode", "spread"))
+                dd = dd[dd["day"] == pd.Timestamp(day)]
+                day_h = float(dd["hours"].sum()) if not dd.empty else per.per_day_of(series)
             with st.container(horizontal=True, gap="small", key="ep_top", vertical_alignment="center"):
                 v_mode = st.segmented_control("입력 방식", ["하루", "기간"], key=f"ep_mode_{k}",
-                                              default="기간" if is_series or (pre and pre.get("mode") == "기간") else "하루",
+                                              default="기간" if pre and pre.get("mode") == "기간" else "하루",
                                               label_visibility="collapsed",
                                               format_func=lambda m: {"하루": "단기", "기간": "장기"}[m],
                                               help="장기: 며칠~몇 달 계속 도는 시험을 한 번에 입력 (달력에는 매일 표시)") or (
-                                                  "기간" if is_series else "하루")
+                                                  "하루")
                 # 2026-12-11 사용자: 신규·수정 버튼은 없앰 (Ctrl+Z 가 있으니). 있는 실적을 열면 '저장' = 그 실적을 고침
             if len(groups) > 2:  # 시험·제조·분석 중 하나만 골라 목록을 짧게
                 with st.container(key="ep_grp"):
@@ -2037,24 +2042,11 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
                                           else LANE_PURPOSE.get(lane, "생산"))
             v_eid = eq_id.get(v_eq)
             chunks: list[dict] = []
-            from_day = False  # 장기 실적을 이날부터만 고치기
             if v_mode == "기간":
                 p_start, p_end = per.series_span(series) if is_series else (
                     (pre["start"], pre["end"]) if pre and pre.get("mode") == "기간" else (day, day + dt.timedelta(days=6)))
-                # 2026-12-22 사용자: 장기 실적을 중간 날짜에서 열어 고치면 그날부터만 바뀌어야 함 (앞 기간은 그대로)
-                if is_series and p_start < day <= p_end:
-                    v_scope = st.segmented_control(
-                        "고칠 범위", ["from", "all"], key=f"ep_scope_{k}", default="from",
-                        format_func=lambda m: f"{day.month}/{day.day}부터 바꾸기" if m == "from"
-                        else f"전체 기간 ({p_start.month}/{p_start.day}~)",
-                        help=f"{day.month}/{day.day}부터 바꾸기: {day.month}/{day.day} 전 기록은 그대로 두고, 이날부터만 새 값으로 저장해요.\n\n"
-                             "전체 기간: 처음 시작한 날부터 모두 바꿔요 (업체명·담당자 오타 고칠 때).") or "from"
-                    from_day = v_scope == "from"
                 c1, c2 = st.columns(2, gap="small")
-                if from_day:  # 시작일은 고른 날로 고정
-                    v_ps = c1.date_input("시작일", value=day, format="YYYY-MM-DD", key=f"ep_psf_{k}", disabled=True)
-                else:
-                    v_ps = c1.date_input("시작일", value=p_start, format="YYYY-MM-DD", key=f"ep_ps_{k}")
+                v_ps = c1.date_input("시작일", value=p_start, format="YYYY-MM-DD", key=f"ep_ps_{k}")
                 if f"ep_pe_{k}" not in st.session_state or st.session_state[f"ep_pe_{k}"] < v_ps:
                     st.session_state[f"ep_pe_{k}"] = max(p_end, v_ps)
                 v_pe = c2.date_input("종료일", min_value=v_ps, format="YYYY-MM-DD", key=f"ep_pe_{k}",
@@ -2078,7 +2070,7 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
             if v_mode == "하루":
                 c1, c2 = st.columns(2, gap="small")
                 v_h = num_input(c1, "사용시간(h)", f"ep_h_{k}",
-                                float(cur["hours"]) if cur is not None and not is_series else 8, 1, 0, 24)
+                                (day_h if is_series else float(cur["hours"])) if cur is not None else 8, 1, 0, 24)
                 v_s = num_input(c2, "시료수", f"ep_s_{k}", float(cur["samples"]) if cur is not None else 1, 1, 0)
             # 충방전기: 챔버 고르기 (그 기간에 이미 쓰는 챔버는 업체명이 붙음)
             v_ch, v_part, busy, picked, all_chs = [], "", {}, {}, {}
@@ -2221,16 +2213,25 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
                     msgs.error(e_)
             else:
                 with db.undo_group(f"{day:%m/%d} {'수정' if cur is not None else '추가'}"):
-                    if v_mode == "기간" or is_series:
+                    if is_series and v_mode == "하루":
+                        # 2026-12-22 사용자: 장기 실적의 칸을 눌러 고치면 그 칸(그날)만 바뀜.
+                        # 장기 실적에서 그날만 빼고, 그날은 새 값의 하루 실적으로 (나머지 날은 복사·붙여넣기로)
+                        from views.entry_grid import _cut_plan
+                        full = logs.copy()
+                        full["end_date"] = full["end_date"].fillna(full["start_date"])
+                        upd, add, gone = _cut_plan(full, [{"log": edit_id, "day": day.isoformat()}],
+                                                   cfg.get("alloc_mode", "spread"))
+                        db.precheck("usage", upd, gone)
+                        db.update_logs(upd)
+                        db.delete_logs(gone)
+                        db.insert_logs(add + [rec | {"start_date": day, "end_date": day, "series": "",
+                                                     "fee": 0, "fee_log": ""}])
+                    elif v_mode == "기간" or is_series:
                         old = series if is_series else (logs[logs["id"] == edit_id] if cur is not None else logs.iloc[0:0])
                         key = (db.to_str(cur.get("series")) if cur is not None else "") or (
                             f"S{db._new_ids(1)[0]}" if len(chunks) > 1 else "")
                         parts = chunks if v_mode == "기간" else [{"start_date": day, "end_date": day, "hours": rec["hours"]}]
-                        if from_day and v_mode == "기간":  # 이날 앞은 그대로, 이날부터는 새 묶음
-                            key = f"S{db._new_ids(1)[0]}" if len(chunks) > 1 else ""
-                            upd, add, gone = per.plan_from(old, day, chunks, rec, key)
-                        else:
-                            upd, add, gone = per.plan_changes(old, parts, rec, key if v_mode == "기간" else "")
+                        upd, add, gone = per.plan_changes(old, parts, rec, key if v_mode == "기간" else "")
                         db.precheck("usage", upd, gone)  # 일부만 저장되는 일이 없게 먼저 한 번에 확인
                         db.update_logs(upd)
                         db.insert_logs(add)

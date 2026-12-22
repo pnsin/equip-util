@@ -110,27 +110,3 @@ def test_channel_parts():
     assert chargers.part_of("12:1-2|13:5", 13) == "5" and chargers.part_of("12:1-2", 13) == ""
     assert chargers.part_of("1-2", 13) == "1-2"
     assert chargers.used_of("", [1, 2, 3]) == {1, 2, 3} and chargers.used_of("2", [1, 2, 3]) == {2}
-
-
-def test_plan_from_keeps_earlier_months():
-    """장기 실적을 중간 날짜부터 고치면 그 앞 달은 그대로 (2026-12-22 사용자)."""
-    import datetime as dt
-    import pandas as pd
-    from core import period as per
-    D = dt.date
-    ch = per.split_period(D(2026, 6, 19), D(2026, 12, 31), 2, True)
-    old = pd.DataFrame([dict(id=i + 1, equip_id=22, start_date=pd.Timestamp(c["start_date"]),
-                             end_date=pd.Timestamp(c["end_date"]), hours=c["hours"], include_holidays="N",
-                             series="S1", chambers="18,19", ch_part="") for i, c in enumerate(ch)])
-    # 12/1부터: 12월 줄만 바뀜
-    new = per.split_period(D(2026, 12, 1), D(2026, 12, 31), 2, True)
-    upd, add, gone = per.plan_from(old, D(2026, 12, 1), new, {"chambers": "18"}, "")
-    assert list(upd) == [7] and upd[7]["chambers"] == "18" and not add and not gone
-    # 11/15부터: 11월 줄은 11/14까지로 줄고, 11/15~는 새 줄, 12월 줄은 새 값
-    new = per.split_period(D(2026, 11, 15), D(2026, 12, 31), 2, True)
-    upd, add, gone = per.plan_from(old, D(2026, 11, 15), new, {"chambers": "18"}, "S9")
-    assert upd[6]["end_date"] == D(2026, 11, 14) and "chambers" not in upd[6]
-    assert upd[6]["hours"] == 2 * per.count_days(D(2026, 11, 1), D(2026, 11, 14), True)
-    assert upd[7]["chambers"] == "18" and upd[7]["series"] == "S9"
-    assert [(a["start_date"], a["series"]) for a in add] == [(D(2026, 11, 15), "S9")]
-    assert not gone and set(upd) == {6, 7}
