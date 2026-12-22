@@ -372,6 +372,7 @@ def to_html(data: dict, today: dt.date, sel: dict | None) -> str:
             grp_span[k] = sum(len(rows[x]["lanes"]) for x in range(k, j + 1))
         k = j + 1
     seen: set[str] = set()
+    tone = {sx: i % len(BUSY_TONES) for i, sx in enumerate(dict.fromkeys(r["sec"] for r in rows))}  # 외부 화면 왼쪽 칸 색
     sel_eid, sel_day, sel_log = (sel or {}).get("eid"), (sel or {}).get("day"), (sel or {}).get("log")
     ri = 0
     for idx, r in enumerate(rows):
@@ -389,15 +390,15 @@ def to_html(data: dict, today: dt.date, sel: dict | None) -> str:
                     k = sec_txt.find(part)
                     if k > 0 and sec_txt.endswith("센터"):
                         sec_txt = sec_txt[:k] + "<br>" + sec_txt[k:]
-                h.append(f"<td class='sec' rowspan='{sec_rows[r['sec']]}'><span>{sec_txt}</span></td>")
+                h.append(f"<td class='sec' data-t='{tone[r['sec']]}' rowspan='{sec_rows[r['sec']]}'><span>{sec_txt}</span></td>")
             if li == 0:
                 if idx in grp_span:
-                    h.append(f"<td class='grp' rowspan='{grp_span[idx]}'>{e(r['parent'])}</td>")
+                    h.append(f"<td class='grp' data-t='{tone[r['sec']]}' rowspan='{grp_span[idx]}'>{e(r['parent'])}</td>")
                 if has_grp and not r["parent"]:
-                    h.append(f"<td class='dev wide' colspan='2' rowspan='{n}' title='{e(r['full'])}'>"
+                    h.append(f"<td class='dev wide' data-t='{tone[r['sec']]}' colspan='2' rowspan='{n}' title='{e(r['full'])}'>"
                              f"<div class='nm'>{_name_html(r['name'])}</div></td>")
                 else:
-                    h.append(f"<td class='dev' rowspan='{n}' title='{e(r['full'])}'><div class='nm'>{_name_html(r['name'])}</div></td>")
+                    h.append(f"<td class='dev' data-t='{tone[r['sec']]}' rowspan='{n}' title='{e(r['full'])}'><div class='nm'>{_name_html(r['name'])}</div></td>")
             at = {d: it for it in lane for d in it["vis"]}
             for ci, d in enumerate(days):
                 cls = ("off" if d in data["off"] else "") + (" wk" if d in wk_end else "")
@@ -526,6 +527,14 @@ table.eg{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%
   table.eg{min-width:calc(26px + 140px + var(--ndays) * 42px)}.eg.has-grp{min-width:calc(90px + 140px + var(--ndays) * 42px)}
 }
 """
+# 2026-12-22 사용자: 외부 화면이 심심함 → 칸 안이 아니라 머리줄·왼쪽 구분/장비 칸에 색 (팀 화면은 그대로, .cmp 일 때만)
+CSS += ("".join(f".eg-root.cmp .eg td.sec[data-t='{i}'],.eg-root.cmp .eg td.grp[data-t='{i}']{{background:{bg};color:{fg}}}"
+                f".eg-root.cmp .eg td.dev[data-t='{i}']{{background:linear-gradient(90deg,{bg}99,#FFFFFF);"
+                f"box-shadow:inset 3px 0 0 {fg}55}}" for i, (bg, fg) in enumerate(BUSY_TONES))
+        + ".eg-root.cmp .eg thead th:not(.today){background:#FBE6DA;color:#8E3F1F}"
+        + ".eg-root.cmp .eg thead tr.wkr th.wkl{background:#F6D3C0;color:#7A3418}"
+        + ".eg-root.cmp .eg thead th:not(.today) small{color:#A0583A}"
+        + ".eg-root.cmp .eg-scroll{border-color:#EBC3AE}")
 
 # 글자 잘 보이게 (2026-11-24 사용자 C안): 넓은 화면은 조금 크고 굵게, 휴대폰은 크기 그대로 굵기만
 READ_CSS = ("@media (min-width:641px){.eg td.dev{font-size:13px}.eg td.grp,.eg td.sec{font-size:12px}"
