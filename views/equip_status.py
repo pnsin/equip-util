@@ -59,17 +59,7 @@ WIDE_CSS = """<style>
 }
 </style>"""
 
-# 2026-12-22 사용자: "한 칸 한 칸이 좌우로 너무 긴 것 같음, 이름 칸 말고 날짜 칸만 줄여 주세요"
-# → 1달처럼 날짜가 많을 때만 날짜 칸 폭을 60px 까지로 (이름 칸은 그대로). 1주는 그대로 넓게.
-# 장비 사용 등록 표와 전체 폭이 같게: 둘 다 NAME_W + 날짜 수 × 60px (entry_grid.DAY_MAX), 둘 다 zoom .92
-
-
-def _cap(w0, w1) -> str:
-    return " cap" if len(_vdays(w0, w1)) > 7 else ""
-
-
 CSS = """<style>
-@media (min-width:641px){.tl2.cap {max-width: calc(var(--nw) + var(--n) * 60px); margin-left: auto; margin-right: auto;}}
 .st-key-es_top {align-items: center; margin-bottom: .2rem; row-gap: 8px; flex-wrap: wrap;}
 .st-key-es_nav {flex: none; width: auto !important;}
 .st-key-es_nav button {min-height: 34px; padding: 0 10px;}
@@ -484,7 +474,7 @@ def _device_board(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
                 out.append(f"<div class='r dv kid' style='--gc:{_gc(sec)};--dp:{max(x['depth'] - 1, 0)}'><div class='nm' title='{html.escape(x['full'])}'>"
                            f"<b>{html.escape(x['name'])}</b></div><div class='ln' style='min-height:{h}px'>{bars}</div></div>")
     st.markdown(
-        f"<div class='tl2 vis{_cap(w0, w1)}' style='--nw:{NAME_W}px;--n:{len(_vdays(w0, w1))};--md:{md}px'><div class='tl2-in'>"
+        f"<div class='tl2 vis' style='--nw:{NAME_W}px;--n:{len(_vdays(w0, w1))};--md:{md}px'><div class='tl2-in'>"
         f"<div class='cols'>{''.join(cols)}</div>"
         f"<div class='r hd'><div class='nm mo'>{_months(w0, w1)}</div><div class='ln'>{''.join(hd)}</div></div>"
         + "".join(out) + "</div></div>", unsafe_allow_html=True)
@@ -590,7 +580,7 @@ def _charger_board(center: str, all_open: bool, today: dt.date) -> None:
     if out:
         st.markdown(
             "<style>" + "".join(show_css) + "</style>"
-            f"<div class='tl2{' all' if all_open else ''} vis{_cap(w0, w1)}' style='--gc:{_gc(CHG)};--nw:{NAME_W}px;--n:{len(_vdays(w0, w1))};--md:{md}px'><div class='tl2-in'>"
+            f"<div class='tl2{' all' if all_open else ''} vis' style='--gc:{_gc(CHG)};--nw:{NAME_W}px;--n:{len(_vdays(w0, w1))};--md:{md}px'><div class='tl2-in'>"
             f"<div class='cols'>{''.join(cols)}</div>"
             f"<div class='r hd'><div class='nm mo'>{_months(w0, w1)}</div><div class='ln'>{''.join(hd)}</div></div>"
             + "".join(out) + "</div></div>", unsafe_allow_html=True)
