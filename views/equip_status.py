@@ -65,7 +65,14 @@ WIDE_CSS = """<style>
 
 
 def _cap(w0, w1) -> str:
-    return " cap" if len(_vdays(w0, w1)) > 7 else ""
+    if len(_vdays(w0, w1)) <= 7:
+        return ""
+    # 2026-12-22 사용자: 표가 좁아져 가운데로 왔으니 위 버튼 줄도 표 양 끝에 맞게 (표 = .tl2 zoom 배율만큼 작게 보임)
+    z = .9 if st.session_state.get("zoom_small") else .92
+    w = (NAME_W + len(_vdays(w0, w1)) * 78) * z
+    st.html("<style>@media (min-width:641px){.st-key-es_top,.st-key-es_chg{max-width:%.1fpx;"
+            "margin-left:auto !important;margin-right:auto !important}}</style>" % w)
+    return " cap"
 
 
 CSS = """<style>
