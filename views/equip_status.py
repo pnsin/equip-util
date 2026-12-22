@@ -709,7 +709,8 @@ def render() -> None:
     # 2026-12-14 사용자: "이 화면 전체 크기를 약 10%만 줄여 주세요, 너무 거대한 느낌" → 이 화면의 표만 10% 작게 (1.08 → 0.97, 작게 보기 1 → 0.9).
     # 다른 메뉴는 그대로. 휴대폰(≤640px)은 원래대로.
     # st.html(스타일만) = 화면에 빈 줄을 만들지 않음 (2026-12-14 사용자: 버튼 줄과 표 사이 빈 공간 줄이기)
-    st.html("<style>@media (min-width:641px){.tl2,.es-idle,.es-leg{zoom:%s}}</style>" % ("1" if big else ".9"))
+    # 2026-12-22 사용자: "이것도 비율을 조금만 줄여주세요, 칸 높이가 달라지면 안 됨" → 기본 1 → 0.92 (표 전체를 같은 비율로)
+    st.html("<style>@media (min-width:641px){.tl2,.es-idle,.es-leg{zoom:%s}}</style>" % (".92" if big else ".9"))
 
     if want == CHG:
         with st.container(key="es_chg", horizontal=True, gap="small", vertical_alignment="center"):
