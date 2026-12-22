@@ -19,7 +19,7 @@ from core import period as per
 from core.calc import expand_daily_raw
 from core import guest
 from core.period import kr_holidays
-from ui_style import BAR_BUSY, BAR_INNER, BAR_MINE, BUSY_TONES, BAR_OUTER, COMPANY_PALETTE, NAME_W, company_bar_colors, company_color_map, zoom_css, zoom_toggle
+from ui_style import BAR_BUSY, BAR_INNER, BAR_MINE, BAR_TP, BAR_OUTER, COMPANY_PALETTE, NAME_W, company_bar_colors, company_color_map, zoom_css, zoom_toggle
 
 # 2026-11-23 사용자: 문백 장비(제조 라인 + 충방전기 + 실환경모사·안전시험 챔버)는 예전 문백 엑셀처럼 한 버튼에
 MB = "제조(문백)"  # 문백 센터 장비 (제조 라인·시험 챔버; 충방전기는 2026-12-16부터 시험(충방전)). 2026-11-24 사용자: 버튼 이름은 제조(문백)
@@ -33,7 +33,7 @@ WEEK = "월화수목금토일"
 INNER = BAR_INNER[1]
 OUTER = BAR_OUTER[1]
 _BG = {BAR_INNER[1]: BAR_INNER[0], BAR_BUSY[1]: BAR_BUSY[0], **{fg: bg for bg, fg in COMPANY_PALETTE},
-       **{fg: bg for bg, fg in BUSY_TONES}, BAR_MINE[1]: BAR_MINE[0]}
+       BAR_MINE[1]: BAR_MINE[0], BAR_TP[1]: BAR_TP[0]}
 
 
 def equip_groups(eq: pd.DataFrame) -> dict[int, str]:
@@ -135,21 +135,6 @@ def build(eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, month: dt.date, group
     root = {int(i): int(r) for i, r in zip(eq["id"], eq["root_id"]) if pd.notna(r) and int(r)} if "root_id" in eq else {}
     cen = db.equip_centers(eq)
     cmap = month_colors(logs, m0, m1)
-    # 외부 화면 '사용 중' 칸 색: 장비 묶음(맨 위 장비)마다 하나, 시험 챔버(맨 위 장비가 여럿)는 한 색
-    from core import status as _st
-    _dg = _st.device_group(eq, db.load_channels())
-    _tops: list = []
-    for i in order:
-        r = root.get(i, i)
-        t = "시험" if _dg.get(r) == "시험" else r
-        if t not in _tops:
-            _tops.append(t)
-
-    def busy_tone(i: int) -> str:
-        r = root.get(i, i)
-        t = "시험" if _dg.get(r) == "시험" else r
-        return BUSY_TONES[(_tops.index(t) if t in _tops else 0) % len(BUSY_TONES)][1]
-
     near = logs[(logs["start_date"] <= ts1) & (logs["end_date"].fillna(logs["start_date"]) >= ts0)] if not logs.empty else logs
     near = near[near["equip_id"].map(lambda v: groups.get(int(v)) == group)] if not near.empty else near
     # 2026-11-24 사용자: 세부장비를 따로 쓸 수 없는 묶음(SMT)은 주장비 한 줄로, 표 맨 아래에
@@ -215,7 +200,7 @@ def build(eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, month: dt.date, group
                 "log": int(first["id"]), "s": s, "e": e, "period": period, "h": hlab, "days": per_day,
                 # 2026-12-22 사용자: 외부 화면에서 앤비티에스 = 'NBTS' (대문자 약어)
                 "co": "NBTS" if guest.on() and comp != guest.BUSY else short_company(comp), "full": comp or "내부",
-                "color": busy_tone(int(eid)) if comp == guest.BUSY else (BAR_MINE[1] if guest.on() else company_color(comp, cmap)),
+                "color": BAR_TP[1] if comp == guest.BUSY else (BAR_MINE[1] if guest.on() else company_color(comp, cmap)),
                 "ch": _ch_label(first)})
 
     # 보이는 날짜: 주말·공휴일 숨기기를 켜도, 하루짜리 실적이 있는 날은 보임
@@ -373,7 +358,6 @@ def to_html(data: dict, today: dt.date, sel: dict | None) -> str:
             grp_span[k] = sum(len(rows[x]["lanes"]) for x in range(k, j + 1))
         k = j + 1
     seen: set[str] = set()
-    tone = {sx: i % len(BUSY_TONES) for i, sx in enumerate(dict.fromkeys(r["sec"] for r in rows))}  # 외부 화면 왼쪽 칸 색
     sel_eid, sel_day, sel_log = (sel or {}).get("eid"), (sel or {}).get("day"), (sel or {}).get("log")
     ri = 0
     for idx, r in enumerate(rows):
@@ -391,15 +375,15 @@ def to_html(data: dict, today: dt.date, sel: dict | None) -> str:
                     k = sec_txt.find(part)
                     if k > 0 and sec_txt.endswith("센터"):
                         sec_txt = sec_txt[:k] + "<br>" + sec_txt[k:]
-                h.append(f"<td class='sec' data-t='{tone[r['sec']]}' rowspan='{sec_rows[r['sec']]}'><span>{sec_txt}</span></td>")
+                h.append(f"<td class='sec' rowspan='{sec_rows[r['sec']]}'><span>{sec_txt}</span></td>")
             if li == 0:
                 if idx in grp_span:
-                    h.append(f"<td class='grp' data-t='{tone[r['sec']]}' rowspan='{grp_span[idx]}'>{e(r['parent'])}</td>")
+                    h.append(f"<td class='grp' rowspan='{grp_span[idx]}'>{e(r['parent'])}</td>")
                 if has_grp and not r["parent"]:
-                    h.append(f"<td class='dev wide' data-t='{tone[r['sec']]}' colspan='2' rowspan='{n}' title='{e(r['full'])}'>"
+                    h.append(f"<td class='dev wide' colspan='2' rowspan='{n}' title='{e(r['full'])}'>"
                              f"<div class='nm'>{_name_html(r['name'])}</div></td>")
                 else:
-                    h.append(f"<td class='dev' data-t='{tone[r['sec']]}' rowspan='{n}' title='{e(r['full'])}'><div class='nm'>{_name_html(r['name'])}</div></td>")
+                    h.append(f"<td class='dev' rowspan='{n}' title='{e(r['full'])}'><div class='nm'>{_name_html(r['name'])}</div></td>")
             at = {d: it for it in lane for d in it["vis"]}
             for ci, d in enumerate(days):
                 cls = ("off" if d in data["off"] else "") + (" wk" if d in wk_end else "")
@@ -427,10 +411,9 @@ def to_html(data: dict, today: dt.date, sel: dict | None) -> str:
     # 색 안내: 내부 = 살구, 외부 업체 = 업체마다 다른 색 (2026-12-15)
     used = {it["color"] for r in rows for lane in r["lanes"] for it in lane}
     leg = legend_html(INNER in used, bool(used - {INNER}))
-    if guest.on():  # 외부 화면: NBTS 칸(노랑) · 팀 실적(사용 중)
-        mini = "".join(f"<i style='background:{bg};box-shadow:inset 0 0 0 1px {fg}33;margin-right:1px'></i>" for bg, fg in BUSY_TONES[:4])
-        leg = (f"<span><i style='background:{BAR_MINE[0]};box-shadow:inset 0 0 0 1px {BAR_MINE[1]}33'></i>NBTS 입력</span>"
-               f"<span>{mini}&nbsp;사용 중 (다른 사용)</span>")
+    if guest.on():  # 외부 화면: 충북TP 칸(파랑) · NBTS 칸(빨강)
+        leg = (f"<span><i style='background:{BAR_TP[0]};box-shadow:inset 0 0 0 1px {BAR_TP[1]}55'></i>충북TP 입력</span>"
+               f"<span><i style='background:{BAR_MINE[0]};box-shadow:inset 0 0 0 1px {BAR_MINE[1]}55'></i>NBTS 입력</span>")
     h.append(f"<div class='eg-foot'><div class='eg-leg'>{leg}</div><div class='eg-note'>칸 고르기(끌기·Shift+클릭) · Ctrl+C / Ctrl+V · Delete · Ctrl+Z</div></div>")
     return "".join(h)
 
@@ -539,7 +522,14 @@ CSS += (".eg-root.cmp .eg td.sec,.eg-root.cmp .eg td.grp,.eg-root.cmp .eg td.dev
         + ".eg-root.cmp .eg thead th:not(.today){background:#FBE6DA;color:#8E3F1F}"
         + ".eg-root.cmp .eg thead tr.wkr th.wkl{background:#F6D3C0;color:#7A3418}"
         + ".eg-root.cmp .eg thead th:not(.today) small{color:#A0583A}"
-        + ".eg-root.cmp .eg-scroll{border-color:#EBC3AE}")
+        + ".eg-root.cmp .eg-scroll{border-color:#EBC3AE}"
+        # 2026-12-22 사용자: 칸 높이는 다 동일하게 — 규격(괄호)도 같은 줄에, 줄바꿈 없이
+        + ".eg-root.cmp .eg tbody td,.eg-root.cmp .eg.tall tbody td{height:26px;max-height:26px;padding-top:0;padding-bottom:0}"
+        + ".eg-root.cmp .eg td.dev{white-space:nowrap}.eg-root.cmp .eg td.dev .nm .spec{display:inline;margin:0 0 0 4px}"
+        # 왼쪽 묶음 이름이 길어 줄이 늘어나지 않게 구분 칸을 넓힘 (휴대폰은 세로 글씨라 그대로)
+        + "@media (min-width:641px){.eg-root.cmp .eg col.c-sec{width:124px}.eg-root.cmp .eg td.sec{font-size:11px;line-height:1.25;padding:0 4px}"
+        + ".eg-root.cmp .eg td.grp,.eg-root.cmp .eg th.dev,.eg-root.cmp .eg td.dev{left:124px}"
+        + ".eg-root.cmp .eg.has-grp td.dev:not(.wide),.eg-root.cmp .eg.has-grp th.dev:not(.wide){left:calc(124px + var(--grpw,86px))}}")
 
 # 글자 잘 보이게 (2026-11-24 사용자 C안): 넓은 화면은 조금 크고 굵게, 휴대폰은 크기 그대로 굵기만
 READ_CSS = ("@media (min-width:641px){.eg td.dev{font-size:13px}.eg td.grp,.eg td.sec{font-size:12px}"

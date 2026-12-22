@@ -1,4 +1,4 @@
-"""외부(위탁) 로그인: 문백 장비만, 팀 실적은 '사용 중'으로 가림 (core/guest.py)."""
+"""외부(위탁) 로그인: 문백 장비만, 팀 실적은 '충북TP'로 가림 (core/guest.py)."""
 import pandas as pd
 
 from core import db, guest

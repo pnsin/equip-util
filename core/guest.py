@@ -46,10 +46,10 @@ def scope_ids(eq: pd.DataFrame) -> set[int]:
     return {i for i, c in cen.items() if db.center_short(c) == "문백"}
 
 
-BUSY = "사용 중"  # 팀이 넣은 실적은 외부 화면에 이 이름으로만 (ui_style.BUSY_NAME 과 같음)
+BUSY = "충북TP"  # 2026-12-22 사용자: 실제 사용 업체명은 외부가 알면 안 됨 → 팀 실적은 모두 이 이름으로만 (ui_style.BUSY_NAME 과 같음)
 # 팀 실적에서 지우는 칸 (업체·연락처·내용·수수료). 시간·장비·챔버·채널은 겹침 확인에 필요해서 남김
 _HIDE = {"company": BUSY, "brn": "", "dept": "", "industry": "", "item": "", "sub_item": "", "product": "",
-         "detail": "", "purpose_detail": "", "etc": "", "fee": 0, "fee_log": "", "created_by": "", "samples": 0}
+         "detail": "", "purpose_detail": "", "etc": "", "fee": 0, "fee_log": "", "created_by": "", "updated_by": "", "samples": 0}
 
 
 def mine(logs: pd.DataFrame) -> pd.Series:
@@ -59,7 +59,7 @@ def mine(logs: pd.DataFrame) -> pd.Series:
 
 
 def limit(eq: pd.DataFrame, logs: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """외부 화면용: 문백 장비와 그 실적만. 팀이 넣은 실적은 이름·내용 없이 '사용 중'으로 (2026-12-22 사용자 B안)."""
+    """외부 화면용: 문백 장비와 그 실적만. 팀이 넣은 실적은 업체명·내용 없이 '충북TP'로 (2026-12-22 사용자 B안)."""
     ids = scope_ids(eq)
     eq = eq[eq["id"].astype(int).isin(ids)].reset_index(drop=True)
     logs = logs[pd.to_numeric(logs["equip_id"], errors="coerce").isin(ids)].reset_index(drop=True).copy()
