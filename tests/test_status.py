@@ -142,3 +142,18 @@ def test_bars_same_as_before_speedup():
     logs["equip_id"] = logs["equip_id"].astype("float")
     for w0, w1 in [(D(2026, 1, 1), D(2026, 12, 31)), (D(2026, 3, 1), D(2026, 5, 31)), (D(2026, 11, 1), D(2027, 1, 31))]:
         assert status.bars(logs, w0, w1).to_dict("records") == _bars_reference(logs, w0, w1).to_dict("records")
+
+
+def test_merge_joins_same_company_past_another_company_bar():
+    """다른 업체의 긴 막대가 사이에 끼어도 이어진 하루짜리 실적은 막대 하나 (2026-12-22)."""
+    import datetime as dt
+    from views.equip_status import _merge
+    d = lambda n: dt.date(2026, 12, n)
+    bar = lambda c, a, z: {"company": c, "cat": "시험", "start": d(a), "end": d(z)}
+    days = [bar("가", n, n) for n in (1, 2, 3, 4, 7, 8)]
+    out = _merge(days + [bar("나", 1, 31)], set())
+    assert [(b["company"], b["start"], b["end"], b.get("merged", 1)) for b in out] == [
+        ("가", d(1), d(8), 6), ("나", d(1), d(31), 1)]
+    # 평일이 비면 그대로 나뉨
+    out = _merge([bar("가", 1, 1), bar("나", 1, 31), bar("가", 3, 3)], set())
+    assert len(out) == 3

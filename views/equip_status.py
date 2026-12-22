@@ -318,18 +318,21 @@ def _bar(b: dict, w0: dt.date, w1: dt.date, today: dt.date, hol: set, lane: int,
 
 
 def _merge(bs: list[dict], hol: set) -> list[dict]:
-    """같은 업체가 이어서 쓴 실적(사이가 비지 않거나 주말·공휴일만 끼면)은 막대 하나로 (2026-11-23: 하루짜리가 촘촘해 글자가 겹침)."""
+    """같은 업체가 이어서 쓴 실적(사이가 비지 않거나 주말·공휴일만 끼면)은 막대 하나로 (2026-11-23: 하루짜리가 촘촘해 글자가 겹침).
+    바로 앞 막대가 아니라 같은 업체의 마지막 막대와 견줌 (2026-12-22: 사이에 다른 업체 막대가 끼면 둘로 갈라졌음)."""
     out: list[dict] = []
+    last: dict[tuple, int] = {}  # (업체, 구분) → out 에서 그 업체의 마지막 막대 자리
     for b in sorted(bs, key=lambda x: (x["start"], x["end"])):
-        p = out[-1] if out else None
+        k_ = (b["company"], b.get("cat"))
+        p = out[last[k_]] if k_ in last else None
         gap = [p["end"] + dt.timedelta(days=k) for k in range(1, (b["start"] - p["end"]).days)] if p else []
-        if p and p["company"] == b["company"] and p.get("cat") == b.get("cat") and len(gap) <= 7 \
-                and all(status.is_off(d, hol) for d in gap):
-            out[-1] = {**p, "end": max(p["end"], b["end"]), "merged": p.get("merged", 1) + 1,
-                       "log_ids": list(p.get("log_ids") or []) + list(b.get("log_ids") or []),
-                       "skip_off": (bool(p.get("skip_off")) and bool(b.get("skip_off"))) or bool(gap),
-                       "note": p.get("note") if p.get("note") == b.get("note") else ""}
+        if p and len(gap) <= 7 and all(status.is_off(d, hol) for d in gap):
+            out[last[k_]] = {**p, "end": max(p["end"], b["end"]), "merged": p.get("merged", 1) + 1,
+                             "log_ids": list(p.get("log_ids") or []) + list(b.get("log_ids") or []),
+                             "skip_off": (bool(p.get("skip_off")) and bool(b.get("skip_off"))) or bool(gap),
+                             "note": p.get("note") if p.get("note") == b.get("note") else ""}
         else:
+            last[k_] = len(out)
             out.append(dict(b))
     return out
 
