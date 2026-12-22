@@ -8,8 +8,9 @@ os.environ["TZ"] = "Asia/Seoul"
 if hasattr(time, "tzset"):
     time.tzset()
 
-from core import grid_patch
+from core import download_patch, grid_patch
 
+download_patch.apply()  # 엑셀 내려받기 '파일 없음' 막기 (core/download_patch.py)
 grid_patch.apply()  # 표 제목줄·고르기 칸 가운데 정렬 (core/grid_patch.py)
 import streamlit as st
 
