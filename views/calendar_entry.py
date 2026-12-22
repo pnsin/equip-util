@@ -1048,6 +1048,9 @@ def _do_pending_delete() -> None:
         return
     if ask["kind"] == "days":
         _delete_days(ask["days"])
+    elif ask["kind"] == "cell":  # 장기 실적에서 그날만 (나머지 날은 남김)
+        from views.entry_grid import _delete
+        _delete([{"log": ask["id"], "day": ask["day"].isoformat()}])
     elif ask["kind"] == "ids":
         _delete_ids(ask["ids"], f"실적 {len(ask['ids'])}건 삭제")
         st.session_state.pop("cal_picks", None)
@@ -1974,13 +1977,19 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
 
         with form:
             is_series = not series.empty
+            day_h, day_fee = 8.0, 0.0  # 장기 실적의 이날 시간·수수료 몫 (단기로 열면 이 값으로 시작)
+            if is_series:
+                dd = expand_daily_raw(series, cfg.get("alloc_mode", "spread"))
+                dd = dd[dd["day"] == pd.Timestamp(day)]
+                day_h = float(dd["hours"].sum()) if not dd.empty else per.per_day_of(series)
+                day_fee = float(dd["fee"].sum()) if not dd.empty else 0.0
             with st.container(horizontal=True, gap="small", key="ep_top", vertical_alignment="center"):
                 v_mode = st.segmented_control("입력 방식", ["하루", "기간"], key=f"ep_mode_{k}",
-                                              default="기간" if is_series or (pre and pre.get("mode") == "기간") else "하루",
+                                              default="기간" if pre and pre.get("mode") == "기간" else "하루",
                                               label_visibility="collapsed",
                                               format_func=lambda m: {"하루": "단기", "기간": "장기"}[m],
                                               help="장기: 며칠~몇 달 계속 도는 시험을 한 번에 입력 (달력에는 매일 표시)") or (
-                                                  "기간" if is_series else "하루")
+                                                  "하루")
                 # 2026-12-11 사용자: 신규·수정 버튼은 없앰 (Ctrl+Z 가 있으니). 있는 실적을 열면 '저장' = 그 실적을 고침
             if len(groups) > 2:  # 시험·제조·분석 중 하나만 골라 목록을 짧게
                 with st.container(key="ep_grp"):
@@ -2065,7 +2074,7 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
             if v_mode == "하루":
                 c1, c2 = st.columns(2, gap="small")
                 v_h = num_input(c1, "사용시간(h)", f"ep_h_{k}",
-                                float(cur["hours"]) if cur is not None and not is_series else 8, 1, 0, 24)
+                                (day_h if is_series else float(cur["hours"])) if cur is not None else 8, 1, 0, 24)
                 v_s = num_input(c2, "시료수", f"ep_s_{k}", float(cur["samples"]) if cur is not None else 1, 1, 0)
             # 충방전기: 챔버 고르기 (그 기간에 이미 쓰는 챔버는 업체명이 붙음)
             v_ch, v_part, busy, picked, all_chs = [], "", {}, {}, {}
@@ -2123,6 +2132,10 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
                     picked[i] = [n for n in st.pills(f"채널 {i}", [ALL_CH] + free, selection_mode="multi", key=pk,
                                                      on_change=_ch_toggle, args=(pk, free),
                                                      label_visibility="collapsed") or [] if n != ALL_CH]
+                # 2026-12-22: 챔버의 채널을 모두 빼면 그 챔버를 안 쓰는 것으로 (전엔 '채널을 고르세요'로 저장이 막힘)
+                if any(picked.get(i) for i in v_ch):
+                    v_ch = [i for i in v_ch if picked.get(i) or not all_chs.get(i)]
+                    picked = {i: p for i, p in picked.items() if i in v_ch}
                 part = {i: chg.fmt(p) for i, p in picked.items() if set(p) != set(all_chs.get(i, []))}
                 if len(v_ch) == 1:
                     v_part = part.get(v_ch[0], "")
@@ -2150,7 +2163,11 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
                     pressed = st.button("저장", icon=":material/check:", type="primary", key="ep_save", width="stretch")
                     del_pressed = st.button("삭제", icon=":material/delete:", key="ep_del", width="stretch")
                 if del_pressed:
-                    if is_series:
+                    if is_series and v_mode == "하루":  # 단기로 연 장기 실적: 저장과 똑같이 이날만
+                        st.session_state.cal_delask = {
+                            "kind": "cell", "id": int(edit_id), "day": day,
+                            "text": f"{day:%m/%d} 하루만 삭제할까요?"}
+                    elif is_series:
                         a_, b_ = per.series_span(series)
                         st.session_state.cal_delask = {
                             "kind": "ids", "ids": [int(i) for i in series["id"]],
@@ -2204,7 +2221,20 @@ def _entry_panel(day: dt.date, logs: pd.DataFrame, eq: pd.DataFrame, comp: pd.Da
                     msgs.error(e_)
             else:
                 with db.undo_group(f"{day:%m/%d} {'수정' if cur is not None else '추가'}"):
-                    if v_mode == "기간" or is_series:
+                    if is_series and v_mode == "하루":
+                        # 2026-12-22 사용자: 장기 실적의 칸을 눌러 고치면 그 칸(그날)만 바뀜.
+                        # 장기 실적에서 그날만 빼고, 그날은 새 값의 하루 실적으로 (나머지 날은 복사·붙여넣기로)
+                        from views.entry_grid import _cut_plan
+                        full = logs.copy()
+                        full["end_date"] = full["end_date"].fillna(full["start_date"])
+                        upd, add, gone = _cut_plan(full, [{"log": edit_id, "day": day.isoformat()}],
+                                                   cfg.get("alloc_mode", "spread"))
+                        db.precheck("usage", upd, gone)
+                        db.update_logs(upd)
+                        db.delete_logs(gone)
+                        db.insert_logs(add + [rec | {"start_date": day, "end_date": day, "series": "",
+                                                     "fee": day_fee, "fee_log": ""}])
+                    elif v_mode == "기간" or is_series:
                         old = series if is_series else (logs[logs["id"] == edit_id] if cur is not None else logs.iloc[0:0])
                         key = (db.to_str(cur.get("series")) if cur is not None else "") or (
                             f"S{db._new_ids(1)[0]}" if len(chunks) > 1 else "")
