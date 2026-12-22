@@ -181,6 +181,18 @@ def heads(t: str) -> list[str]:
 
 # ── 값 정리 도우미 ──────────────────────────────────────────────
 
+def to_records(df: pd.DataFrame) -> list[dict]:
+    """df.to_dict("records") 와 같은 값 (글자 열이 많은 표에서 5~10배 빠름, 2026-12-22)."""
+    names = list(df.columns)
+    cols_ = []
+    for i in range(len(names)):
+        v = df.iloc[:, i].tolist()
+        if getattr(df.dtypes.iloc[i], "na_value", None) is pd.NA:  # Int64 같은 열의 빈칸은 to_dict 처럼 None
+            v = [None if x is pd.NA else x for x in v]
+        cols_.append(v)
+    return [dict(zip(names, r)) for r in zip(*cols_)]
+
+
 def to_date(v) -> dt.date | None:
     if v is None or v == "":
         return None
@@ -381,6 +393,7 @@ class SheetStore:
         if not hasattr(self, "_order"):
             self._order = {}
         self._order[t] = [str(r[0]).strip() if r else "" for r in values[1:]]
+        _READ_N.__dict__[t] = len(values)  # 이 스레드가 방금 읽은 줄 수 (_rewrite 가 줄 수를 다시 묻지 않게)
 
     def read_rows(self, t: str) -> tuple[pd.DataFrame, dict[str, int]]:
         """탭 내용과 ID → 행 번호를 요청 한 번으로 (지우기·고치기 전에 따로 두 번 읽지 않게)."""
@@ -449,7 +462,7 @@ class SheetStore:
         return out
 
     def append(self, t: str, rows: list[list]) -> None:
-        tok = _dirty(t)
+        tok = _dirty(t, wrote=())
         if rows:
             _call(self.ws[t].append_rows, rows, value_input_option="RAW", table_range="A1")
             order = getattr(self, "_order", {}).get(t)
@@ -459,15 +472,17 @@ class SheetStore:
         _saw(t, rows)
 
     def rewrite(self, t: str, rows: list[list]) -> None:
+        old = _known_rows(t)  # _dirty 가 기억을 비우기 전에
         tok = _dirty(t)
-        self._rewrite(t, rows)
+        self._rewrite(t, rows, old)
         _applied(t, tok, lambda df: _frame(t, [heads(t)] + rows))
         _saw(t, rows, whole=True)
 
-    def _rewrite(self, t: str, rows: list[list]) -> None:
+    def _rewrite(self, t: str, rows: list[list], old: int | None = None) -> None:
+        """old = 이 저장에서 방금 읽은 시트 줄 수 (모르면 ID 열을 읽어 셈)."""
         ws = self.ws[t]
         n = len(cols(t))
-        old = len(_call(ws.col_values, 1))
+        old = len(_call(ws.col_values, 1)) if old is None else old
         values = [heads(t)] + rows
         values += [[""] * n for _ in range(max(0, old - len(values)))]  # 줄어든 만큼 아래 행 비우기
         if ws.row_count < len(values):
@@ -480,10 +495,21 @@ class SheetStore:
         ids = _call(self.ws[t].col_values, 1)
         return {str(v).strip(): i for i, v in enumerate(ids, start=1) if i > 1 and str(v).strip()}
 
+    def row_numbers(self, ts: list[str]) -> dict[str, dict[str, int]]:
+        """여러 탭의 ID → 행 번호를 요청 한 번으로 (2026-12-22 속도)."""
+        res = _call(self.ss.values_batch_get, ["'" + self.ws[t].title.replace("'", "''") + "'!A:A" for t in ts])
+        vrs = res.get("valueRanges", [])
+        out = {}
+        for i, t in enumerate(ts):
+            col = (vrs[i].get("values") or []) if i < len(vrs) else []
+            self._keep_order(t, col)
+            out[t] = {str(r[0]).strip(): k for k, r in enumerate(col, start=1) if k > 1 and r and str(r[0]).strip()}
+        return out
+
     def update_rows(self, t: str, rows: dict[str, list], where: dict[str, int] | None = None) -> int:
         """ID가 같은 행만 고칩니다. 전체를 다시 쓰지 않으므로 동시에 입력한 다른 사람의 행이 지워지지 않습니다.
         where = 방금 read_rows 로 읽은 행 번호 (주면 행 번호를 다시 읽지 않음)."""
-        tok = _dirty(t)
+        tok = _dirty(t, wrote=rows)
         from gspread.utils import rowcol_to_a1
         where = self._row_numbers(t) if where is None else where
         n = len(cols(t))
@@ -546,7 +572,7 @@ class CsvStore:
         return df.reindex(columns=cols(t), fill_value="")
 
     def append(self, t: str, rows: list[list]) -> None:
-        tok = _dirty(t)
+        tok = _dirty(t, wrote=())
         df = pd.concat([self.read(t), pd.DataFrame(rows, columns=cols(t)).astype(str)], ignore_index=True)
         df.to_csv(self._path(t), index=False)
         _applied(t, tok, lambda d: _apply_append(t, d, rows))
@@ -566,6 +592,9 @@ class CsvStore:
         df, where = self.read_rows(t)
         want = {str(i).strip() for i in ids}
         return df[df["id"].astype(str).str.strip().isin(want)].reset_index(drop=True), where
+
+    def row_numbers(self, ts: list[str]) -> dict[str, dict[str, int]]:
+        return {t: self.read_rows(t)[1] for t in ts}
 
     def update_rows(self, t: str, rows: dict[str, list], where: dict | None = None) -> int:
         df = self.read(t)
@@ -629,6 +658,8 @@ def storage_label() -> str:
 
 # 화면에서 쓰는 탭은 구글 요청 한 번으로 같이 읽어 30분 동안 기억합니다 (앱에서 저장하면 바로 새로 읽음).
 # 사진이 든 장비 정보 탭과 휴지통·수정기록은 그 화면에서만 따로 읽음.
+SNAP_TTL = 1800     # 이보다 오래된 묶음은 화면을 그리기 전에 새로 읽음
+SNAP_AHEAD = 1200   # 이만큼 지나면 뒤에서 미리 새로 읽어 둠 (아무도 기다리지 않음, 2026-12-22)
 SNAPSHOT_TABS = ("equipment", "companies", "staff", "usage", "settings", "channels", "maint",
                  "rates", "quotes", "cs", "fee_ledger", "equip_history")
 
@@ -648,38 +679,126 @@ _RECENT = globals().get("_RECENT") or threading.local()  # 이 화면(스레드)
 _FRAME_N: dict[str, int] = globals().get("_FRAME_N") or {}  # 묶음 안의 탭 표가 바뀐 횟수 (화면에서 본 값 기억용)
 
 
-def _bump() -> None:
+_TV: dict[str, int] = globals().get("_TV") or {}  # 탭마다의 데이터 번호 (snap_cached 가 자기가 쓴 탭만 봄)
+_SNAP_AT = globals().get("_SNAP_AT") or [0.0]  # 묶음을 읽기 시작한 시각 (time.monotonic)
+_WRITES: dict[str, int] = globals().get("_WRITES") or {}  # 탭마다 앱에서 쓴 횟수
+_AHEAD: dict = globals().get("_AHEAD") or {"thread": None, "store": None, "retry": 0.0}
+
+
+def _bump(*ts: str) -> None:
+    """데이터 번호 올리기. 탭을 주면 그 탭만 바뀐 것으로 (안 주면 모든 탭)."""
     _VER[0] += 1
+    for t in ts or TABLES:
+        _TV[t] = _VER[0]
 
 
 def data_version() -> int:
     """지금 데이터 번호 (묶음을 처음 읽거나 앱에서 쓰면 바뀜)."""
-    _snapshot()  # 30분이 지나 묶음을 새로 읽으면 번호도 바뀜
+    _fresh_snapshot()  # 30분이 지나 묶음을 새로 읽었고 내용이 달라졌으면 번호도 바뀜
     _note_snapshot()
     return _VER[0]
 
 
-# cache_resource: 꺼낼 때마다 통째로 복사하지 않음 (_tab 이 필요한 탭만 복사해 씀)
-@st.cache_resource(ttl=1800, show_spinner=False)
+# cache_resource: 꺼낼 때마다 통째로 복사하지 않음 (_tab 이 필요한 탭만 복사해 씀). 30분 기한은 _fresh_snapshot 이 봄
+@st.cache_resource(show_spinner=False)
 def _snapshot() -> dict[str, pd.DataFrame]:
     with _SNAP_LOCK:
         _STALE.difference_update(SNAPSHOT_TABS)
         _GEN[0] += 1
-    snap = get_store().read_many(list(SNAPSHOT_TABS))
+        old = _SNAP_REF[0]
+    at = time.monotonic()
+    store = get_store()
+    snap = store.read_many(list(SNAPSHOT_TABS))
     with _SNAP_LOCK:
+        # 2026-12-22 속도: 시트가 그대로면 데이터 번호를 안 올림 → 화면용 표·가동률을 다시 계산하지 않음
+        diff = [t for t in SNAPSHOT_TABS if old is None or t not in old or not old[t].equals(snap[t])]
         _SNAP_REF[0] = snap
-        _bump()
+        _SNAP_AT[0] = at
+        if diff:
+            _bump(*diff)
+    _start_ahead(store)
     return snap
 
 
-def _dirty(t: str):
-    """쓰기 직전: 그 탭을 '다시 읽기'로 표시. 쓰기가 끝나면 _applied 가 쓴 내용을 묶음에 바로 반영해 표시를 거둠."""
+_FRESH_LOCK = globals().get("_FRESH_LOCK") or threading.Lock()
+
+
+def _fresh_snapshot() -> dict[str, pd.DataFrame]:
+    """30분 넘은 묶음은 버리고 새로 읽음 (보통은 _read_ahead 가 그 전에 바꿔 둠)."""
+    old = lambda: _SNAP_REF[0] is not None and time.monotonic() - _SNAP_AT[0] > SNAP_TTL  # noqa: E731
+    if old():
+        with _FRESH_LOCK:  # 여러 분이 함께 들어와도 한 번만 읽음
+            if old():
+                _snapshot.clear()
+                return _snapshot()
+    return _snapshot()
+
+
+def _start_ahead(store) -> None:
+    """2026-12-22 속도: 30분마다 한 분이 시트를 다시 읽는 1~2초를 기다리던 것을, 20분마다 뒤에서 미리 읽어 둠.
+    화면에 보이는 값이 30분보다 오래되지 않는 것은 예전과 같음 (오히려 더 새 값)."""
+    _AHEAD["store"] = store
+    th = _AHEAD["thread"]
+    if not getattr(store, "persistent", False) or (th is not None and th.is_alive()):
+        return
+
+    def loop() -> None:
+        import sys
+        while True:
+            time.sleep(30)
+            try:  # 배포로 이 파일이 다시 읽혀도 늘 지금 코드로
+                mod = sys.modules.get(__name__)
+                if mod is not None:
+                    mod._read_ahead()
+            except Exception:  # noqa: BLE001 - 실패하면 예전처럼 30분 뒤 화면에서 읽음
+                _AHEAD["retry"] = time.monotonic() + 300
+
+    _AHEAD["thread"] = threading.Thread(target=loop, daemon=True, name="snapshot-ahead")
+    _AHEAD["thread"].start()
+
+
+def _read_ahead(force: bool = False) -> list[str]:
+    """묶음을 새로 읽어 달라진 탭만 바꿔 끼움. 읽는 사이 앱에서 쓴 탭은 건드리지 않음. 바뀐 탭을 돌려줌."""
+    now = time.monotonic()
+    snap, store = _SNAP_REF[0], _AHEAD["store"]
+    if snap is None or store is None or not force and (now - _SNAP_AT[0] < SNAP_AHEAD or now < _AHEAD["retry"]):
+        return []
+    with _SNAP_LOCK:
+        gen, mark = _GEN[0], {t: (_WRITES.get(t, 0), _READS.get(t, 0), t in _STALE) for t in SNAPSHOT_TABS}
+    fresh = store.read_many(list(SNAPSHOT_TABS))
+    with _SNAP_LOCK:
+        if gen != _GEN[0] or _SNAP_REF[0] is not snap:
+            return []  # 그 사이 화면에서 묶음을 새로 읽음
+        diff, all_ok = [], True
+        for t in SNAPSHOT_TABS:
+            if mark[t][2] or mark[t] != (_WRITES.get(t, 0), _READS.get(t, 0), t in _STALE):
+                all_ok = False  # 읽는 사이 앱에서 쓴 탭: 쓴 내용이 이미 묶음에 있으니 그대로 둠
+                continue
+            if not snap[t].equals(fresh[t]):
+                snap[t] = fresh[t]
+                _FRAME_N[t] = _FRAME_N.get(t, 0) + 1
+                diff.append(t)
+        if all_ok:
+            _SNAP_AT[0] = now
+        else:  # 못 바꾼 탭이 있으면 1분 뒤 다시
+            _AHEAD["retry"] = now + 60
+        if diff:
+            _bump(*diff)
+    return diff
+
+
+def _dirty(t: str, wrote=None):
+    """쓰기 직전: 그 탭을 '다시 읽기'로 표시. 쓰기가 끝나면 _applied 가 쓴 내용을 묶음에 바로 반영해 표시를 거둠.
+    wrote = 줄 번호가 안 바뀌는 쓰기(고치기 = 고치는 ID들, 뒤에 붙이기 = 빈 것). 안 주면 줄 번호가 바뀌는 쓰기."""
+    _forget(t, wrote)
+    if t in INFO_TABS:
+        return _info_dirty(t)
     if t not in SNAPSHOT_TABS:
         return None
     with _SNAP_LOCK:
         tok = (_GEN[0], _READS.get(t, 0), t in _STALE)
         _STALE.add(t)
-        _bump()
+        _bump(t)
     rec = getattr(_RECENT, "tabs", None)
     if rec is None:
         rec = _RECENT.tabs = set()
@@ -692,10 +811,16 @@ def _applied(t: str, tok, mutate) -> None:
     쓰는 사이에 묶음을 새로 읽었거나 그 탭을 누가 다시 읽었으면, 겹칠 수 있으니 그냥 다음에 다시 읽게 둠."""
     if tok is None:
         return
+    if t in INFO_TABS:
+        _info_applied(t, tok, mutate)
+        return
     gen, reads, was_stale = tok
     with _SNAP_LOCK:
+        _WRITES[t] = _WRITES.get(t, 0) + 1
         snap = _SNAP_REF[0]
         if (was_stale or gen != _GEN[0] or reads != _READS.get(t, 0) or snap is None or t not in snap):
+            _STALE.add(t)  # 쓰는 사이에 읽어 간 내용은 쓰기 전 것일 수 있으니 한 번 더 읽게
+            _bump(t)
             return
         try:
             new = mutate(snap[t])
@@ -704,25 +829,135 @@ def _applied(t: str, tok, mutate) -> None:
         except Exception:  # noqa: BLE001 - 반영이 안 되면 다음에 시트에서 다시 읽음
             return
         _STALE.discard(t)
-        _bump()
+        _bump(t)
     rec = getattr(_RECENT, "tabs", None)
     if rec:
         rec.discard(t)
 
 
-def snap_cached(fn):
-    """묶음 탭으로 만드는 화면용 표 캐시: 데이터 번호가 같으면 다시 만들지 않음 (시간이 지나도 버리지 않음)."""
-    def inner(ver, *a, **k):
-        return fn(*a, **k)
-    inner.__module__, inner.__qualname__ = fn.__module__, fn.__qualname__ + ".ver"
-    cached = st.cache_data(max_entries=6, show_spinner=False)(inner)
+_DEPS = globals().get("_DEPS") or threading.local()  # 지금 만드는 표가 읽은 탭을 적어 두는 자리
 
+
+def _used(ts) -> None:
+    for d in getattr(_DEPS, "stack", None) or ():
+        d.update(ts)
+
+
+def snap_cached(fn=None, *, max_entries: int = 12):
+    """묶음 탭으로 만드는 화면용 표 캐시: 데이터가 같으면 다시 만들지 않음 (시간이 지나도 버리지 않음).
+
+    2026-12-22 속도: 만들 때 읽은 탭(_tab)을 스스로 적어 두고 그 탭이 바뀔 때만 다시 만듦.
+    예) 견적서를 저장해도 장비·실적·가동률 표는 그대로 씀. 다른 snap_cached 표를 쓰면 그 표가 읽은 탭도 함께 봄.
+    날짜처럼 데이터 밖의 값은 꼭 인자로 넘길 것. 돌려주는 값은 부를 때마다 새 복사본 (받은 쪽이 고쳐도 됨).
+    """
+    if fn is None:
+        return lambda f: snap_cached(f, max_entries=max_entries)
+    import functools
+    import pickle
+    box: dict = {}
+    lock = threading.Lock()
+
+    @functools.wraps(fn)
     def outer(*a, **k):
-        return cached(data_version(), *a, **k)
-    outer.__doc__, outer.__name__, outer.__qualname__ = fn.__doc__, fn.__name__, fn.__qualname__
-    outer.clear = cached.clear
+        data_version()  # 30분 지난 묶음 새로 읽기
+        key = (a, tuple(sorted(k.items())))
+        with lock:
+            hit = box.get(key)
+            if hit is not None and all(_TV.get(t, 0) == v for t, v in hit[0].items()) and not _STALE.intersection(hit[0]):
+                box[key] = box.pop(key)  # 최근에 쓴 것을 뒤로
+            else:
+                hit = None
+        if hit is not None:
+            _used(hit[0])
+            return pickle.loads(hit[1])
+        before = dict(_TV)  # 만드는 사이에 바뀌면 다음에 다시 만들게, 시작할 때 번호로 적음
+        stack = getattr(_DEPS, "stack", None)
+        if stack is None:
+            stack = _DEPS.stack = []
+        deps: set[str] = set()
+        stack.append(deps)
+        try:
+            out = fn(*a, **k)
+        finally:
+            stack.pop()
+        data = pickle.dumps(out, protocol=pickle.HIGHEST_PROTOCOL)
+        with lock:
+            box.pop(key, None)
+            box[key] = ({t: before.get(t, 0) for t in deps}, data)
+            while len(box) > max_entries:
+                box.pop(next(iter(box)))
+        return pickle.loads(data)
+
+    def clear() -> None:
+        with lock:
+            box.clear()
+    outer.clear = clear
     return outer
 
+
+# ── 저장 한 번 안의 읽기 (2026-12-22 속도) ─────────────────────────
+# 저장 함수들이 서로 부르면서 같은 탭을 두세 번씩 읽었음 (예: 업체 저장 = 업체 탭 3번). 저장(serial) 한 번 안에서는
+# 같은 탭을 한 번만 읽고, 그 탭에 쓰면 잊음. 다른 저장은 _SAVE_LOCK 으로 기다리므로 그 사이 앱에서 바뀌지 않음.
+_MEMO = globals().get("_MEMO") or threading.local()
+_READ_N = globals().get("_READ_N") or threading.local()  # 탭 → 이 스레드가 마지막으로 읽은 시트 줄 수
+_HELD = globals().get("_HELD") or threading.local()  # precheck 이 읽은 줄 (바로 이어지는 고치기·지우기에서 다시 읽지 않게)
+HELD_SEC = 3.0
+
+
+def _read(t: str) -> pd.DataFrame:
+    """탭 전체 읽기. 저장 안에서는 같은 탭을 다시 읽지 않음."""
+    memo = getattr(_MEMO, "tabs", None)
+    if memo is None:
+        return get_store().read(t)
+    if t not in memo:
+        df = get_store().read(t)
+        memo[t] = (df, _READ_N.__dict__.get(t))
+    return memo[t][0].copy()
+
+
+def _read_first(*ts: str) -> None:
+    """이 저장에서 쓸 탭 여러 개를 구글 요청 한 번으로 미리 읽음."""
+    memo = getattr(_MEMO, "tabs", None)
+    miss = [t for t in ts if memo is not None and t not in memo]
+    if miss:
+        for t, df in get_store().read_many(miss).items():
+            memo[t] = (df, _READ_N.__dict__.get(t))
+
+
+def _known_rows(t: str) -> int | None:
+    memo = getattr(_MEMO, "tabs", None) or {}
+    return memo[t][1] if t in memo else None
+
+
+def _forget(t: str, wrote=None) -> None:
+    (getattr(_MEMO, "tabs", None) or {}).pop(t, None)
+    held = _HELD.__dict__
+    if t in held:
+        if wrote is None or held[t]["n"] != _WN.get(t, 0):
+            held.pop(t)  # 줄 번호가 바뀌는 쓰기, 또는 그 사이 다른 분이 씀
+        else:
+            held[t]["n"] += 1
+            held[t]["ids"] -= {str(i).strip() for i in wrote}  # 내가 고친 줄은 다시 읽어야 함
+    with _SNAP_LOCK:
+        _WN[t] = _WN.get(t, 0) + 1
+
+
+_WN: dict[str, int] = globals().get("_WN") or {}  # 탭마다 쓰기를 시작한 횟수
+
+
+def _read_some(t: str, ids, hold: bool = False) -> tuple[pd.DataFrame, dict[str, int]]:
+    """store.read_some 과 같되, 방금(3초 안) precheck 이 읽은 줄이고 그 사이 아무도 안 썼으면 그대로 씀."""
+    want = {str(i).strip() for i in ids if str(i).strip()}
+    held = _HELD.__dict__.pop(t, None) if hold else _HELD.__dict__.get(t)
+    if held and not hold and held["n"] == _WN.get(t, 0) and time.monotonic() - held["at"] < HELD_SEC \
+            and want <= held["ids"]:
+        df = held["df"]
+        return df[df["id"].astype(str).str.strip().isin(want)].reset_index(drop=True), held["where"]
+    n, at = _WN.get(t, 0), time.monotonic()
+    df, where = get_store().read_some(t, ids)
+    if hold:
+        _HELD.__dict__[t] = {"n": n, "at": at, "ids": want, "df": df, "where": where}
+    return df, where
 
 
 # ── 동시에 고치기 막기 (2026-11-24) ──────────────────────────────────
@@ -746,7 +981,13 @@ def serial(fn):
     @functools.wraps(fn)
     def run(*a, **k):
         with _SAVE_LOCK:
-            return fn(*a, **k)
+            if getattr(_MEMO, "tabs", None) is not None:  # 저장 안에서 부른 저장
+                return fn(*a, **k)
+            _MEMO.tabs = {}
+            try:
+                return fn(*a, **k)
+            finally:
+                _MEMO.tabs = None
     return run
 
 
@@ -1038,7 +1279,7 @@ def _conflict(t: str, hits: list[tuple[str, dict]]) -> None:
     if t in SNAPSHOT_TABS:
         with _SNAP_LOCK:
             _STALE.add(t)
-            _bump()
+            _bump(t)
     if t in INFO_TABS and "load_info" in globals():
         load_info.clear()
     err = Conflict(t, hits)
@@ -1127,7 +1368,7 @@ def precheck(t: str, updates: dict | None = None, deletes=None, clean=None) -> N
     if not (updates or deletes) or not _seen().get(t):
         return
     clean = clean or (_clean_log if t == "usage" else dict)
-    cur = get_store().read_some(t, [_norm(i) for i in list(updates or {}) + list(deletes or [])])[0]
+    cur = _read_some(t, [_norm(i) for i in list(updates or {}) + list(deletes or [])], hold=True)[0]
     have = {_norm(i): r for i, r in zip(cur["id"], cur.to_dict("records"))}
     writes: dict[str, list | None] = {}
     for rid, vals in (updates or {}).items():
@@ -1167,7 +1408,8 @@ def _plan_master(t: str, new_rows: list[list], cur: pd.DataFrame) -> list[list]:
 
 
 def _tab(t: str) -> pd.DataFrame:
-    snap = _snapshot()
+    snap = _fresh_snapshot()
+    _used((t,))
     if t in _STALE:
         fresh = get_store().read(t)  # 앱에서 쓴 탭 하나만 다시 읽음
         with _SNAP_LOCK:
@@ -1188,25 +1430,21 @@ def refresh_data() -> None:
     rec = getattr(_RECENT, "tabs", None) or set()
     with _SNAP_LOCK:  # 쓰는 도중에 다른 사람이 먼저 읽어 갔어도, 다 쓴 뒤 한 번 더 새로 읽게
         _STALE.update(rec)
-        _bump()
+        if rec:
+            _bump(*rec)
     _RECENT.tabs = set()
-    load_equipment.clear()
-    load_companies.clear()
-    load_staff.clear()
-    load_logs.clear()
-    load_channels.clear()
-    get_settings.clear()
-    from core import cs  # CS활동 탭은 그 화면에서만 따로 읽음
-    cs.load.clear()
+    # 화면용 표(load_*)는 snap_cached 가 바뀐 탭을 보고 스스로 다시 만듦 (2026-12-22)
 
 
 def clear_caches(keep_snapshot: bool = False) -> None:
     """keep_snapshot = 시트 묶음은 그대로 두고 화면용 표만 새로 (앱에서 쓴 내용은 묶음에 이미 반영됨)."""
     if keep_snapshot:
         refresh_data()
-    else:
-        _snapshot.clear()
-        _SNAP_REF[0] = None
+        load_trash.clear()
+        load_history.clear()
+        return
+    _snapshot.clear()
+    _SNAP_REF[0] = None
     for f in ("load_rates", "load_quotes"):  # 아래(견적서)에 정의
         if f in globals():
             globals()[f].clear()
@@ -1378,7 +1616,7 @@ def trash_and_delete(t: str, keys: set[str]) -> tuple[pd.DataFrame, list[str], i
     """ID 행을 휴지통에 넣고 지움. 구글 요청 2번 (읽기 1 + 휴지통·지우기 한 번에), 예전엔 4번 (2026-11-18).
     돌려주는 값: (지운 행, 휴지통 ID, 지운 수)."""
     store = get_store()
-    cur, where = store.read_some(t, keys)  # 2026-12-14: 지울 줄만 읽음 (탭 전체 대신)
+    cur, where = _read_some(t, keys)  # 2026-12-14: 지울 줄만 읽음 (탭 전체 대신)
     cur = cur.astype(str)
     _guard(t, cur, {k: None for k in keys})
     gone = cur[cur["id"].str.strip().isin(keys)]
@@ -1398,7 +1636,7 @@ def _to_trash(t: str, rows: list[dict]) -> list[str]:
 
 
 def _raw(t: str) -> pd.DataFrame:
-    return get_store().read(t).astype(str)
+    return _read(t).astype(str)
 
 
 def _apply(step: tuple) -> None:
@@ -1412,12 +1650,11 @@ def _apply(step: tuple) -> None:
         have = set(where)
         store.update_rows(t, {k: v for k, v in rows.items() if k in have}, where=where)
         store.append(t, [v for k, v in rows.items() if k not in have])
-    elif kind == "readd":  # 지운 것 되살리기
-        _, where = store.read_some(t, [])
-        have = set(where)
-        store.append(t, [r for r in step[2] if str(r[0]).strip() not in have])
+    elif kind == "readd":  # 지운 것 되살리기 (두 탭의 줄 번호를 요청 한 번으로, 2026-12-22)
+        at = store.row_numbers([t, "trash"] if step[3] else [t])
+        store.append(t, [r for r in step[2] if str(r[0]).strip() not in at[t]])
         if step[3]:
-            store.delete_ids("trash", step[3])
+            store.delete_ids("trash", step[3], where=at["trash"])
     elif kind == "rewrite":  # 표 전체를 예전 모습으로
         store.rewrite(t, step[2])
         if len(step) > 3 and step[3]:
@@ -1439,18 +1676,26 @@ def undo_last() -> str | None:
     return entry["label"]
 
 
-@st.cache_data(ttl=120)
+@st.cache_data(ttl=120, show_spinner=False)
+def _load_bins() -> dict[str, pd.DataFrame]:
+    """휴지통·수정기록은 같은 화면에서 쓰므로 구글 요청 한 번으로 같이 읽음 (2026-12-22 속도)."""
+    out = get_store().read_many(["trash", "history"])
+    for t, c in (("trash", "deleted_at"), ("history", "at")):
+        df = out[t]
+        df[c] = pd.to_datetime(df[c], errors="coerce")
+        out[t] = df.sort_values(c, ascending=False).reset_index(drop=True)
+    return out
+
+
 def load_trash() -> pd.DataFrame:
-    df = get_store().read("trash")
-    df["deleted_at"] = pd.to_datetime(df["deleted_at"], errors="coerce")
-    return df.sort_values("deleted_at", ascending=False).reset_index(drop=True)
+    return _load_bins()["trash"]
 
 
-@st.cache_data(ttl=120)
 def load_history() -> pd.DataFrame:
-    df = get_store().read("history")
-    df["at"] = pd.to_datetime(df["at"], errors="coerce")
-    return df.sort_values("at", ascending=False).reset_index(drop=True)
+    return _load_bins()["history"]
+
+
+load_trash.clear = load_history.clear = _load_bins.clear
 
 
 def delete_history(keys: list[tuple]) -> int:
@@ -1473,20 +1718,21 @@ def delete_history(keys: list[tuple]) -> int:
 def restore_trash(trash_ids: list[str]) -> dict:
     """휴지통에서 골라 되살립니다. 이미 있는 실적은 건너뛰고, 장비·업체·담당자는 ID가 겹치면 새 ID를 붙입니다."""
     store = get_store()
-    tr = store.read("trash")
+    tr, trash_at = store.read_rows("trash")
     tr = tr[tr["id"].astype(str).isin([str(i) for i in trash_ids])]
     done, skipped, used = [], 0, {}
-    added_steps: list[tuple] = []
-    for r in tr.to_dict("records"):
+    rows_of: dict[str, list[list]] = {}  # 탭 → 되살릴 줄 (2026-12-22 속도: 한 건씩 말고 탭마다 한 번에 붙임)
+    recs = [r for r in tr.to_dict("records")
+            if r["table"] in TABLES and r["table"] not in ("trash", "history", "settings")]
+    _read_first(*dict.fromkeys(r["table"] for r in recs))
+    for r in recs:
         t = r["table"]
-        if t not in TABLES or t in ("trash", "history", "settings"):
-            continue
         try:
             data = json.loads(r["data"])
         except (TypeError, ValueError):
             continue
         if t not in used:
-            used[t] = set(store.read(t)["id"].astype(str).str.strip())
+            used[t] = set(_read(t)["id"].astype(str).str.strip())
         rid = str(data.get("id", "")).strip()
         if rid in used[t]:
             if t in ("usage", "cs"):
@@ -1497,16 +1743,20 @@ def restore_trash(trash_ids: list[str]) -> dict:
             rid = str((max(nums) if nums else 0) + 1)
         data["id"] = rid
         used[t].add(rid)
-        store.append(t, [[data.get(c, "") for c in cols(t)]])
-        added_steps.append(("delete", t, [rid]))
+        rows_of.setdefault(t, []).append([data.get(c, "") for c in cols(t)])
         done.append(r["id"])
+    added_steps: list[tuple] = []
+    for t, rows in rows_of.items():
+        store.append(t, rows)
+        added_steps.append(("delete", t, [str(x[0]) for x in rows]))
     if done:
-        store.delete_ids("trash", done)
+        store.delete_ids("trash", done, where=trash_at)
+    n = sum(len(x) for x in rows_of.values())
     if added_steps:
-        _push({"label": f"휴지통에서 {len(added_steps)}건 되살리기", "steps": added_steps, "at": _now()})
-        log("되살리기", "휴지통", f"{len(added_steps)}건")
-    clear_caches()
-    return {"restored": len(added_steps), "skipped": skipped}
+        _push({"label": f"휴지통에서 {n}건 되살리기", "steps": added_steps, "at": _now()})
+        log("되살리기", "휴지통", f"{n}건")
+    clear_caches(keep_snapshot=True)  # 쓴 내용은 묶음에 이미 반영됨
+    return {"restored": n, "skipped": skipped}
 
 
 def purge_trash(trash_ids: list[str]) -> int:
@@ -1547,27 +1797,82 @@ def _save_master(t: str, out: list[dict], before_write=None) -> None:
 
 def load_info() -> dict[str, pd.DataFrame]:
     """장비 정보 화면에서만 읽는 네 탭 (사진이 커서 다른 화면의 묶음 읽기에는 넣지 않음)."""
-    out = _load_info()
-    for t, df in out.items():  # 이 화면이 본 값 기억 (동시에 고치기 막기)
-        _note(t, df, eager=True)
+    raw = _info_raw()
+    out = {}
+    for t in INFO_TABS:
+        gen, df, clean = raw[t]
+        if clean is None:
+            df = df.astype(str).apply(lambda c: c.str.strip())
+            df = df[df["id"] != ""]
+            if "order" in df:
+                df["order"] = pd.to_numeric(df["order"], errors="coerce").fillna(0)
+                df = df.sort_values(["equip_id", "order"], kind="stable")
+            clean = raw[t][2] = df.reset_index(drop=True)
+        try:  # 이 화면이 본 값 기억 (동시에 고치기 막기). 이미 기억한 표면 건너뜀
+            marks = _state().setdefault("_seen_frames", {})
+        except Exception:  # noqa: BLE001
+            marks = {}
+        if marks.get(t) != ("info", gen):
+            _note(t, clean, eager=True)
+            marks[t] = ("info", gen)
+        out[t] = clean.copy()
     return out
 
 
-# 2026-12-14 속도: 2분 → 30분 (다른 표와 같게). 앱에서 고치면 바로 새로 읽고, 시트를 직접 고친 건 ?reload=1 이나 30분 뒤
-@st.cache_data(ttl=1800, show_spinner=False)
-def _load_info() -> dict[str, pd.DataFrame]:
-    out = get_store().read_many(list(INFO_TABS))
-    for t, df in out.items():
-        df = df.astype(str).apply(lambda c: c.str.strip())
-        df = df[df["id"] != ""]
-        if "order" in df:
-            df["order"] = pd.to_numeric(df["order"], errors="coerce").fillna(0)
-            df = df.sort_values(["equip_id", "order"], kind="stable")
-        out[t] = df.reset_index(drop=True)
-    return out
+# 2026-12-22 속도: 네 탭을 따로 기억해, 사양 한 칸을 고쳐도 큰 사진 탭까지 다시 읽지 않음. 앱에서 쓴 내용은 바로 반영하고
+# 시트를 직접 고친 건 ?reload=1 이나 30분 뒤 (예전과 같음).
+_INFO: dict[str, list] = globals().get("_INFO") or {}  # 탭 → [번호, 시트 글자 표, 화면용 표]
+_INFO_AT: dict[str, float] = globals().get("_INFO_AT") or {}
+_INFO_GEN: dict[str, int] = globals().get("_INFO_GEN") or {}
 
 
-load_info.clear = _load_info.clear
+def _info_raw() -> dict[str, list]:
+    now = time.monotonic()
+    with _SNAP_LOCK:
+        got = {t: _INFO[t] for t in INFO_TABS if t in _INFO and now - _INFO_AT.get(t, 0) < SNAP_TTL}
+        gens = dict(_INFO_GEN)
+    miss = [t for t in INFO_TABS if t not in got]
+    if miss:
+        for t, df in get_store().read_many(miss).items():
+            with _SNAP_LOCK:
+                same = _INFO_GEN.get(t, 0) == gens.get(t, 0)
+                if same:
+                    _INFO_GEN[t] = gens.get(t, 0) + 1
+                got[t] = [_INFO_GEN.get(t, 0) if same else -time.time_ns(), df, None]
+                if same:  # 읽는 사이 앱에서 쓴 탭이면 기억하지 않고 이번만 씀
+                    _INFO[t], _INFO_AT[t] = got[t], now
+    return got
+
+
+def _info_dirty(t: str):
+    with _SNAP_LOCK:
+        _INFO_GEN[t] = _INFO_GEN.get(t, 0) + 1
+        return _INFO_GEN[t], _INFO.pop(t, None), _INFO_AT.get(t, 0)
+
+
+def _info_applied(t: str, tok, mutate) -> None:
+    gen, old, at = tok
+    with _SNAP_LOCK:
+        same = _INFO_GEN.get(t, 0) == gen
+        _INFO_GEN[t] = _INFO_GEN.get(t, 0) + 1
+        _INFO.pop(t, None)
+        if not same or old is None:
+            return
+        try:
+            _INFO[t] = [_INFO_GEN[t], _frame(t, [heads(t)] + mutate(old[1]).values.tolist()), None]
+            _INFO_AT[t] = at
+        except Exception:  # noqa: BLE001 - 다음에 시트에서 다시 읽음
+            _INFO.pop(t, None)
+
+
+def _info_clear() -> None:
+    with _SNAP_LOCK:
+        for t in INFO_TABS:
+            _INFO_GEN[t] = _INFO_GEN.get(t, 0) + 1
+        _INFO.clear()
+
+
+load_info.clear = _info_clear
 
 
 @serial
@@ -1575,8 +1880,12 @@ def save_info_rows(t: str, equip_id: int, records: list[dict], label: str = "") 
     """장비 한 대의 사양·자료·사진 줄을 저장합니다. 그 장비 줄만 행 단위로 고치므로
     다른 장비를 동시에 고치는 사람의 내용은 건드리지 않습니다. 바뀐 줄 수를 돌려줍니다."""
     store = get_store()
-    cur = store.read(t).astype(str)
     eid = str(int(equip_id))
+    # 2026-12-22 속도: 탭 전체(사진 탭은 몇 MB) 대신 이 장비 줄만 읽음
+    known = _info_raw()[t][1]
+    want = [i for i, e in zip(known["id"], known["equip_id"].astype(str).str.strip()) if e == eid]
+    cur, where = store.read_some(t, dict.fromkeys(want + [to_str(r.get("id")) for r in records if to_str(r.get("id"))]))
+    cur = cur.astype(str)
     mine = cur[cur["equip_id"].str.strip() == eid]
     old = {str(r["id"]).strip(): r for r in mine.to_dict("records")}
     recs = []
@@ -1601,17 +1910,17 @@ def save_info_rows(t: str, equip_id: int, records: list[dict], label: str = "") 
     name = TABLE_NAMES.get(t, t)
     with undo_group(label or f"{name} 저장"):
         if changed:
-            store.update_rows(t, changed)
+            store.update_rows(t, changed, where=where)
             _step(("put", t, {k: [str(old[k].get(c, "")) for c in cols(t)] for k in changed}), label or name)
         if added:
             store.append(t, added)
             _step(("delete", t, [str(v[0]) for v in added]), label or name)
         if gone:
-            trash_ids = _to_trash(t, gone)
-            store.delete_ids(t, [to_str(r["id"]) for r in gone])
+            trash_ids, trash = _trash_rows(t, gone)  # 휴지통에 넣기 + 지우기를 요청 한 번으로
+            store.delete_ids(t, [to_str(r["id"]) for r in gone], where=where, trash_rows=trash)
+            load_trash.clear()
             _step(("readd", t, [[str(r.get(c, "")) for c in cols(t)] for r in gone], trash_ids), label or name)
     log("저장", name, f"장비 ID {eid} · 추가 {len(added)} · 수정 {len(changed)} · 삭제 {len(gone)}")
-    load_info.clear()
     return len(gone) + len(changed) + len(added)
 
 
@@ -1620,7 +1929,8 @@ def save_info_note(equip_id: int, caution: str, contact: str) -> bool:
     """장비 한 대의 '사용 시 주의'와 'A/S 연락처'."""
     store = get_store()
     eid = str(int(equip_id))
-    cur = store.read("equip_notes").astype(str)
+    cur, where = store.read_some("equip_notes", [eid])
+    cur = cur.astype(str)
     hit = cur[cur["id"].str.strip() == eid]
     rec = {"id": eid, "caution": caution.strip(), "contact": contact.strip(), "updated_at": _now(),
            "updated_by": who()}
@@ -1629,20 +1939,19 @@ def save_info_note(equip_id: int, caution: str, contact: str) -> bool:
         if to_str(o.get("caution")) == rec["caution"] and to_str(o.get("contact")) == rec["contact"]:
             return False
         row = _guard("equip_notes", cur, {eid: _rows("equip_notes", [rec])[0]})[eid]
-        store.update_rows("equip_notes", {eid: row})
+        store.update_rows("equip_notes", {eid: row}, where=where)
         _step(("put", "equip_notes", {eid: [str(o.get(c, "")) for c in cols("equip_notes")]}), "장비 메모 저장")
     else:
         store.append("equip_notes", _rows("equip_notes", [rec]))
         _step(("delete", "equip_notes", [eid]), "장비 메모 저장")
     log("저장", "장비 메모", f"장비 ID {eid}")
-    load_info.clear()
     return True
 
 
 # ── 설정 ────────────────────────────────────────────────────────
 
 def _settings_raw(df: pd.DataFrame | None = None) -> dict[str, str]:
-    df = get_store().read("settings") if df is None else df
+    df = _read("settings") if df is None else df
     return {to_str(k): str(v) for k, v in zip(df["key"], df["value"]) if to_str(k)}
 
 
@@ -1764,7 +2073,7 @@ def _tree_sort(df: pd.DataFrame) -> pd.DataFrame:
         for c, v in (("depth", 0), ("root_id", 0), ("itube_id", 0)):
             df[c] = pd.Series(dtype="int64")
         return df.reset_index(drop=True)
-    recs = {int(r["id"]): r for r in df.to_dict("records")}
+    recs = {int(r["id"]): r for r in to_records(df)}
     parent = {i: (int(r["parent_id"]) if pd.notna(r["parent_id"]) else None) for i, r in recs.items()}
     for i in list(parent):  # 고리 끊기
         seen, cur = {i}, parent[i]
@@ -1969,7 +2278,7 @@ def path_text(eq: pd.DataFrame, eid: int) -> str:
     """'5L 믹서 › 고안전성 전지 시제품 전극제조 시스템 (2212-C-0709)' 처럼 위쪽 장비들 (가까운 것부터)."""
     if eq.empty or "parent_id" not in eq:
         return ""
-    rec = {int(r["id"]): r for r in eq[["id", "name", "code", "parent_id"]].to_dict("records")}
+    rec = {int(r["id"]): r for r in to_records(eq[["id", "name", "code", "parent_id"]])}
     parts, seen = [], {int(eid)}
     p = rec.get(int(eid), {}).get("parent_id")
     while p is not None and pd.notna(p) and int(p) in rec and int(p) not in seen:
@@ -2018,10 +2327,8 @@ def save_equipment(edited: pd.DataFrame) -> list[str]:
     지운 장비 아래에 있던 세부장비는 한 단계 위 장비로 옮겨 붙습니다.
     """
     store = get_store()
-    current = _equipment_frame(store.read("equipment"))
+    current = _equipment_frame(_read("equipment"))
     orig = {int(r["id"]): r for r in current.to_dict("records")}
-    used_ids = set(pd.to_numeric(store.read("usage")["equip_id"], errors="coerce").dropna().astype(int))
-    used_ids |= set(pd.to_numeric(store.read("maint")["equip_id"], errors="coerce").dropna().astype(int))  # 유지보수 기록도
     errors: list[str] = []
     out, keep = [], set()
     next_id = (max(orig) if orig else 0) + 1
@@ -2039,6 +2346,11 @@ def save_equipment(edited: pd.DataFrame) -> list[str]:
         rec["order"] = pos
         out.append(rec)
     seen = seen_ids("equipment")
+    used_ids: set[int] = set()
+    if set(orig) - keep:  # 지울 장비가 있을 때만: 실적·유지보수 기록이 있는 장비인지 (지금 시트 값으로)
+        _read_first("usage", "maint")
+        for tab in ("usage", "maint"):
+            used_ids |= set(pd.to_numeric(_read(tab)["equip_id"], errors="coerce").dropna().astype(int))
     for gone in sorted(set(orig) - keep):
         if seen is not None and str(gone) not in seen:  # 이 화면을 연 뒤 다른 분이 추가한 장비 → 그대로 둠
             o = orig[gone]
@@ -2058,7 +2370,7 @@ def save_equipment(edited: pd.DataFrame) -> list[str]:
     with undo_group("장비 저장"):
         _save_master("equipment", out)
         _purge_equip_refs(set(orig) - alive)  # 지운 장비가 다른 탭에 남지 않게 (2026-11-10)
-    clear_caches()
+    clear_caches(keep_snapshot=True)  # 쓴 내용은 묶음에 이미 반영됨 (2026-12-22: 시트 전체를 다시 읽지 않음)
     return errors
 
 
@@ -2072,6 +2384,10 @@ def _purge_equip_refs(gone: set[int]) -> None:
     if not gone:
         return
     store = get_store()
+    try:
+        _read_first(*[tab for tab, _ in _EQUIP_REF_TABS], "cs")
+    except Exception:  # noqa: BLE001 - 아직 없는 탭이 있으면 아래에서 하나씩
+        pass
     for tab, col in _EQUIP_REF_TABS:
         try:
             df = _raw(tab)
@@ -2139,7 +2455,7 @@ def check_companies(edited: pd.DataFrame) -> list[str]:
 @serial
 def _companies_now() -> pd.DataFrame:
     """시트의 지금 업체 목록 (한 칸만 바꾸는 저장은 화면 값 대신 이걸로: 다른 행을 예전 값으로 덮지 않게)."""
-    df = get_store().read("companies")
+    df = _read("companies")
     df["id"] = pd.to_numeric(df["id"], errors="coerce")
     df = df.dropna(subset=["id"])
     df["id"] = df["id"].astype("int64")
@@ -2199,7 +2515,7 @@ def set_company_brn(pairs: dict[str, str]) -> int:
 @serial
 def save_companies(edited: pd.DataFrame) -> None:
     store = get_store()
-    current = store.read("companies")
+    current = _read("companies")
     old_ids = set(pd.to_numeric(current["id"], errors="coerce").dropna().astype(int))
     next_id = (max(old_ids) if old_ids else 0) + 1
     out = []
@@ -2265,7 +2581,7 @@ def check_staff(edited: pd.DataFrame) -> list[str]:
 @serial
 def save_staff(edited: pd.DataFrame) -> None:
     store = get_store()
-    old_ids = set(pd.to_numeric(store.read("staff")["id"], errors="coerce").dropna().astype(int))
+    old_ids = set(pd.to_numeric(_read("staff")["id"], errors="coerce").dropna().astype(int))
     next_id = (max(old_ids) if old_ids else 0) + 1
     out = []
     for r in edited.to_dict("records"):
@@ -2289,11 +2605,12 @@ def save_staff(edited: pd.DataFrame) -> None:
 def _rename_refs(t: str, out: list[dict], refs: list[tuple[str, str]], label: str) -> None:
     """2026-11-10 이름을 바꾸면 그 이름을 쓰던 다른 기록도 같이 바꿈 (어디서나 같은 이름이 보이게)."""
     store = get_store()
-    cur = store.read(t)
+    cur = _read(t)
     old = {str(i).strip(): to_str(n) for i, n in zip(cur["id"], cur["name"])}
     ren = {old[str(r["id"])]: r["name"] for r in out if old.get(str(r["id"])) and old[str(r["id"])] != r["name"]}
     if not ren:
         return
+    _read_first(*[tab for tab, _ in refs])
     one = lambda v: ren.get(str(v).strip(), v)
     for tab, col in refs:
         df = _raw(tab)
@@ -2429,7 +2746,7 @@ def chamber_ids(v) -> list[int]:
 @serial
 def save_channels(edited: pd.DataFrame) -> None:
     store = get_store()
-    old_ids = set(pd.to_numeric(store.read("channels")["id"], errors="coerce").dropna().astype(int))
+    old_ids = set(pd.to_numeric(_read("channels")["id"], errors="coerce").dropna().astype(int))
     next_id = (max(old_ids) if old_ids else 0) + 1
     out = []
     for k, r in enumerate(edited.to_dict("records"), start=1):
@@ -2511,7 +2828,7 @@ def save_maint(edited: pd.DataFrame) -> int:
     """화면 표 전체를 저장합니다. 장비도 내용도 없는 빈 줄은 버립니다. 저장한 줄 수를 돌려줍니다.
     새 줄: 등록일 = 오늘, 연도 비면 올해, 담당자·구입용도 비면 장비 기본값."""
     store = get_store()
-    raw = store.read("maint")
+    raw = _read("maint")
     old_ids = set(pd.to_numeric(raw["id"], errors="coerce").dropna().astype(int))
     next_id = (max(old_ids) if old_ids else 0) + 1
     eq = load_equipment(full=True)
@@ -2698,7 +3015,7 @@ def update_logs(changes: dict[int, dict]) -> int:
     _guest_guard(list(changes), [r.get("equip_id") for r in changes.values()], list(changes.values()))
     store = get_store()
     # 내용과 행 번호를 한 번에 (2026-12-14: 탭 전체 대신 고칠 줄만)
-    df, where = store.read_some("usage", [str(int(i)) for i in changes])
+    df, where = _read_some("usage", [str(int(i)) for i in changes])
     names = _equip_names()
     depts = staff_depts()
     now = dt.datetime.now().replace(microsecond=0)
@@ -2754,7 +3071,7 @@ def delete_logs(ids: list[int]) -> int:
 def import_parsed(rows: list[dict], equip_master: list[tuple[str, str]], user: str) -> dict:
     """i-Tube 양식에서 읽은 행을 등록합니다. 없는 장비는 새로 만들고, 이미 있는 실적은 건너뜁니다."""
     store = get_store()
-    eq = [dict(r) for r in _equipment_frame(store.read("equipment")).to_dict("records")]
+    eq = [dict(r) for r in _equipment_frame(_read("equipment")).to_dict("records")]
     by_code = {r["code"]: r for r in eq if r["code"]}
     by_name: dict[str, dict] = {}
     for r in eq:
@@ -2797,7 +3114,7 @@ def import_parsed(rows: list[dict], equip_master: list[tuple[str, str]], user: s
             prepared.append(dict(r, equip_id=eid))
     if changed:
         _save_master("equipment", eq)
-    clear_caches()
+    clear_caches(keep_snapshot=True)
 
     logs = load_logs()
     existing = {
@@ -2820,22 +3137,24 @@ def import_parsed(rows: list[dict], equip_master: list[tuple[str, str]], user: s
 # ── 백업 / 복원 ─────────────────────────────────────────────────
 
 def backup_bytes() -> bytes:
-    store = get_store()
-    st_df = store.read("settings")
+    # 2026-12-22 속도: 탭마다 따로 읽지 않고 구글 요청 한 번으로
+    tabs = get_store().read_many(["equipment", "companies", "staff", "usage", "maint", "settings", "rates", "quotes",
+                                  "equip_specs", "equip_docs", "equip_notes", "cs"])
+    st_df = tabs["settings"]
     st_df = st_df[~st_df["key"].astype(str).str.startswith("template_b64")]
     bio = io.BytesIO()
     with pd.ExcelWriter(bio, engine="openpyxl") as xw:
-        store.read("equipment").to_excel(xw, sheet_name="equipment", index=False)
-        store.read("companies").to_excel(xw, sheet_name="companies", index=False)
-        store.read("staff").to_excel(xw, sheet_name="staff", index=False)
-        store.read("usage").to_excel(xw, sheet_name="usage_log", index=False)
-        store.read("maint").to_excel(xw, sheet_name="maint", index=False)
+        tabs["equipment"].to_excel(xw, sheet_name="equipment", index=False)
+        tabs["companies"].to_excel(xw, sheet_name="companies", index=False)
+        tabs["staff"].to_excel(xw, sheet_name="staff", index=False)
+        tabs["usage"].to_excel(xw, sheet_name="usage_log", index=False)
+        tabs["maint"].to_excel(xw, sheet_name="maint", index=False)
         st_df.to_excel(xw, sheet_name="settings", index=False)
-        store.read("rates").to_excel(xw, sheet_name="rates", index=False)
-        store.read("quotes").to_excel(xw, sheet_name="quotes", index=False)
+        tabs["rates"].to_excel(xw, sheet_name="rates", index=False)
+        tabs["quotes"].to_excel(xw, sheet_name="quotes", index=False)
         for t in ("equip_specs", "equip_docs", "equip_notes"):  # 사진은 엑셀 셀에 안 들어가 뺌
-            store.read(t).to_excel(xw, sheet_name=t, index=False)
-        store.read("cs").to_excel(xw, sheet_name="cs", index=False)
+            tabs[t].to_excel(xw, sheet_name=t, index=False)
+        tabs["cs"].to_excel(xw, sheet_name="cs", index=False)
     bio.seek(0)
     import openpyxl
     wb = openpyxl.load_workbook(bio)
@@ -2912,7 +3231,7 @@ def load_rates() -> pd.DataFrame:
 @serial
 def save_rates(rows: list[dict]) -> None:
     """장비 단가 표 전체 저장 (값이 하나도 없는 장비 줄은 저장하지 않음). 예전 모습은 되돌리기로."""
-    old_ids = set(pd.to_numeric(get_store().read("rates")["id"], errors="coerce").dropna().astype(int))
+    old_ids = set(pd.to_numeric(_read("rates")["id"], errors="coerce").dropna().astype(int))
     next_id = (max(old_ids) if old_ids else 0) + 1
     out = []
     for i, r in enumerate(rows, start=1):
@@ -2966,14 +3285,14 @@ def save_quote(rec: dict) -> str:
     rec = dict(rec)
     now = _now()
     rid = to_str(rec.get("id"))
-    have = store.read("quotes")
-    have_ids = {to_str(x) for x in have["id"]}
+    have, where = store.read_some("quotes", [rid]) if rid else (None, {})  # 2026-12-22: 고칠 줄만 읽음
+    have_ids = {to_str(x) for x in have["id"]} if rid else set()
     rec["updated_at"] = now
     if rid and rid in have_ids:
         old = have[have["id"].map(to_str) == rid].iloc[0].astype(str).tolist()
         rec["created_at"] = to_str(have.loc[have["id"].map(to_str) == rid, "created_at"].iloc[0]) or now
         row = _guard("quotes", have, {rid: _rows("quotes", [rec])[0]})[rid]
-        store.update_rows("quotes", {rid: row})
+        store.update_rows("quotes", {rid: row}, where=where)
         _step(("put", "quotes", {rid: old}), f"견적서 {rec.get('no', '')} 고치기")
         log("수정", "견적서", f"{rec.get('no', '')} {rec.get('company', '')}")
     else:
@@ -2993,7 +3312,7 @@ def import_quotes(rows: list[dict]) -> dict:
     바뀐 칸만 고치고 새 번호만 넣음. 지우는 줄 없음. 되돌리기 한 번으로 통째로 되돌림. 맞춰 본 결과를 돌려줍니다."""
     from core import quote_import as qi
     store = get_store()
-    have = store.read("quotes")
+    have = _read("quotes")
     fresh = have.copy()
     fresh["id"] = fresh["id"].map(to_str)
     p = qi.plan(fresh[fresh["id"] != ""], rows)

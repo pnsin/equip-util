@@ -384,7 +384,7 @@ def _photos(eid: int, name: str, icon: str, info: dict) -> None:
 
 def _clean(df: pd.DataFrame, keys: list[str]) -> list[dict]:
     out = []
-    for r in df.to_dict("records"):
+    for r in db.to_records(df):
         rec = {c: ("" if r.get(c) is None or (isinstance(r.get(c), float) and pd.isna(r.get(c))) else str(r.get(c)).strip())
                for c in ["id"] + keys}
         if any(rec[c] for c in keys):
@@ -476,7 +476,7 @@ def _history(ids: list[int], eq: pd.DataFrame) -> None:
                                    icon=":material/download:", key=f"hist_xl_{eid}", type="tertiary")
         if df.empty:
             st.caption("아직 기록이 없어요.")
-        for r in df.to_dict("records"):  # 기록이 먼저 보이게 (추가 칸은 아래) — 2026-11-10
+        for r in db.to_records(df):  # 기록이 먼저 보이게 (추가 칸은 아래) — 2026-11-10
             _hist_row(r, ids, name_of)
         ver = st.session_state.get("hist_ver", 0)
         with st.expander("기록 추가", icon=":material/add:"):

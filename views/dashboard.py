@@ -290,14 +290,13 @@ def _filters(years: list[int]) -> tuple[int, int | None]:
 
 # 2026-12-14 속도: 이 화면의 가동률 숫자는 데이터 번호·연도·월·기준일이 같으면 늘 같으므로 한 번만 계산해 모든 분이 같이 씀
 # (예전엔 열 때마다 실적 표를 날짜별로 펼치고 기간 여섯 개를 다시 계산). 계산식은 그대로.
-@st.cache_data(max_entries=12, show_spinner=False)
-def _numbers(ver: int, year: int, cm: int, cutoff, ye_eff):
+@db.snap_cached  # 2026-12-22: 실적·장비·업체·설정이 바뀔 때만 (견적서·유지보수 등을 저장해도 그대로)
+def _numbers(year: int, cm: int, cutoff, ye_eff):
     cfg = db.get_settings()
-    logs = db.load_logs()
     eq = eq_all = db.load_equipment()
     annual = float(cfg.get("annual_hours") or 2000)
     ys = dt.date(year, 1, 1)
-    daily = calc.expand_daily(logs, cfg.get("alloc_mode", "spread"), db.day_caps())
+    daily = calc.daily_all()
     ref = dt.date(year, 12, 31)
     tr_m = calc.trend(daily, eq, "월", ref, 12, annual, cutoff, eq_all)
     tr_q = calc.trend(daily, eq, "분기", ref, 4, annual, cutoff, eq_all)
@@ -352,7 +351,7 @@ def render() -> None:
     months = [f"{m}월" for m in range(1, 13)]
 
     (tr_m, tr_q, year_sum, y_tot, py_tot, m_sum, m_tot, pm_tot, q_sum, q_tot, pq_tot) = _numbers(
-        db.data_version(), year, cm, cutoff, ye_eff)
+        year, cm, cutoff, ye_eff)
     m_of = {r["시작"].month: r for r in tr_m.to_dict("records")} if not tr_m.empty else {}
     q_of = {(r["시작"].month - 1) // 3 + 1: r for r in tr_q.to_dict("records")} if not tr_q.empty else {}
 

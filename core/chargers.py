@@ -7,7 +7,7 @@ import io
 import pandas as pd
 
 from core import seed
-from core.db import chamber_ids, to_date, to_str
+from core.db import chamber_ids, load_logs, snap_cached, to_date, to_records, to_str
 
 
 def nums(s) -> list[int]:
@@ -69,32 +69,48 @@ def bookings(logs: pd.DataFrame) -> pd.DataFrame:
         return pd.DataFrame(columns=cols)
     lg["key"] = [to_str(s) or f"#{i}" for s, i in zip(lg.get("series", [""] * len(lg)), lg["id"])]
     recs = []
-    for key, g in lg.groupby("key", sort=False):
-        first = g.sort_values("start_date").iloc[0]
+    groups: dict[str, list[dict]] = {}
+    need = ["key", "id", "start_date", "end_date", "company", "purpose", "created_by", "chambers"]
+    for r in to_records(lg[need + [c for c in ("detail", "ch_part") if c in lg]]):  # 2026-12-22 속도: 묶음마다 표를 자르지 않음
+        groups.setdefault(r["key"], []).append(r)
+    for key, g in groups.items():
+        starts = [r["start_date"] for r in g if pd.notna(r["start_date"])]
+        ends = [r["end_date"] for r in g if pd.notna(r["end_date"])]
+        s0, e0 = min(starts, default=pd.NaT), max(ends, default=pd.NaT)
+        first = next((r for r in g if r["start_date"] == s0), g[0])
         ov, _, _ = seed.parse_detail(first.get("detail", ""))
         for cid in chamber_ids(first["chambers"]):
-            recs.append({"key": key, "chamber_id": cid, "start": to_date(g["start_date"].min()),
-                         "end": to_date(g["end_date"].max()), "company": to_str(first["company"]) or "내부",
+            recs.append({"key": key, "chamber_id": cid, "start": to_date(s0),
+                         "end": to_date(e0), "company": to_str(first["company"]) or "내부",
                          "purpose": to_str(first["purpose"]), "overview": ov, "staff": to_str(first["created_by"]),
-                         "ch_part": part_of(first.get("ch_part", ""), cid), "log_ids": [int(i) for i in g["id"]]})
+                         "ch_part": part_of(first.get("ch_part", ""), cid), "log_ids": [int(r["id"]) for r in g]})
     return pd.DataFrame(recs, columns=cols)
+
+
+@snap_cached
+def all_bookings() -> pd.DataFrame:
+    """지금 실적 전체의 예약 (실적이 바뀔 때만 다시 만듦)."""
+    return bookings(load_logs())
 
 
 def status(ch: pd.DataFrame, bk: pd.DataFrame, day: dt.date) -> pd.DataFrame:
     """챔버마다 오늘(또는 다음) 예약 한 줄: now = 오늘 쓰는 중, soon = 아직 시작 전."""
     out = ch.copy()
     now, soon, used, nows = [], [], [], []
+    by_ch: dict[int, list[dict]] = {}
+    for b in to_records(bk):
+        by_ch.setdefault(int(b["chamber_id"]), []).append(b)
     for cid, chs_, cnt in zip(out["id"].astype(int), out["channels"], out["ch_count"]):
-        b = bk[bk["chamber_id"] == cid] if not bk.empty else bk
-        cur = b[(b["start"] <= day) & (b["end"] >= day)] if not b.empty else b
-        nxt = b[b["start"] > day].sort_values("start") if not b.empty else b
-        now.append(cur.iloc[0].to_dict() if not cur.empty else None)
-        soon.append(nxt.iloc[0].to_dict() if not nxt.empty else None)
-        nows.append(cur.to_dict("records") if not cur.empty else [])
+        mine = [b for b in by_ch.get(cid, []) if b["start"] is not None and b["end"] is not None]
+        cur = [b for b in mine if b["start"] <= day <= b["end"]]
+        nxt = [b for b in mine if b["start"] > day]
+        now.append(dict(cur[0]) if cur else None)
+        soon.append(dict(min(nxt, key=lambda b: b["start"])) if nxt else None)
+        nows.append([dict(b) for b in cur])
         chs = chamber_chs(chs_, cnt)
         u: set[int] = set()
-        for p in (cur["ch_part"] if not cur.empty else []):
-            u |= used_of(p, chs)
+        for b in cur:
+            u |= used_of(b["ch_part"], chs)
         used.append(min(len(u), int(cnt or len(chs))) if u else 0)
     out["now"], out["next"], out["used"], out["nows"] = now, soon, used, nows
     return out

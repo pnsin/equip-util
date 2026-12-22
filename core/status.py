@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from core import calc, db
-from core.db import to_date, to_str
+from core.db import to_date, to_records, to_str
 
 CHARGER = "시험(충방전기)"  # views.calendar_entry.CHARGER_GROUP 과 같은 이름
 GROUPS = ["시험", CHARGER, "제조", "분석"]
@@ -93,7 +93,7 @@ def rows(eq: pd.DataFrame, groups: dict[int, str], bk: pd.DataFrame, w0: dt.date
     parent = {int(i): int(p) for i, p in zip(eq["id"], eq["parent_id"]) if pd.notna(p)}
     has_kids = {int(p) for p in act["parent_id"].dropna()}
     with_bars = set(bk["equip_id"].astype(int)) if not bk.empty else set()
-    info = {int(r["id"]): r for r in act.to_dict("records")}
+    info = {int(r["id"]): r for r in to_records(act)}
     keep = [i for i in info if i not in has_kids or i in with_bars]
     for i in list(keep):  # 세부장비가 보이면 그 위 장비들도 묶음 머리로
         p, seen = parent.get(i), set()
@@ -189,6 +189,8 @@ def year_units(rws: list[dict]) -> list[dict]:
 
 def to_excel(rws: list[dict], logs: pd.DataFrame, eq: pd.DataFrame, year: int, today: dt.date, cfg: dict,
              title: str = "", charger_sheet: bytes | None = None) -> bytes:
+    from copy import copy
+
     from openpyxl import Workbook, load_workbook
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
     from core import report, seed
@@ -198,7 +200,7 @@ def to_excel(rws: list[dict], logs: pd.DataFrame, eq: pd.DataFrame, year: int, t
     annual = float(cfg.get("annual_hours") or 2000)
     roots = year_units(rws)
     fam = db.descendants(eq)  # 장비 → 자신 + 모든 하위 장비
-    info = {int(r["id"]): r for r in eq.to_dict("records")}
+    info = {int(r["id"]): r for r in to_records(eq)}
     # 2026-11-24 사용자: '의뢰자'에 우리 쪽 담당자(작성자)가 들어가 모두 박노신으로 나옴 → 업체 목록의 업체 담당자 (없으면 빈칸)
     comp = db.load_companies()
     contact_of = ({to_str(n): to_str(c) for n, c in zip(comp["name"], comp["contact"]) if to_str(c) not in ("", "-")}
@@ -225,6 +227,8 @@ def to_excel(rws: list[dict], logs: pd.DataFrame, eq: pd.DataFrame, year: int, t
     mid = Alignment(horizontal="center", vertical="center", wrap_text=True)
     bold = Font(name="맑은 고딕", bold=True, size=11)
     norm = Font(name="맑은 고딕", size=11)
+    center = Alignment(horizontal="center", vertical="center")
+    look: dict[str, object] = {}  # 숫자 형식 → 칸 모양
     days = [ys + dt.timedelta(days=k) for k in range((ye - ys).days + 1)]
     used_names: set = {"총괄"}
     sheets = []
@@ -238,7 +242,7 @@ def to_excel(rws: list[dict], logs: pd.DataFrame, eq: pd.DataFrame, year: int, t
             c.font, c.alignment, c.border = bold, mid, box
             if j <= 4:
                 c.fill = PatternFill("solid", fgColor=GREEN)
-        recs = sorted(mine.to_dict("records"), key=lambda x: (x["start_date"], x["id"])) if len(mine) else []
+        recs = sorted(to_records(mine), key=lambda x: (x["start_date"], x["id"])) if len(mine) else []
         r, n_in, n_out, keys_in, keys_out = 2, 0, 0, set(), set()
         for d in days:
             ts = pd.Timestamp(d)
@@ -265,11 +269,14 @@ def to_excel(rws: list[dict], logs: pd.DataFrame, eq: pd.DataFrame, year: int, t
                     vals[3] = to_str(me.get("nfec")) or None
                 for j, v in enumerate(vals, start=1):
                     c = ws.cell(r, j, v)
-                    c.font, c.alignment = norm, Alignment(horizontal="center", vertical="center")
-                    if j in (2, 6, 7):
-                        c.number_format = "mm-dd-yy"
-                    elif j == 14:
-                        c.number_format = "0.##"  # 나눠 담긴 시간도 값은 그대로 (합계가 가동률 계산과 같게)
+                    # 2026-12-22 속도: 모양은 종류마다 한 번만 만들어 복사 (칸이 10만 개가 넘음)
+                    fmt = "mm-dd-yy" if j in (2, 6, 7) else ("0.##" if j == 14 else "")  # 나눠 담긴 시간도 값은 그대로
+                    fmt = c.number_format if not fmt else fmt
+                    if fmt not in look:
+                        c.font, c.alignment, c.number_format = norm, center, fmt
+                        look[fmt] = copy(c._style)
+                    else:
+                        c._style = copy(look[fmt])
                 r += 1
         last = r - 1
         for j, h in ((16, "월"), (17, "사용시간(hr)"), (18, "내부"), (19, "외부")):

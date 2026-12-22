@@ -9,11 +9,12 @@ from __future__ import annotations
 import calendar
 import functools
 import datetime as dt
+import math
 
 import pandas as pd
 import streamlit as st
 
-from core.db import to_date, to_num
+from core.db import day_caps, get_settings, load_logs, snap_cached, to_date, to_num
 
 try:
     import holidays as _holidays
@@ -138,6 +139,13 @@ def expand_daily_raw(logs: pd.DataFrame, mode: str = "spread", caps: dict | None
 # 실적 전체처럼 큰 표는 캐시 (같은 표면 다시 나누지 않음). 실적 한두 건은 캐시 열쇠를 만드는 게 더 오래 걸려
 # (2026-12-14 측정: 한 건 8ms vs 바로 계산 1ms 안쪽) 화면에서 한 건씩 나눌 때는 expand_daily_raw 를 씀. 결과는 같음.
 expand_daily = st.cache_data(ttl=3600, max_entries=16, show_spinner=False)(expand_daily_raw)
+
+
+@snap_cached(max_entries=2)
+def daily_all() -> pd.DataFrame:
+    """가동률(KPI) 계산의 날짜별 몫, 실적 전체 (2026-12-22 속도: 실적·장비·설정이 바뀔 때만 다시 나눔).
+    = expand_daily(전체 실적, 설정의 나누는 방식, db.day_caps())"""
+    return expand_daily_raw(load_logs(), get_settings().get("alloc_mode", "spread"), day_caps())
 
 
 def cap_daily(df: pd.DataFrame, caps: dict, hol: set | None = None) -> pd.DataFrame:
@@ -283,16 +291,28 @@ def equipment_summary(daily: pd.DataFrame, equip: pd.DataFrame, s: dt.date, e: d
     for top, ids_ in desc.items():
         for i in ids_:
             anc.setdefault(i, []).append(top)
+    used_of, own_of, fee_of, n_of = {}, {}, {}, {}
     if len(d):
-        x = d[["equip_id", "log_id", "hours", "fee"]].copy()
-        x["own"] = d["own_hours"] if "own_hours" in d else d["hours"]
-        x["up"] = [anc.get(int(i), [int(i)]) for i in x["equip_id"]]
-        x = x.explode("up")
-        g = x.groupby("up").agg(used=("hours", "sum"), own=("own", "sum"), fee=("fee", "sum"), n=("log_id", "nunique"))
-        g.index = g.index.astype(int)
-        used_of, own_of, fee_of, n_of = g["used"].to_dict(), g["own"].to_dict(), g["fee"].to_dict(), g["n"].to_dict()
-    else:
-        used_of, own_of, fee_of, n_of = {}, {}, {}, {}
+        # 2026-12-22 속도: 표를 펼쳐 묶는 대신 장비마다 모은 값을 위 장비에 이어 붙여 더함 (fsum = 소수점 오차 없는 합)
+        mine_of: dict[int, tuple[list, list, list, list]] = {}
+        own_h = d["own_hours"] if "own_hours" in d else d["hours"]
+        for i, h, o, f, g in zip(d["equip_id"].tolist(), d["hours"].tolist(), own_h.tolist(), d["fee"].tolist(),
+                                 d["log_id"].tolist()):
+            m = mine_of.get(i)
+            if m is None:
+                m = mine_of[i] = ([], [], [], [])
+            m[0].append(h)
+            m[1].append(o)
+            m[2].append(f)
+            m[3].append(g)
+        up: dict[int, list[int]] = {}
+        for i in mine_of:
+            for top in anc.get(int(i), [int(i)]):
+                up.setdefault(top, []).append(i)
+        for top, kids in up.items():
+            used_of[top], own_of[top], fee_of[top] = (
+                math.fsum(v for k in kids for v in mine_of[k][j] if v == v) for j in range(3))
+            n_of[top] = len({g for k in kids for g in mine_of[k][3]})
     # 2026-12-17 사용자: 세부장비 줄은 자기 시간(장비 한 대 하루 8시간까지)으로 보여 줌. 가동률·KPI 는 주장비(부장비)만,
     # 주장비는 세부장비가 여럿 돌아도 하루 8시간까지 (db.day_caps). 세부장비는 산정 대상이 아니라 KPI 합계에 안 들어감.
     kind_of = dict(zip(tree["id"].astype(int), tree["kind"].astype(str))) if "kind" in tree else {}

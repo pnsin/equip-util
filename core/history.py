@@ -30,7 +30,7 @@ def _write(rows: list[dict]) -> None:
 
 
 def _all() -> list[dict]:
-    return [r for r in db.get_store().read(T).to_dict("records") if str(r.get("id", "")).strip()]
+    return [r for r in db._read(T).to_dict("records") if str(r.get("id", "")).strip()]
 
 
 @db.serial

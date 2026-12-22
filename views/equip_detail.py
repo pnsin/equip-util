@@ -24,7 +24,7 @@ def _pick_labels(eq, ids: list[int]) -> dict[int, str]:
     i-Tube 번호·#ID 는 붙이지 않음. 이름과 위치가 모두 같을 때만 장비용도(시험/제조/분석)를,
     그래도 같으면 1호기·2호기를 붙임. 위치가 비면 소속 장비의 위치를 따름.
     """
-    row = {int(i): r for i, r in zip(eq["id"].astype(int), eq.to_dict("records"))}
+    row = {int(i): r for i, r in zip(eq["id"].astype(int), db.to_records(eq))}
     parent = {i: int(r["parent_id"]) for i, r in row.items() if pd.notna(r.get("parent_id"))}
 
     def loc(i):
@@ -126,6 +126,23 @@ def _sub_breakdown(eq: pd.DataFrame, family: list[int], daily: pd.DataFrame, s, 
     head = ("<div class='sb-r sb-head'><div class='sb-n'>장비</div><div class='sb-bar'></div>"
             f"<div class='sb-v'>{html.escape(w('가동률'))}</div><div class='sb-h'>사용시간</div><div class='sb-s'>몫</div></div>")
     st.markdown(f"<div class='sb'>{head}{''.join(rows)}</div>", unsafe_allow_html=True)
+
+
+@db.snap_cached(max_entries=60)
+def _numbers(eid: int, kind: str, s: dt.date, e: dt.date, cutoff: dt.date):
+    """이 장비의 날짜별 몫 · 이번 기간 · 직전 기간 · 12개월 추이 (2026-12-22 속도: 데이터가 바뀔 때만 다시 계산)."""
+    cfg = db.get_settings()
+    eq = db.load_equipment()
+    annual = float(cfg.get("annual_hours") or 2000)
+    e_eff = calc.effective_end(s, e, cutoff)
+    one = eq[eq["id"] == eid]
+    family = db.descendants(eq).get(int(eid), [int(eid)])  # 세부장비 실적도 함께
+    logs = db.load_logs()
+    daily = calc.expand_daily_raw(logs[logs["equip_id"].isin(family)], cfg.get("alloc_mode", "spread"), db.day_caps())
+    sm = calc.equipment_summary(daily, one, s, e_eff, annual, eq)
+    ps, pe, plabel = calc.compare_period(kind, s, e, e_eff, "직전")
+    pv = calc.equipment_summary(daily, one, ps, pe, annual, eq)
+    return daily, sm, pv, plabel, calc.trend(daily, one, "월", e_eff, 12, annual, cutoff, eq)
 
 
 def render() -> None:
@@ -240,14 +257,10 @@ def render() -> None:
 
     cutoff = dt.date.today()
     e_eff = calc.effective_end(s, e, cutoff)
-    one = eq[eq["id"] == eid]
     family = db.descendants(eq).get(int(eid), [int(eid)])  # 세부장비 실적도 함께
     logs = logs_all[logs_all["equip_id"].isin(family)]
-    daily = calc.expand_daily(logs, cfg.get("alloc_mode", "spread"), db.day_caps())
-    sm = calc.equipment_summary(daily, one, s, e_eff, annual, eq)
+    daily, sm, pv, plabel, tr = _numbers(int(eid), kind, s, e, cutoff)
     row = sm.iloc[0] if not sm.empty else None
-    ps, pe, plabel = calc.compare_period(kind, s, e, e_eff, "직전")
-    pv = calc.equipment_summary(daily, one, ps, pe, annual, eq)
     prev_util = float(pv.iloc[0]["가동률"] or 0) if not pv.empty else 0.0
     prev_n = int(pv.iloc[0]["건수"] or 0) if not pv.empty else 0
 
@@ -305,7 +318,6 @@ def render() -> None:
 
     # 월별 추이 (최근 12개월)
     section_bar("월별 추이", sub="최근 12개월")
-    tr = calc.trend(daily, one, "월", e_eff, 12, annual, cutoff, eq)
     if not tr.empty:
         fig = go.Figure()
         fig.add_bar(x=tr["기간"], y=tr["사용시간"], name="사용시간(h)", marker_color=T["accent"], opacity=0.9,

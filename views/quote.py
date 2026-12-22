@@ -40,7 +40,7 @@ def _clean(v):
 
 
 def _records(df: pd.DataFrame) -> list[dict]:
-    return [{k: _clean(v) for k, v in r.items()} for r in df.to_dict("records")]
+    return [{k: _clean(v) for k, v in r.items()} for r in db.to_records(df)]
 
 
 def _frame(rows: list[dict], columns: list[str], text: tuple) -> pd.DataFrame:
@@ -97,7 +97,7 @@ def render_rates() -> None:
     xl = pd.DataFrame(dev_rows, columns=list(devices.columns)).assign(id=lambda d: d["equip_id"])
 
     def _apply_xl(m):
-        for r in m.to_dict("records"):
+        for r in db.to_records(m):
             rid = db.to_num(r.get("id"))
             if rid is not None and f"e{int(rid)}" in work:
                 work[f"e{int(rid)}"].update({c: r.get(c) for c in RATE_COLS})
@@ -355,7 +355,7 @@ def render_new() -> None:
     devices, extras = quotes.rate_table(eq, db.load_rates(), db.charger_ids(eq))
     options = quotes.pick_options(devices, extras)
     comp = db.load_companies()
-    companies = {r["name"]: r for r in comp.to_dict("records")}
+    companies = {r["name"]: r for r in db.to_records(comp)}
     staff = _staff_map()
 
     # 맨 위: 양식 · 불러오기(맨 위 '새로 만들기'). 재발행 = 불러와서 번호만 바꾸고 발급 (2026-12-01 노신)
@@ -366,7 +366,7 @@ def render_new() -> None:
         from views.common import soft_pills
         soft_pills(f".st-key-q_form_{ver}", [("#1E4D3B", "#E6F2EC"), ("#9A3412", "#FDE8E4")])  # 제조 = 초록, 시험 = 주황 (가동 현황 구분 색)  # 2026-12-17 사용자: 장비 정보 센터 버튼과 같은 모양
         saved = db.load_quotes()
-        labels = {f"{r['no']} · {r['company']}": r for r in saved.to_dict("records")}
+        labels = {f"{r['no']} · {r['company']}": r for r in db.to_records(saved)}
         # 2026-12-01 노신: 목록에서 고르면 바로 그 견적서가 열림 (열기 버튼 없음)
         cur = next((k for k, r in labels.items() if d.get("id") and quotes._s(r.get("id")) == quotes._s(d.get("id"))), None)
         NEW = "＋ 새로 만들기"  # 2026-12-01 노신: 새로 만들기 버튼 대신 목록 맨 위
@@ -737,7 +737,7 @@ def _ledger() -> None:
     view = cur[list(LEDGER)].rename(columns=LEDGER).reset_index(drop=True)
     # 2026-12-10: 발급일자가 빈 줄은 'None' 대신 빈칸 (글자로 바꿔도 YYYY-MM-DD 라 정렬은 그대로)
     view["발급일자"] = view["발급일자"].dt.strftime("%Y-%m-%d").fillna("")
-    recs = cur.to_dict("records")
+    recs = db.to_records(cur)
     tv = st.session_state.get("q_led_ver", 0)
     money = ["계(VAT별도)", "계(부가세 포함)"]
     view[money] = view[money].fillna(0)  # 금액이 빈 줄: 값은 0(정렬용), 화면에는 빈칸

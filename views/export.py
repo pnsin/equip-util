@@ -85,10 +85,27 @@ def kpi_daily(logs: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     return calc.expand_daily(logs, cfg.get("alloc_mode", "spread"), db.day_caps())
 
 
+@db.snap_cached
+def _ready(s: dt.date, e: dt.date, picked: tuple[str, ...], today: dt.date) -> tuple[list[dict], list[dict]]:
+    """i-Tube 엑셀에 들어갈 줄과 빠지는 실적 (2026-12-22 속도: 같은 기간·분야면 실적이 바뀔 때만 다시 만듦)."""
+    logs = db.load_logs()
+    sel = _in_fields(itube_selection(logs, s, e, start_only=True)[0], picked)
+    records, daily = db.to_records(sel), calc.daily_all()
+    return itube.prepare(records, _history(logs), daily) if records else [], itube.left_out(records, daily)
+
+
+def _in_fields(sel: pd.DataFrame, picked) -> pd.DataFrame:
+    """고른 분야의 실적만 (안 고르면 전체)."""
+    if not picked:
+        return sel
+    field_of = equip_fields(db.load_equipment())
+    return sel[sel["equip_id"].map(lambda v: field_of.get(int(v), "기타")).isin(picked)]
+
+
 def _history(logs: pd.DataFrame) -> list[dict]:
     """빈 지원개요·제품명을 채울 때 참고할 전체 실적 (업체·i-Tube 장비·내용만)."""
     cols = [c for c in ("id", "start_date", "itube_code", "company", "dept", "purpose", "detail", "product") if c in logs]
-    return logs[cols].to_dict("records") if not logs.empty else []
+    return db.to_records(logs[cols]) if not logs.empty else []
 
 
 def fill_dept_from_staff(sel: pd.DataFrame, depts: dict[str, str]) -> pd.DataFrame:
@@ -347,15 +364,11 @@ def _download_body(key: str) -> None:
     if "전체" in picked:  # 전체를 고르면 나머지는 무시
         picked = []
     sel, no_code = all_sel, all_no_code  # 2026-12-17 속도: 위와 같은 조건이라 다시 고르지 않음 (예전엔 같은 계산을 두 번)
-    if picked:
-        sel = sel[sel["equip_id"].map(lambda v: field_of.get(int(v), "기타")).isin(picked)]
-        no_code = no_code[no_code["equip_id"].map(lambda v: field_of.get(int(v), "기타")).isin(picked)]
+    sel, no_code = _in_fields(sel, picked), _in_fields(no_code, picked)
     if sel.empty and no_code.empty:
         empty_state("이 기간에는 실적이 없어요", f"{s:%Y-%m-%d} ~ {e:%Y-%m-%d}", icon="🗓️")
         return
-    records, hist = sel.to_dict("records"), _history(logs)
-    daily = kpi_daily(logs, cfg)
-    rows = itube.prepare(records, hist, daily) if records else []  # 엑셀에 들어갈 줄 그대로 (주장비 하루 최대 8시간, 2026-12-17)
+    rows, out = _ready(s, e, tuple(picked), dt.date.today())  # 엑셀에 들어갈 줄 그대로 (주장비 하루 최대 8시간, 2026-12-17)
     # 2026-12-11 사용자: 요약 숫자 칸을 다른 화면(장비별 가동률 아래 칸)과 같은 모양으로 (굵은 숫자 + 작은 단위)
     tiles = [("실적", f"{len(sel):,}", "건"), ("사용시간", f"{sum(itube._cell_value('hours', r) or 0 for r in rows):,.0f}", "h"),
              ("장비", f"{sel['equip_code'].nunique():,}", "대")]
@@ -374,7 +387,6 @@ def _download_body(key: str) -> None:
         st.warning("i-Tube는 한 번에 1000줄까지 올릴 수 있어요. 기간을 나눠 주세요.", icon=":material/info:")
     if sel.empty:
         return
-    out = itube.left_out(records, daily)
     if out:  # 2026-12-17: 기록이 말없이 빠지지 않게 (가동률과 같이 주말·공휴일·0시간은 i-Tube 시간도 0)
         fee = sum(db.to_num(r.get("fee"), 0) or 0 for r in out)
         msg = (f"주말·공휴일에만 쓴 실적이나 0시간 실적 {len(out)}건은 가동률처럼 i-Tube 파일에서도 빠져요"
@@ -387,8 +399,8 @@ def _download_body(key: str) -> None:
                    icon=":material/warning:")
         st.dataframe(pd.DataFrame(bad), hide_index=True, width="stretch",
                      column_config={"시작일": st.column_config.DateColumn(format="YYYY-MM-DD")})
-    args = (records, [(n, c) for n, c in zip(eq["name"], eq["code"]) if c], itube_template(cfg), hist, daily)
-    data = lambda args=args: itube.make_itube_file(*args)  # noqa: E731 - 누를 때만 만듦
+    args = ([], [(n, c) for n, c in zip(eq["name"], eq["code"]) if c])
+    data = lambda args=args, rows=rows: itube.make_itube_file(*args, itube_template(cfg), ready=rows)  # noqa: E731 - 누를 때만 만듦
     fname = _itube_filename(cfg, s, e)
     if picked:
         tag = "_".join(f.replace(" · ", "-") for f in picked)

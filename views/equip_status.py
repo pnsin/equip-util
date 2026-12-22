@@ -434,7 +434,7 @@ def _device_board(eq: pd.DataFrame, logs: pd.DataFrame, groups: dict, want: str,
                     unsafe_allow_html=True)
         return
     by_eq: dict[int, list[dict]] = {}
-    for b in (bk.to_dict("records") if not bk.empty else []):
+    for b in (db.to_records(bk) if not bk.empty else []):
         by_eq.setdefault(int(b["equip_id"]), []).append(b)
     fam: dict[int, list[dict]] = {}  # 주장비 → 묶음 줄 (자신 먼저)
     for r in rws:
@@ -519,7 +519,7 @@ def _charger_board(center: str, all_open: bool, today: dt.date) -> None:
         return
     w0, w1, md = window(today)
     span = (w1 - w0).days + 1
-    bk = chargers.bookings(db.load_logs())
+    bk = chargers.all_bookings()
     stt = chargers.status(ch, bk, today)
     if center != "전체":
         stt = stt[stt["center"] == center]
@@ -529,7 +529,7 @@ def _charger_board(center: str, all_open: bool, today: dt.date) -> None:
         return
     hol, day_px, cols, hd = _frame(w0, w1, md, today)
     by_ch: dict[int, list[dict]] = {}
-    for b in (bk.to_dict("records") if not bk.empty else []):
+    for b in (db.to_records(bk) if not bk.empty else []):
         if b["end"] >= w0 and b["start"] <= w1:
             by_ch.setdefault(int(b["chamber_id"]), []).append(b)
 
@@ -541,7 +541,7 @@ def _charger_board(center: str, all_open: bool, today: dt.date) -> None:
     def lane_html(bs: list[dict], y0: int = 7) -> tuple[str, int]:
         return _lanes(bs, w0, w1, today, hol, day_px, y0)
 
-    recs = stt.to_dict("records")
+    recs = db.to_records(stt)
     out, show_css, idle = [], [], []
     for cen in dict.fromkeys(r["center"] for r in recs):
         rs = [r for r in recs if r["center"] == cen]
@@ -615,12 +615,15 @@ def _charger_board(center: str, all_open: bool, today: dt.date) -> None:
     if not mine.empty:  # 예약 고치기 (달력 입력 카드로 엶)
         name_of = dict(zip(stt["id"].astype(int), stt["chamber"]))
         opts = mine.sort_values("start").drop_duplicates("key").to_dict("records")
+        ch_of: dict[str, list[str]] = {}  # 예약 → 챔버 이름들 (고르기 칸 글자마다 표를 훑지 않게)
+        for k, c in zip(mine["key"], mine["chamber_id"]):
+            ch_of.setdefault(k, []).append(name_of.get(int(c), "?"))
         with st.container(key="cb_edit", horizontal=True, gap="small", vertical_alignment="center"):
             pick = st.selectbox(
                 "예약 고치기", range(len(opts)), index=None, placeholder="고칠 예약 고르기 (기간 · 챔버 · 업체)",
                 label_visibility="collapsed", key="cb_pick", width=420,
                 format_func=lambda i: " · ".join([
-                    ", ".join(name_of.get(int(c), "?") for c in mine.loc[mine["key"] == opts[i]["key"], "chamber_id"]),
+                    ", ".join(ch_of[opts[i]["key"]]),
                     opts[i]["company"], chargers.span_text(opts[i]["start"], opts[i]["end"], today)]))
             st.button("고치기", icon=":material/edit:", key="cb_edit_go", disabled=pick is None,
                       on_click=charger_board._edit, args=(opts[pick] if pick is not None else {},))
