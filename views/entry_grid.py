@@ -1076,6 +1076,12 @@ def render_grid(container, eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, mont
         grpw = grp_width(rws) if hg else 0
         devw = max(NAME_W - 82 - grpw, _dev_width(rws))
         left = 82 + grpw + devw
+        # 2026-12-22 사용자: 표가 좁아져 가운데로 왔으니 위 버튼 줄·아래 범례도 표 양 끝에 맞게 → 흰 카드를 표 폭(+안쪽 여백)으로.
+        # 입력 카드가 열려 옆에 있을 때는 그대로 (표 자리가 좁아짐)
+        if nd > 7 and not guest.on() and not st.session_state.get("cal_open"):
+            cw = (NAME_W + _span_days(month, hide) * DAY_MAX) * (.92 if big else 1) + 32
+            st.html("<style>@media (min-width:641px){.st-key-calcard{box-sizing:border-box;max-width:%.1fpx;"
+                    "margin-left:auto !important;margin-right:auto !important}}</style>" % cw)
         _component()(data={"html": to_html(data, dt.date.today(), sel), "ndays": nd, "sig": f"{g}|{month:%Y-%m}|{hide}",
                            "minw": left + nd * (36 if big else 34), "maxw": NAME_W + _span_days(month, hide) * DAY_MAX if nd > 7 and not guest.on() else 0, "devw": devw, "grpw": grpw or GRP_W, "big": big, "cmp": guest.on(),
                            "done": st.session_state.get("eg_done", 0)},
