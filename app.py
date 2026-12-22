@@ -33,6 +33,8 @@ from views import (calendar_entry, charger_board, coming_soon, companies, common
 from core import cs as cs_core  # noqa: E402
 from views import cs as cs_view  # noqa: E402
 from core import health  # noqa: E402
+from core import guest  # noqa: E402
+from views import guest as guest_view  # noqa: E402
 from views import health as health_view  # noqa: E402
 from views import dashboard_v2  # noqa: E402
 from core.terms import w  # noqa: E402
@@ -85,6 +87,12 @@ def check_password() -> bool:
     if sent:
         if value and hmac.compare_digest(value.encode(), pw.encode()):
             st.session_state.authed = True
+            st.session_state.pop("guest", None)
+            st.session_state.pop("login_failed", None)
+        elif value and guest.check(value):  # 2026-12-22 외부(위탁) 입력 전용 로그인
+            st.session_state.authed = True
+            st.session_state.guest = True
+            st.session_state.me = guest.writer()
             st.session_state.pop("login_failed", None)
         else:
             st.session_state.login_failed = True
@@ -249,7 +257,12 @@ def sidebar(local: bool) -> None:
 
 
 # 주소(예: /input)로 바로 들어와도 접속 뒤에 그 화면이 열리도록 먼저 등록
-pg = st.navigation({**PAGES, "": ALIASES}, position="hidden")
+# 2026-12-22 외부(위탁) 로그인: 장비 사용 등록 한 화면만 등록 → 다른 주소는 Streamlit 에 없는 화면
+if guest.on():
+    pg = st.navigation([st.Page(guest_view.render, title="장비 사용 등록", url_path="input", default=True)],
+                       position="hidden")
+else:
+    pg = st.navigation({**PAGES, "": ALIASES}, position="hidden")
 
 if check_password():
     try:
@@ -262,7 +275,10 @@ if check_password():
         db.clear_caches()
         del st.query_params["reload"]
     local = db.is_local()
-    sidebar(local)
+    if guest.on():  # 외부 로그인: 왼쪽 메뉴 없이 (메뉴 자체를 그리지 않음)
+        guest_view.hide_sidebar()
+    else:
+        sidebar(local)
     if local:
         st.warning("구글 시트가 연결되지 않아 임시 저장 중입니다. 앱이 재시작되면 데이터가 지워질 수 있습니다.")
     keep_choices()
@@ -276,4 +292,5 @@ if check_password():
         common.close_cards()  # 2026-12-15 사용자: 메뉴에 들어오면 입력 카드는 닫힌 채로
     common.conflict_notice()
     pg.run()
-    _late_badge()
+    if not guest.on():
+        _late_badge()

@@ -65,6 +65,8 @@ TABLES = {
         ("series", "묶음ID"),
         # 2026-11-05 수수료를 나눠·늦게 받을 때 받은 내역 (JSON: [{"date","amount","memo"}]). 사용료 = 합계
         ("fee_log", "수수료 받은 내역"),
+        # 2026-12-22 외부(위탁) 로그인으로 넣은 실적 = '외부(업체명)'. 팀이 넣은 실적은 비어 있음 (core/guest.py)
+        ("entered_by", "입력자"),
     ]),
     # 충방전기 챔버 구성 (건물 › 장비명 › 싸이클러 › 챔버 › 채널). 예전 '충방전기 장비사용 현황표' 엑셀과 같은 모양
     "channels": ("챔버구성", [
@@ -2615,7 +2617,7 @@ def _clean_log(rec: dict) -> dict:
     if "brn" in out:
         out["brn"] = digits(out["brn"])
     for k in ("purpose", "usage_type", "company", "dept", "industry", "item", "sub_item", "product",
-              "disclose", "detail", "include_holidays", "purpose_detail", "etc", "created_by", "chambers", "ch_part", "series", "fee_log"):
+              "disclose", "detail", "include_holidays", "purpose_detail", "etc", "created_by", "chambers", "ch_part", "series", "fee_log", "entered_by"):
         if k in out:
             out[k] = to_str(out[k])
     return out
@@ -2641,10 +2643,26 @@ def _apply_staff_dept(row: dict, depts: dict[str, str]) -> None:
         row["dept"] = dept
 
 
+class GuestDenied(Exception):
+    """외부(위탁) 로그인이 자기 실적·문백 장비 밖을 고치려 할 때 (화면에서 먼저 막지만 마지막으로 한 번 더)."""
+
+
+def _guest_guard(ids: list, equip_ids: list | None = None) -> None:
+    if not st.session_state.get("guest"):
+        return
+    from core import guest  # 서로 불러오는 것을 피해 여기서
+    if ids and not guest.can_touch(ids):
+        raise GuestDenied("팀이 넣은 실적은 고칠 수 없어요")
+    ok = guest.scope_ids(load_equipment())
+    if any(e not in (None, "") and int(to_num(e, -1)) not in ok for e in (equip_ids or [])):
+        raise GuestDenied("문백 장비만 입력할 수 있어요")
+
+
 def insert_logs(records: list[dict], user: str = "", ids_out: list | None = None) -> int:
     """실적을 추가하고 추가한 건수를 돌려줍니다. ids_out 을 주면 새 id 를 담아 줍니다 (되돌리기용)."""
     if not records:
         return 0
+    _guest_guard([], [r.get("equip_id") for r in records])
     now = dt.datetime.now().replace(microsecond=0)
     names = _equip_names()
     depts = staff_depts()
@@ -2653,6 +2671,8 @@ def insert_logs(records: list[dict], user: str = "", ids_out: list | None = None
         row = _clean_log(r)
         if not row.get("created_by"):
             row["created_by"] = user or who()
+        if st.session_state.get("guest"):  # 외부 로그인으로 넣은 실적 표시 (외부 화면에서 자기 실적만 보임)
+            row["entered_by"] = who()
         _apply_staff_dept(row, depts)
         row.update(id=rid, equip_ref=names.get(row.get("equip_id"), ""), created_at=now, updated_at=now,
                    updated_by=who())
@@ -2672,6 +2692,7 @@ def update_logs(changes: dict[int, dict]) -> int:
     """고친 실적만 그 행에 다시 씁니다 (다른 사람이 동시에 추가·수정한 행은 건드리지 않음)."""
     if not changes:
         return 0
+    _guest_guard(list(changes), [r.get("equip_id") for r in changes.values()])
     store = get_store()
     # 내용과 행 번호를 한 번에 (2026-12-14: 탭 전체 대신 고칠 줄만)
     df, where = store.read_some("usage", [str(int(i)) for i in changes])
@@ -2716,6 +2737,7 @@ def update_logs(changes: dict[int, dict]) -> int:
 def delete_logs(ids: list[int]) -> int:
     if not ids:
         return 0
+    _guest_guard(ids)
     keys = {str(int(i)) for i in ids}
     gone, trash_ids, n = trash_and_delete("usage", keys)
     if n:

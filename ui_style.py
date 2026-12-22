@@ -1178,10 +1178,16 @@ def company_color_map(names, order: dict | None = None) -> dict[str, tuple[str, 
     return out
 
 
+BUSY_NAME = "사용 중"
+BAR_BUSY = ("#ECEAE5", "#8A8578")
+
+
 def company_bar_colors(name: str, inner: bool, cmap: dict | None = None) -> tuple[str, str]:
     """업체별 막대 색 (바탕, 글씨): 내부 = 살구, 외부 업체 = company_color_map 의 색 (없으면 그 업체 원래 색)."""
     if inner:
         return BAR_INNER
+    if name == BUSY_NAME:  # 외부 로그인 화면: 팀이 넣은 실적은 이름 없이 회색 (core/guest.py)
+        return BAR_BUSY
     k = _company_key(name)
     if not k:
         return BAR_OUTER
