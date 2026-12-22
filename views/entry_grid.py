@@ -213,7 +213,8 @@ def build(eq: pd.DataFrame, logs: pd.DataFrame, cfg: dict, month: dt.date, group
                 per_day = {s: hours}
             items_by_eq.setdefault(int(eid), []).append({
                 "log": int(first["id"]), "s": s, "e": e, "period": period, "h": hlab, "days": per_day,
-                "co": short_company(comp), "full": comp or "내부",
+                # 2026-12-22 사용자: 외부 화면에서 앤비티에스 = 'NBTS' (대문자 약어)
+                "co": "NBTS" if guest.on() and comp != guest.BUSY else short_company(comp), "full": comp or "내부",
                 "color": busy_tone(int(eid)) if comp == guest.BUSY else (BAR_MINE[1] if guest.on() else company_color(comp, cmap)),
                 "ch": _ch_label(first)})
 
@@ -533,7 +534,7 @@ table.eg{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%
 """
 # 2026-12-22 사용자: 외부 화면이 심심함 → 칸 안이 아니라 머리줄·왼쪽 구분/장비 칸에 색 (팀 화면은 그대로, .cmp 일 때만)
 # 2026-12-22 사용자: 왼쪽 구분·장비 칸은 모두 한 색으로
-CSS += (".eg-root.cmp .eg td.sec,.eg-root.cmp .eg td.grp,.eg-root.cmp .eg td.dev{background:#FDF1EA;color:#5A3420}"
+CSS += (".eg-root.cmp .eg td.sec,.eg-root.cmp .eg td.grp,.eg-root.cmp .eg td.dev{background:#E8F0EB;color:#191918}"
         + ".eg-root.cmp .eg td.sec,.eg-root.cmp .eg td.grp{font-weight:700}"
         + ".eg-root.cmp .eg thead th:not(.today){background:#FBE6DA;color:#8E3F1F}"
         + ".eg-root.cmp .eg thead tr.wkr th.wkl{background:#F6D3C0;color:#7A3418}"
