@@ -326,7 +326,7 @@ def _download_body(key: str) -> None:
             f"min-width:150px;max-width:none}}"
             f".st-key-{key}_pp .stElementContainer:has(.stMultiSelect){{flex:1.4 1 0 !important;min-width:240px;max-width:none}}}}</style>")
     s, e, label, _ = period_picker(key, ["직접 지정", "월", "분기", "반기", "연"], "직접 지정", years=years,
-                                   date_width="stretch")
+                                   date_width="stretch", default_ref=itube_default_ref(dt.date.today()))
     if e < s:
         s, e = e, s
     # 2026-11-10: 분야는 입력할 때 고른 '사용목적'이 아니라 장비의 '장비용도'(제조·시험·분석)로 나눔.
@@ -401,6 +401,14 @@ def _download_body(key: str) -> None:
 @st.dialog("i-Tube 제출", width="large")
 def download_dialog() -> None:
     _download_body("dl")
+
+
+def itube_default_ref(today: dt.date) -> dt.date | None:
+    """2026-12-22 사용자: 분기 첫 달(1·4·7·10월)에는 지난 분기를 먼저 보여 줌 (그때 내는 게 지난 분기 실적).
+    그 밖의 달은 None (예전처럼 이번 달 1일 ~ 오늘)."""
+    if today.month % 3 != 1:
+        return None
+    return today.replace(day=1) - dt.timedelta(days=1)
 
 
 def render_download() -> None:
