@@ -119,7 +119,7 @@ def _same(r: dict) -> str:
 def merge(new: pd.DataFrame) -> tuple[int, int, int]:
     """올린 줄을 저장된 매출장에 합침 → (새로 넣음, 입금 고침, 이미 있음).
     2026-11-19: 예전에 보고 분류를 고친 적 있는 업체 · 발행내역이면 새 줄도 같은 분류로."""
-    cur = db.get_store().read("fee_ledger")
+    cur = db._read("fee_ledger")
     rows = {str(r["key"]): dict(r) for r in cur.to_dict("records")}
     learned = {_same(r): r["report_cat"] for r in rows.values() if str(r.get("report_cat") or "").strip()}
     ids = pd.to_numeric(cur["id"], errors="coerce").dropna()
@@ -148,7 +148,7 @@ def set_cats(changes: dict[int, str]) -> int:
     """2026-11-19: 줄마다 보고 분류를 고침. 같은 업체 · 같은 발행내역 줄도 함께 (다음에 올리는 매출장 줄도 따라감).
     발행내역 자동 분류와 같으면 비워 둠 (규칙이 바뀌면 따라가게)."""
     from core import report
-    cur = db.get_store().read("fee_ledger")
+    cur = db._read("fee_ledger")
     rows = cur.to_dict("records")
     by_id = {int(db.to_num(r["id"])): r for r in rows if db.to_num(r.get("id")) is not None}
     want_of = {_same(by_id[i]): report.norm(c) for i, c in changes.items() if i in by_id}

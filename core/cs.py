@@ -121,7 +121,7 @@ def update(changes: dict[str, dict]) -> int:
     if not changes:
         return 0
     store = db.get_store()
-    df = store.read(T)
+    df, where = db._read_some(T, list(changes))  # 2026-12-22: 고칠 줄만 읽음
     keys = df["id"].astype(str).str.strip()
     now = db._now()
     out, before = {}, {}
@@ -136,7 +136,7 @@ def update(changes: dict[str, dict]) -> int:
         out[str(rid)] = db._rows(T, [cur])[0]
     merged = db._guard(T, df, out)
     out = {k: merged[k] for k in out if k in merged}
-    n = store.update_rows(T, out)
+    n = store.update_rows(T, out, where=where)
     if n:
         db._step(("put", T, before), f"CS·교육 활동 {n}건 수정")
         db.log("수정", "CS·교육 활동", f"{n}건: " + " / ".join(

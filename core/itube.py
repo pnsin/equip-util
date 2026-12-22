@@ -293,18 +293,20 @@ def merge_safe(rows: list[dict]) -> list[dict]:
             d += dt.timedelta(days=1)
         return True
 
-    dev = lambda r: (to_str(r.get("equip_code")), to_str(r.get("equip_name")))  # noqa: E731
+    dev = lambda r: r["_dev"]  # noqa: E731 - 줄마다 한 번만 만들어 둠 (2026-12-22 속도)
     load: dict[tuple, float] = {}
     runs = []
     for r in rows:
         run = dict(r, _s=r["start_date"], _e=r["end_date"])
+        run["_dev"] = (to_str(r.get("equip_code")), to_str(r.get("equip_name")))
         run["_wd"] = workdays(run["_s"], run["_e"])
         for d in run["_wd"]:
-            load[dev(r) + (d,)] = load.get(dev(r) + (d,), 0.0) + float(run["hours"]) / len(run["_wd"])
+            load[dev(run) + (d,)] = load.get(dev(run) + (d,), 0.0) + float(run["hours"]) / len(run["_wd"])
         runs.append(run)
     groups: dict[tuple, list[dict]] = {}
+    same = [k for k in KEYS if k not in _SUM_KEYS]
     for r in runs:
-        groups.setdefault(dev(r) + tuple(_cell_value(k, r) for k in KEYS if k not in _SUM_KEYS), []).append(r)
+        groups.setdefault(dev(r) + tuple(_cell_value(k, r) for k in same), []).append(r)
     out = []
     for g in groups.values():
         g.sort(key=lambda r: r["_s"])
@@ -336,6 +338,7 @@ def merge_safe(rows: list[dict]) -> list[dict]:
     for r in out:
         r["start_date"], r["end_date"] = r.pop("_s"), r.pop("_e")
         r.pop("_wd", None)
+        r.pop("_dev", None)
     out.sort(key=lambda r: (r["start_date"], to_str(r.get("equip_name"))))
     return out
 
@@ -477,7 +480,7 @@ def check_rows(rows: list[dict]) -> list[dict]:
 
 def make_itube_file(records: list[dict], equipment_rows: list[tuple[str, str]],
                     template_bytes: bytes | None = None, history: list[dict] | None = None,
-                    daily: pd.DataFrame | None = None) -> bytes:
+                    daily: pd.DataFrame | None = None, ready: list[dict] | None = None) -> bytes:
     """실적 목록을 i-Tube 업로드 양식에 채워 xlsx 바이트로 돌려줍니다.
 
     template_bytes 가 있으면(설정에서 올린 공식 양식) 그 파일에 그대로 채우고,
@@ -485,7 +488,7 @@ def make_itube_file(records: list[dict], equipment_rows: list[tuple[str, str]],
     history: 빈칸을 채울 때 참고할 전체 실적 (없으면 records 만 참고).
     daily: 가동률 계산의 날짜별 몫 (calc.expand_daily + db.day_caps). 주면 주장비 하루 최대 8시간 (split_days).
     """
-    records = prepare(records, history, daily)
+    records = prepare(records, history, daily) if ready is None else ready  # ready = 화면에서 이미 만든 줄
     if template_bytes:
         wb = load_workbook(io.BytesIO(template_bytes))
         ws = wb["Sheet1"] if "Sheet1" in wb.sheetnames else wb.worksheets[0]

@@ -22,8 +22,14 @@ PATCHES = [
 ]
 
 
+_DONE = False
+
+
 def apply() -> int:
-    """고친 파일 수. 이미 고쳤거나 못 찾으면 0."""
+    """고친 파일 수. 이미 고쳤거나 못 찾으면 0. 서버가 켜진 뒤 한 번만 봄 (화면마다 큰 js 파일을 다시 읽지 않게, 2026-12-22)."""
+    global _DONE
+    if _DONE:
+        return 0
     try:
         import streamlit
         js = Path(os.path.dirname(streamlit.__file__)) / "static" / "static" / "js"
@@ -36,6 +42,7 @@ def apply() -> int:
             if t != s:
                 f.write_text(t, encoding="utf-8")
                 n += 1
+        _DONE = True
         return n
     except Exception:  # 읽기 전용 설치 등: 그냥 넘어감
         return 0

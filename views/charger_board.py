@@ -218,7 +218,7 @@ def body(center: str, all_open: bool) -> None:
     eq = db.load_equipment()
     today = dt.date.today()
     centers = list(dict.fromkeys(c for c in ch["center"] if c)) if not ch.empty else []
-    bk = chargers.bookings(logs)
+    bk = chargers.all_bookings()
     stt = chargers.status(ch, bk, today) if not ch.empty else ch
     center = center if center in centers else "전체"
     d0 = today.replace(day=1)
@@ -386,7 +386,7 @@ def excel_bytes(center: str) -> bytes | None:
     if ch.empty:
         return None
     today = dt.date.today()
-    stt = chargers.status(ch, chargers.bookings(db.load_logs()), today)
+    stt = chargers.status(ch, chargers.all_bookings(), today)
     if center != "전체":
         stt = stt[stt["center"] == center]
     return chargers.to_excel(stt, today) if not stt.empty else None

@@ -11,6 +11,7 @@ import uuid
 
 import pandas as pd
 
+from core import db
 from core.quote_doc import has_amount, line_auto, num
 
 MODES = ("의뢰", "직접")
@@ -62,7 +63,7 @@ def rate_devices(eq: pd.DataFrame) -> pd.DataFrame:
         p = r.get("parent_id")
         return int(p) if p is not None and not pd.isna(p) else None
 
-    recs = eq.to_dict("records")
+    recs = db.to_records(eq)
     variant = {int(r["id"]) for r in recs
                if parent(r) is not None and str(r["name"]).startswith(str(name_of.get(parent(r), "")) + "(")}
     has_real_kids = {parent(r) for r in recs if parent(r) is not None and int(r["id"]) not in variant}
@@ -85,7 +86,7 @@ def _regions(eq: pd.DataFrame) -> dict[int, str]:
 def rate_table(eq: pd.DataFrame, rates: pd.DataFrame, chargers: set | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """(장비 줄, 시험·기타 항목 줄). 장비 줄은 장비 목록 순서, 단가가 없는 장비도 빈 칸으로 보여 줌."""
     by_eq = {}
-    for r in rates.to_dict("records"):
+    for r in db.to_records(rates):
         e = _n(r.get("equip_id"))
         if e is not None and int(e) not in by_eq:
             by_eq[int(e)] = r
@@ -97,7 +98,7 @@ def rate_table(eq: pd.DataFrame, rates: pd.DataFrame, chargers: set | None = Non
     priced = {i for i, r in by_eq.items() if not is_missing(r)}
     region = _regions(eq)
     rows = []
-    for d in dev.to_dict("records"):
+    for d in db.to_records(dev):
         r = by_eq.get(int(d["id"]), {})
         par = _n(d.get("parent_id"))
         rows.append({
@@ -114,7 +115,7 @@ def rate_table(eq: pd.DataFrame, rates: pd.DataFrame, chargers: set | None = Non
                                           "price_self", "note", "_named", "region", "_hide"])
     # 장비 목록에 있는 장비의 단가 줄은 기타 항목으로 보이지 않게 (단가를 안 넣은 묶음 주장비가 '장비 #1'처럼 보였음, 2026-12-01)
     known = set(eq["id"].astype(int)) if not eq.empty else set()
-    ex = [r for r in rates.to_dict("records")
+    ex = [r for r in db.to_records(rates)
           if _n(r.get("equip_id")) is None or int(_n(r.get("equip_id"))) not in known]
     extras = pd.DataFrame([{"id": _n(r.get("id")), "equip_id": _n(r.get("equip_id")),
                             "name": _s(r.get("name")) or f"장비 #{_s(r.get('equip_id'))}",
@@ -147,7 +148,7 @@ def quote_name(name) -> str:
 def pick_options(devices: pd.DataFrame, extras: pd.DataFrame) -> dict[str, dict]:
     """고르기 칸에 보일 이름 → 단가 정보. 장비는 장비 목록의 짧은 이름, 기타 항목은 항목 이름."""
     out: dict[str, dict] = {}
-    recs = [r for r in devices.to_dict("records") if not r.get("_hide")]
+    recs = [r for r in db.to_records(devices) if not r.get("_hide")]
     # 제조 장비는 오창/문백을 붙여 헷갈리지 않게 (2026-12-01 노신), 나머지는 장비 목록의 짧은 이름
     labels = [f"{quote_name(r['name'])} · {r['region']}" if r.get("region") else quote_name(r["equip"]) for r in recs]
     for r, label in zip(recs, labels):
@@ -155,7 +156,7 @@ def pick_options(devices: pd.DataFrame, extras: pd.DataFrame) -> dict[str, dict]
             label = r["equip"]
         out[label] = {"equip_id": r["equip_id"], "name": quote_name(r["name"]), "spec": r["spec"], "unit": r["unit"],
                            "price_req": r["price_req"], "price_self": r["price_self"]}
-    for r in extras.to_dict("records"):
+    for r in db.to_records(extras):
         label = r["name"]
         if not label or is_retired(r):  # 불용 항목은 견적서에서 고르지 않음
             continue
@@ -356,7 +357,7 @@ def recent_contacts(company: str, quotes_df: pd.DataFrame, info: dict | None = N
     rows = []
     if quotes_df is not None and not quotes_df.empty:
         q = quotes_df[quotes_df["company"].map(_s) == company]
-        for r in q.to_dict("records"):
+        for r in db.to_records(q):
             try:
                 data = json.loads(_s(r.get("data")) or "{}")
             except ValueError:
