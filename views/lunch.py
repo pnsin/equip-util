@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import base64
 import datetime as dt
 import html
 import random
@@ -140,7 +141,7 @@ def _me() -> str:
 def _pick_html(p: dict, voters: list[str]) -> str:
     fg, bg = L.CAT_COLOR.get(p["cat"], ("#55514A", "#F2EFE9"))
     why_cls = "lz-tag lz-why"
-    why_icon = "2614" if "비" in p["why"] else "1f328" if "눈" in p["why"] else "2728"
+    why_icon = "2614" if "비" in p["why"] else "2744" if "눈" in p["why"] else "2728"
     where = E(p.get("area") or "오창")
     return (f'<div class="lz-pick"><div class="lz-face" style="background:{bg}">{L.img(p["icon"], "46px")}</div>'
             f'<span class="lz-tag" style="background:{bg};color:{fg}">{E(p["cat"])}</span>'
@@ -327,6 +328,56 @@ def nav_css() -> str:
     """왼쪽 메뉴 '오늘의 점심' 글자 뒤 작은 국수 그림."""
     return ('[data-testid="stSidebar"] a[href="lunch"] p::after {content:""; display:inline-block; width:1.05em; height:1.05em; '
             f'margin-left:6px; vertical-align:-.16em; background:url("{L._svg("1f35c")}") center/contain no-repeat;}}')
+
+
+SKY_CSS = """<style>
+/* 접속 화면 배경의 비·눈: 카드 뒤에서만, 누르기는 통과. 움직임은 transform 만 써서 느린 PC 에서도 가볍게 */
+.lz-sky {position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden;}
+[data-testid="stElementContainer"]:has(.lz-sky) {position: absolute;}  /* 카드 자리가 밀리지 않게 */
+.lz-sky.rain {background: linear-gradient(rgba(84,104,128,.30), rgba(84,104,128,.16));}
+.lz-sky.snow {background: linear-gradient(rgba(92,112,142,.42), rgba(92,112,142,.24));}
+.lz-sky i {position: absolute; left: -20%; right: -20%; top: calc(-1 * var(--t)); bottom: -10%; will-change: transform;
+  background-size: var(--t) var(--t); animation: lz-fall var(--d) linear infinite;}
+.lz-sky.rain .in {position: absolute; inset: -12%; transform: rotate(9deg);}
+.lz-sky.snow .in {position: absolute; inset: 0; animation: lz-sway 9s ease-in-out infinite alternate;}
+@keyframes lz-fall {to {transform: translate3d(0, var(--t), 0);}}
+@keyframes lz-sway {from {transform: translate3d(-18px, 0, 0);} to {transform: translate3d(18px, 0, 0);}}
+@media (prefers-reduced-motion: reduce) {.lz-sky i, .lz-sky .in {animation: none;}}
+</style>"""
+
+
+@st.cache_resource(show_spinner=False)
+def _sky_html(kind: str) -> str:
+    """비·눈 무늬 3겹 (먼 것은 작고 느리게, 가까운 것은 크고 빠르게). 무늬 한 칸만큼 내려오면 처음과 같아 끊김이 없음."""
+    rng = random.Random(7)
+    # (무늬 한 칸 px, 한 칸 내려오는 초, 개수, 크기, 진하기)
+    layers = ([(380, .95, 26, 15, .34), (460, .8, 20, 24, .46), (560, .66, 12, 36, .55)] if kind == "비" else
+              [(340, 17, 26, 1.5, .75), (460, 13, 18, 2.8, .9), (620, 10, 11, 4.4, .95)])
+    out = []
+    for t, sec, n, size, op in layers:
+        body = ""
+        for _ in range(n):
+            x = rng.uniform(8, t - 8)
+            y = rng.uniform(size + 2, t - size - 2)
+            k = size * rng.uniform(.75, 1.2)
+            body += (f'<line x1="{x:.0f}" y1="{y:.0f}" x2="{x:.0f}" y2="{y - k:.0f}"/>' if kind == "비" else
+                     f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{k:.1f}"/>')
+        paint = (f'stroke="#55789B" stroke-width="{1 + size / 30:.1f}" stroke-linecap="round"' if kind == "비" else 'fill="#fff"')
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{t}" height="{t}"><g {paint} opacity="{op}">{body}</g></svg>'
+        uri = "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+        out.append(f'<i style="--t:{t}px;--d:{sec}s;background-image:url({uri})"></i>')
+    cls = "rain" if kind == "비" else "snow"
+    return SKY_CSS + f'<div class="lz-sky {cls}" aria-hidden="true"><div class="in">{"".join(out)}</div></div>'
+
+
+def login_sky() -> None:
+    """지금 오창에 비·눈이 올 때만 접속 화면 배경에 내리게 (평소에는 아무것도 안 그림)."""
+    try:
+        kind = L.login_sky()
+        if kind:
+            st.markdown(_sky_html(kind), unsafe_allow_html=True)
+    except Exception:  # noqa: BLE001 - 꾸밈 때문에 접속이 막히면 안 됨
+        return
 
 
 def login_brief() -> None:

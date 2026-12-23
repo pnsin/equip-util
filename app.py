@@ -74,6 +74,7 @@ def check_password() -> bool:
     _, mid, _ = st.columns([1, 1.25, 1])
     with mid:
         ui_style.login_bg()
+        lunch_view.login_sky()  # 2026-12-23 지금 오창에 비·눈이 올 때만 배경에 내림
         st.markdown('<div class="login-gap"></div>', unsafe_allow_html=True)
         with st.container(key="login_card"):
             ui_style.login_head(failed)

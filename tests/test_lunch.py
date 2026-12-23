@@ -26,7 +26,9 @@ def test_weather_words():
                      "precipitation_probability_max": [80]}}
     wx = L.parse_weather(raw)
     assert wx["kind"] == "비" and L.mood(wx, WED) == "비"
-    assert L.briefing(wx, WED)[0] == "오창 비 · 3°C"
+    assert wx["now"] == "흐림" and L.briefing(wx, WED)[0] == "오창 비 소식 · 3°C"  # 예보만
+    raw["current"]["weather_code"] = 61
+    assert L.briefing(L.parse_weather(raw), WED)[0] == "오창 비 · 3°C"
     assert L.mood({"kind": "맑음", "max": 1.0}, WED) == "추움"
     assert L.mood({"kind": "맑음", "max": 31.0}, WED) == "더움"
     assert L.briefing({}, WED)[0] == "12월 23일 수요일"  # 날씨를 못 받아온 날
@@ -91,6 +93,14 @@ def test_candidate_joins_after_three(app):
     assert status() == "후보"
     L.like(pid, "다")
     assert status() == "추천"
+
+
+def test_sky_only_when_falling_now(monkeypatch):
+    monkeypatch.setattr(db, "get_settings", lambda: {"lunch_on": True})
+    for wx, want in [({"kind": "비", "now": "비"}, "비"), ({"kind": "눈", "now": "눈"}, "눈"),
+                     ({"kind": "비", "now": "흐림"}, ""), ({"kind": "맑음", "now": "맑음"}, ""), ({}, "")]:
+        monkeypatch.setattr(L, "weather", lambda day=None, wx=wx: wx)
+        assert L.login_sky() == want
 
 
 def test_login_line(app, monkeypatch):

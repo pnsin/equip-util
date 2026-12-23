@@ -115,10 +115,10 @@ def _kind(code: int | None) -> str:
     return "흐림"
 
 
-WX_ICON = {"눈": "1f328", "비": "2614", "맑음": "2600", "구름 조금": "26c5", "흐림": "2601"}
+WX_ICON = {"눈": "2744", "비": "2614", "맑음": "2600", "구름 조금": "26c5", "흐림": "2601"}
 
 
-@st.cache_data(ttl=1800, show_spinner=False)
+@st.cache_data(ttl=600, show_spinner=False)
 def _fetch_weather(day: str) -> dict:
     url = ("https://api.open-meteo.com/v1/forecast?"
            f"latitude={LAT}&longitude={LON}&current=temperature_2m,weather_code"
@@ -138,12 +138,12 @@ def parse_weather(raw: dict) -> dict:
 
     code_day, code_now = first("weather_code"), cur.get("weather_code")
     rain_p = first("precipitation_probability_max")
-    kind = _kind(code_now)
+    kind = now = _kind(code_now)
     day_kind = _kind(code_day)
     if kind not in ("비", "눈") and day_kind in ("비", "눈") and (rain_p is None or rain_p >= 50):
         kind = day_kind  # 지금은 안 와도 오늘 비·눈 예보
     temp, tmax = cur.get("temperature_2m"), first("temperature_2m_max")
-    return {"kind": kind, "temp": temp, "max": tmax, "min": first("temperature_2m_min")}
+    return {"kind": kind, "now": now, "temp": temp, "max": tmax, "min": first("temperature_2m_min")}
 
 
 _WX_RETRY = globals().get("_WX_RETRY") or [0.0]
@@ -176,7 +176,8 @@ def mood(wx: dict, day: dt.date) -> str:
 def briefing(wx: dict, day: dt.date) -> tuple[str, str]:
     """(날씨 부분, 한마디) — 접속 화면 한 줄과 점심 화면 말풍선."""
     # 날씨를 못 받아온 날은 날짜로
-    head = f"오창 {wx['kind']}" if wx.get("kind") else f"{day.month}월 {day.day}일 {WD[day.weekday()]}요일"
+    soon = " 소식" if wx.get("kind") in ("비", "눈") and wx.get("now", wx["kind"]) != wx["kind"] else ""  # 예보만 있고 아직 안 옴
+    head = f"오창 {wx['kind']}{soon}" if wx.get("kind") else f"{day.month}월 {day.day}일 {WD[day.weekday()]}요일"
     if wx.get("temp") is not None:
         head += f" · {round(wx['temp'])}°C"
     m, wd = mood(wx, day), day.weekday()
@@ -438,6 +439,14 @@ def tally(day: dt.date) -> list[tuple[str, int, list[str]]]:
         return []
     out = [(pid, len(g), list(g["who"])) for pid, g in v.groupby("place_id")]
     return sorted(out, key=lambda x: (-x[1], x[0]))
+
+
+def login_sky() -> str:
+    """접속 화면 배경에 내릴 것: 지금 오창에 실제로 오고 있으면 '비' / '눈', 아니면 ''. (예보만 있으면 안 내림)"""
+    if not db.get_settings().get("lunch_on", True):
+        return ""
+    now = weather().get("now", "")
+    return now if now in ("비", "눈") else ""
 
 
 def login_line(day: dt.date | None = None) -> dict | None:
