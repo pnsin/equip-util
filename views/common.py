@@ -218,13 +218,14 @@ PERIOD_COLORS = {"직접 지정": ("#C2410C", "#FCE7DD"), "주": ("#55514A", "#E
 
 
 def soft_pills(scope: str, colors: list[tuple[str, str]] | None = None, dots: bool | None = None,
-               width: int | None = None, phone_cols: int | None = None) -> None:
+               width: int | None = None, phone_cols: int | None = None, keep: bool = False) -> None:
     """고르기 버튼 묶음 공통 모양 (2026-12-17 사용자: 모든 고르기 버튼을 장비 정보 센터 버튼처럼).
 
     테두리 없는 연한 살구빛 알약 · 고른 버튼은 그 색의 연한 바탕 + 진한 글자 · 한 줄 · 묶음 안 버튼은 모두 같은 너비.
     scope = 묶음을 감싼 키 클래스 (예 '.st-key-es_cat'). colors=[(글자색, 고른 바탕색)] 버튼 순서대로 → 색 점도 붙음.
     colors 가 없으면 모든 버튼이 PLAIN (점 없음, 고르면 ACCENT). width = 버튼 너비 고정(px),
-    phone_cols = 휴대폰에서 같은 너비 n칸 격자.
+    phone_cols = 휴대폰에서 같은 너비 n칸 격자. keep = 부분 새로고침(fragment)·창이 있는 화면에서도 모양이 안 사라지게
+    (st.html 의 스타일은 부분 새로고침 때 지워짐).
     """
     dots = bool(colors) if dots is None else dots
     s = scope + scope  # 앱 전체 기본 알약 모양(ui_style)보다 앞서게
@@ -255,7 +256,10 @@ def soft_pills(scope: str, colors: list[tuple[str, str]] | None = None, dots: bo
                 f"{g} {{display: grid !important; grid-template-columns: repeat({phone_cols}, minmax(0, 1fr)); gap: 5px !important; width: 100% !important;}} "
                 f"{btn} {{width: 100% !important; min-width: 0 !important; padding: 0 4px !important; justify-content: center !important;}} "
                 f"{btn} > div {{margin: 0 auto; justify-content: center;}}}} ")
-    st.html(f"<style>{css}</style>")
+    if keep:
+        st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
+    else:
+        st.html(f"<style>{css}</style>")
 
 
 def soft_tabs(scope: str, width: int = 132, colors: list[tuple[str, str]] | None = None) -> None:

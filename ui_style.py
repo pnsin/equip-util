@@ -831,10 +831,12 @@ PH_ICONS = {
     "장비 카드": "precision_manufacturing", "유지보수": "build", "CS·교육 활동": "handshake", "견적서 작성": "request_quote",
     "견적서 발급대장": "receipt_long", "업체 정보": "apartment", "장비 정보": "inventory_2", "장비 단가": "sell",
     "수수료 단가": "sell", "팀원 정보": "group", "설정": "settings", "가져오기 · 백업": "cloud_sync", "휴지통 · 기록": "delete", "데이터 점검": "fact_check",
+    "오늘의 점심": "ramen_dining",
 }
 # 2026-11-23 따뜻한 종이 테마: 묶음 색도 테라코타 · 세이지 · 웜골드 계열로
 PH_COLORS = {"현황": ("#D97757", "#E8A288"), "실적": ("#C26344", "#D4A359"), "장비": ("#4A6B5D", "#7A9A8C"),
-             "업체": ("#C9963F", "#E0BC7E"), "정보": ("#7E6A96", "#A792BC"), "관리": ("#625E56", "#B5B0A5")}
+             "업체": ("#C9963F", "#E0BC7E"), "정보": ("#7E6A96", "#A792BC"), "관리": ("#625E56", "#B5B0A5"),
+             "쉬어가기": ("#E08A5E", "#F2B880")}
 PH_CSS = """<style>
 @import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0');
 .ph2 {display: flex; align-items: center; gap: 16px; padding: 2px 0 14px; margin-bottom: 18px; position: relative;
