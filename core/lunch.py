@@ -199,6 +199,13 @@ def briefing(wx: dict, day: dt.date) -> tuple[str, str]:
     return head, say
 
 
+def short_say(wx: dict, day: dt.date) -> str:
+    """접속 화면 한 줄용 짧은 말 (뒤에 '○○ 어때요?'가 붙음. 휴대폰에서도 한 줄에 들어가게)."""
+    by_mood = {"비": "뜨끈한 국물 생각나는 날", "눈": "눈 오는 날엔 따끈하게", "추움": "쌀쌀한 날엔 든든하게", "더움": "더운 날엔 시원하게"}
+    by_day = {0: "한 주 시작은 든든하게", 4: "금요일엔 조금 특별하게"}
+    return by_mood.get(mood(wx, day)) or by_day.get(day.weekday(), "오늘 점심은")
+
+
 def wx_icon(wx: dict, day: dt.date) -> str:
     if wx.get("kind"):
         return WX_ICON.get(wx["kind"], "26c5")
@@ -439,7 +446,7 @@ def login_line(day: dt.date | None = None) -> dict | None:
     if not db.get_settings().get("lunch_on", True) or day.weekday() >= 5:
         return None
     wx = weather(day)
-    head, say = briefing(wx, day)
+    head = briefing(wx, day)[0]
     name = ""
     t = tally(day)
     if t:
@@ -449,7 +456,7 @@ def login_line(day: dt.date | None = None) -> dict | None:
     if not name:
         p = picks(day, wx, n=1)
         name = p[0]["name"] if p else ""
-    return {"icon": wx_icon(wx, day), "head": head, "say": say, "name": short_name(name)}
+    return {"icon": wx_icon(wx, day), "head": head, "say": short_say(wx, day), "name": short_name(name)}
 
 
 def short_name(name: str) -> str:

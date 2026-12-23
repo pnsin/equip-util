@@ -99,21 +99,21 @@ CSS = """<style>
 BRIEF_CSS = """<style>
 /* 접속 화면 아래 날씨 한 줄 (2026-12-23 노신: 로그인 카드보다 좁게, 날씨는 고정, 글씨만 동동 흘러가게) */
 .lz-brief {max-width: 370px; margin: 0 auto; display: flex; align-items: center; gap: 0; position: relative; z-index: 10;
-  background: rgba(255,255,255,.74); border: 1px solid rgba(255,255,255,.95); border-radius: 999px; padding: 6px 6px 6px 14px;
-  box-shadow: 0 4px 14px rgba(25,25,24,.05); font-size: .8rem; color: #55514A; overflow: hidden;}
+  background: rgba(255,255,255,.74); border: 1px solid rgba(255,255,255,.95); border-radius: 999px; padding: 5px 8px 5px 13px;
+  box-shadow: 0 4px 14px rgba(25,25,24,.05); font-size: .74rem; color: #55514A; overflow: hidden;}
 .lz-brief .wx {flex: none; font-weight: 700; color: #3A3833; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px;}
-.lz-brief .sep {flex: none; width: 1px; height: 12px; background: #D6D0C4; margin: 0 10px;}
+.lz-brief .sep {flex: none; width: 1px; height: 12px; background: #D6D0C4; margin: 0 6px 0 8px;}
 .lz-brief .mq {flex: 1; overflow: hidden; white-space: nowrap; position: relative;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 90%, transparent);
-          mask-image: linear-gradient(90deg, transparent, #000 8%, #000 90%, transparent);}
-.lz-brief .track {display: inline-flex; animation: lz-flow 16s linear infinite;}
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent);}
+.lz-brief .track {display: inline-flex; margin-left: 6px; animation: lz-flow 16s linear infinite;}
 .lz-brief .track span {padding-right: 46px; display: inline-flex; align-items: center; gap: 4px; animation: lz-float 2.6s ease-in-out infinite;}
 .lz-brief .track b {color: #C26344; font-weight: 700;}
 .lz-brief:hover .track {animation-play-state: paused;}
 @keyframes lz-flow {from {transform: translateX(0);} to {transform: translateX(-50%);}}
 @keyframes lz-float {50% {transform: translateY(-1.5px);}}
 @media (prefers-reduced-motion: reduce) {.lz-brief .track, .lz-brief .track span {animation: none;}}
-@media (max-width: 640px) {.lz-brief {max-width: calc(100% - 28px); font-size: .76rem;}}
+@media (max-width: 640px) {.lz-brief {max-width: calc(100% - 22px); font-size: .68rem; padding: 5px 6px 5px 10px;} .lz-brief .sep {margin: 0 3px 0 6px;} .lz-brief .wx {gap: 3px;}}
 </style>"""
 
 
@@ -335,11 +335,9 @@ def login_brief() -> None:
         info = L.login_line()
     except Exception:  # noqa: BLE001 - 점심 한 줄 때문에 접속이 막히면 안 됨
         return
-    if not info:
+    if not info or not info["name"]:
         return
-    msg = E(info["say"]) + "."
-    if info["name"]:
-        msg += f' 오늘은 <b>{E(info["name"])}</b> 어때요? {L.img("1f60b")}'
+    msg = f'{E(info["say"])} <b>{E(info["name"])}</b> 어때요? {L.img("1f60b")}'
     span = f"<span>{msg}</span>"
     st.markdown(BRIEF_CSS + f'<div class="lz-brief"><span class="wx">{L.img(info["icon"])} {E(info["head"])}</span>'
                 f'<span class="sep"></span><div class="mq"><div class="track">{span}{span}</div></div></div>',
