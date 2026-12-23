@@ -268,7 +268,8 @@ LABELS = ["시험", "제조", "분석", "교육", "지원"]
 # 2026-11-23 사용자: 이름이 눈에 잘 들어오게 "무엇 · 어디" 순서로, 어디는 정확한 센터명 "지역.센터명"으로.
 _PLACE = {db.CENTERS[0]: "오창." + db.CENTERS[0], db.CENTERS[1]: "오창." + db.CENTERS[1], db.CENTERS[2]: "문백." + db.CENTERS[2]}
 _KINDS = [("환경시험", "시험"), ("충방전", "충방전"), ("제조", "제조"), ("분석", "분석")]
-FIELDS = [f"{k} · {_PLACE[c]}" for k, _ in _KINDS for c in db.CENTERS] + ["기타"]
+# 2026-12-23 사용자: 목록은 시험별이 아니라 센터별로 정렬 (센터 안에서 환경시험·충방전·제조·분석 순)
+FIELDS = [f"{k} · {_PLACE[c]}" for c in db.CENTERS for k, _ in _KINDS] + ["기타"]
 
 
 def equip_fields(eq: pd.DataFrame) -> dict[int, str]:
