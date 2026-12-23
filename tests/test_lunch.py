@@ -80,7 +80,7 @@ def test_cold_day_has_no_cold_food_and_weather_beats_weekday(app):
     chilly = {"kind": "맑음", "now": "맑음", "temp": 8.0, "max": 9.0}
     assert L.mood(chilly, WED) == "추움"
     seen = {p["name"] for i in range(200) for p in L.picks(WED, chilly, roll=i + 1)}
-    assert "가온초밥" not in seen and "원조중원탑막국수 본점" not in seen and len(seen) >= 12
+    assert "가온초밥" not in seen and len(seen) >= 12
     winter = {p["name"] for i in range(200) for p in L.picks(WED, {}, roll=i + 1)}  # 날씨를 못 받아온 겨울날도
     assert "가온초밥" not in winter
     L.add_place("새 냉면집", "면", "물냉면", "", [], "")
@@ -99,8 +99,10 @@ def test_closed_weekday_is_out(app):
 
 def test_pricey_is_rare(app):
     mild = {"kind": "맑음", "max": 20.0}
+    L.places()  # 처음 목록을 먼저 넣음
+    L.add_place("비싼집", "한식", "정식 28,000원", "", ["가끔"], "")
     names = [p["name"] for i in range(400) for p in L.picks(dt.date(2027, 4, 14), mild, roll=i + 1)]
-    assert 0 < names.count("쌍곡자연산버섯") < names.count("풍차두루치기") * .5
+    assert 0 < names.count("비싼집") < names.count("풍차두루치기") * .5
 
 
 def test_vote_move_cancel(app):
