@@ -157,7 +157,7 @@ def _add_dialog() -> None:
     menu = st.text_input("대표 메뉴", placeholder="예: 김치찌개 9,000원")
     area = st.text_input("동네", placeholder="예: 오창 중심상가, 호수공원")
     tags = st.pills("어울리는 날 (여러 개 골라도 돼요)", L.TAGS, selection_mode="multi", key="lz_new_tags",
-                    help="국물 = 비·눈·추운 날 먼저 / 시원 = 더운 날 먼저 / 든든 = 월요일 / 특별 = 금요일")
+                    help="국물 = 비·눈·추운 날 먼저 / 시원 = 더운 날 먼저 / 든든 = 월요일 / 특별 = 금요일 / 가끔 = 1만5천원이 넘어 드물게만")
     if st.button("추가하기", type="primary", width="stretch", disabled=not name.strip()):
         L.add_place(name, cat or L.CATS[-1], menu, area, list(tags or []), _me())
         st.rerun()

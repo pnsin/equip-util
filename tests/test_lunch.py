@@ -53,7 +53,7 @@ def test_seed_once_and_icons(app):
     L.close_place("L001")
     assert len(L.places()) == len(L.SEED) - 1
     icon = dict(zip(df["name"], df["icon"]))
-    assert icon["명장국밥 오창본점"] == "1f372" and icon["홍경백 함흥냉면"] == "1f35c" and icon["정치망"] == "1f41f"
+    assert icon["명장국밥 오창본점"] == "1f372" and icon["해물화짬뽕"] == "1f35c" and icon["가온초밥"] == "1f363"
     assert all(L._svg(c) for c in df["icon"])
 
 
@@ -74,6 +74,35 @@ def test_rain_prefers_soup_and_recent_is_out(app):
     assert soup / total > .6
     L.vote(WED - dt.timedelta(days=1), "가", "L001")
     assert all(p["id"] != "L001" for i in range(60) for p in L.picks(WED, RAIN, roll=i + 1))
+
+
+def test_cold_day_has_no_cold_food_and_weather_beats_weekday(app):
+    chilly = {"kind": "맑음", "now": "맑음", "temp": 8.0, "max": 9.0}
+    assert L.mood(chilly, WED) == "추움"
+    seen = {p["name"] for i in range(200) for p in L.picks(WED, chilly, roll=i + 1)}
+    assert "가온초밥" not in seen and len(seen) >= 12
+    winter = {p["name"] for i in range(200) for p in L.picks(WED, {}, roll=i + 1)}  # 날씨를 못 받아온 겨울날도
+    assert "가온초밥" not in winter
+    L.add_place("새 냉면집", "면", "물냉면", "", [], "")
+    assert all(p["name"] != "새 냉면집" for i in range(100) for p in L.picks(WED, {"kind": "비", "max": 6.0}, roll=i + 1))
+    fri = dt.date(2026, 12, 25)
+    assert not any("금요일" in p["why"] for i in range(50) for p in L.picks(fri, chilly, roll=i + 1))
+    hot = {p["name"] for i in range(200) for p in L.picks(dt.date(2027, 7, 21), {"kind": "맑음", "max": 32.0}, roll=i + 1)}
+    assert "가온초밥" in hot
+
+
+def test_closed_weekday_is_out(app):
+    mild, mon = {"kind": "맑음", "max": 20.0}, dt.date(2027, 4, 12)
+    seen = {p["name"] for i in range(200) for p in L.picks(mon, mild, roll=i + 1)}
+    assert "해물화짬뽕" not in seen and "풍차두루치기" in seen
+
+
+def test_pricey_is_rare(app):
+    mild = {"kind": "맑음", "max": 20.0}
+    L.places()  # 처음 목록을 먼저 넣음
+    L.add_place("비싼집", "한식", "정식 28,000원", "", ["가끔"], "")
+    names = [p["name"] for i in range(400) for p in L.picks(dt.date(2027, 4, 14), mild, roll=i + 1)]
+    assert 0 < names.count("비싼집") < names.count("풍차두루치기") * .5
 
 
 def test_vote_move_cancel(app):
