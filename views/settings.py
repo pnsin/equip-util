@@ -32,11 +32,12 @@ def render() -> None:
                              if cfg.get("default_period") in kinds else 1)
         top_n = c2.number_input("장비별 그래프 최대 대수", min_value=5, max_value=100, step=5,
                                 value=int(cfg.get("chart_top") or 25))
+        lunch_on = st.toggle("오늘의 점심 보이기 (왼쪽 메뉴 · 접속 화면 한 줄)", value=bool(cfg.get("lunch_on", True)))
         if st.form_submit_button("설정 저장", type="primary", icon=":material/save:"):
             dept, team = dept.strip(), team.strip()
             db.save_settings(org_name=" ".join(x for x in (dept, team) if x), org_suffix="",
                              dept_default=dept, team_name=team, annual_hours=annual,
-                             alloc_mode="spread", default_period=dkind, chart_top=int(top_n))
+                             alloc_mode="spread", default_period=dkind, chart_top=int(top_n), lunch_on=lunch_on)
             st.session_state.settings_saved = "설정을 저장했습니다."
             st.rerun()
     _kpi(cfg)

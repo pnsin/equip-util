@@ -36,6 +36,8 @@ from core import health  # noqa: E402
 from core import guest  # noqa: E402
 from views import guest as guest_view  # noqa: E402
 from views import health as health_view  # noqa: E402
+from core import lunch as lunch_core  # noqa: E402  쉬어가기 › 오늘의 점심 (빼려면 lunch 줄만 지우면 됨)
+from views import lunch as lunch_view  # noqa: E402
 from views import dashboard_v2  # noqa: E402
 from core.terms import w  # noqa: E402
 
@@ -46,7 +48,7 @@ for _m in (ui_style, seed, db, photos, calc, period, chargers, status, rules, it
            calendar_entry, entry_grid, charger_board, equip_status,
            coming_soon, entry, input_page, maintenance, quote, companies, dashboard_v2, dashboard,
            equip_detail, equip_info, cs_view,
-           equipment, export, records, settings, staff, trash, health_view):
+           equipment, export, records, settings, staff, trash, health_view, lunch_core, lunch_view):
     _mt = os.path.getmtime(_m.__file__)
     if getattr(_m, "_src_mtime", None) != _mt:
         # 2026-11-19: Streamlit 이 바뀐 파일의 모듈을 sys.modules 에서 먼저 빼 두는 일이 있어 (KeyError),
@@ -84,6 +86,7 @@ def check_password() -> bool:
                 sent = st.form_submit_button("접속하기", type="primary", width="stretch",
                                              icon=":material/arrow_forward:", icon_position="right")
             ui_style.login_foot()
+        lunch_view.login_brief()  # 2026-12-23 카드 아래 날씨 한 줄 (설정에서 끌 수 있음)
     if sent:
         if value and hmac.compare_digest(value.encode(), pw.encode()):
             st.session_state.authed = True
@@ -159,6 +162,10 @@ PAGES = {
         st.Page(trash.render, title="휴지통 · 기록", url_path="trash"),
         st.Page(health_view.render, title="데이터 점검", url_path="check"),
     ],
+    # 2026-12-23 노신: 팀이 재미있게 더 자주 들어오게. 앞으로 다른 쉬어가기 메뉴도 여기에
+    "쉬어가기": [
+        st.Page(lunch_view.render, title="오늘의 점심", url_path="lunch"),
+    ],
 }
 common.PAGES.update({"equip": PAGES["현황"][1], "status": PAGES["현황"][2], "records": PAGES["실적"][1], "input": PAGES["실적"][0],
                      "equipment": PAGES["정보"][0], "equip_info": PAGES["장비"][0],
@@ -213,6 +220,10 @@ def sidebar(local: bool) -> None:
         ui_style.sidebar_brand()
         css = []
         for gi, (group, pages) in enumerate(PAGES.items()):
+            if group == "쉬어가기" and not db.get_settings().get("lunch_on", True):
+                continue  # 설정에서 끔
+            if group == "쉬어가기":
+                css.append(lunch_view.nav_css())
             fg, bg = NAV_COLORS[gi % len(NAV_COLORS)]
             ui_style.nav_group(group)
             for p in pages:

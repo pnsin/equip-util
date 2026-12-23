@@ -140,6 +140,11 @@ TABLES = {
     "equip_history": ("장비히스토리", [("id", "ID"), ("equip_id", "장비ID"), ("date", "날짜"), ("content", "내용"),
                                      ("thumb", "작은사진"), ("photo", "사진"), ("created_at", "작성일시"),
                                      ("created_by", "작성자")]),
+    # 2026-12-23 쉬어가기 › 오늘의 점심 (core/lunch.py). 장비 데이터와 따로 — 빼려면 이 두 줄과 core/lunch.py 만 지우면 됨
+    "lunch_places": ("점심맛집", [("id", "ID"), ("name", "가게"), ("cat", "분류"), ("menu", "대표 메뉴"), ("area", "동네"),
+                                ("addr", "주소"), ("tags", "어울리는 날"), ("icon", "그림"), ("status", "상태"),
+                                ("likes", "추천한 사람"), ("added_by", "넣은 사람"), ("created_at", "넣은 시각"), ("note", "메모")]),
+    "lunch_votes": ("점심투표", [("id", "ID"), ("date", "날짜"), ("place_id", "가게ID"), ("who", "누가"), ("at", "시각")]),
     # 장비마다 한 줄 (id = 장비ID)
     "equip_notes": ("장비메모", [("id", "장비ID"), ("caution", "사용 시 주의"), ("contact", "A/S 연락처"),
                                ("updated_at", "수정일시"), ("updated_by", "수정자")]),
@@ -160,6 +165,7 @@ DEFAULT_SETTINGS = {
     "chart_top": 25,          # 장비별 그래프에 보여 줄 최대 대수
     "default_period": "월",   # 대시보드를 열 때 기간 단위
     "quote_next_seq": 145,
+    "lunch_on": True,         # 2026-12-23 쉬어가기 › 오늘의 점심 보이기 (끄면 메뉴·접속 화면 한 줄 숨김)
     "health_ok": {},          # 데이터 점검에서 '확인'한 참고 실적 {항목: {실적 ID: 확인한 날}} (2026-11-24)    # 앱에 저장된 올해 견적서가 없을 때 쓸 다음 견적 번호 (2026 엑셀 대장이 144번까지)
 }
 
@@ -969,7 +975,7 @@ def _read_some(t: str, ids, hold: bool = False) -> tuple[pd.DataFrame, dict[str,
 #  3) 저장은 서버 안에서 한 번에 하나씩 (읽고 쓰는 사이에 다른 저장이 끼어들지 않게).
 # 시트에 버전 열을 따로 만들지 않으므로 기존 데이터·시트 모양은 그대로입니다. 시트를 직접 고친 칸도 똑같이 지켜집니다.
 _SAVE_LOCK = globals().get("_SAVE_LOCK") or threading.RLock()
-GUARD_SKIP = {"trash", "history", "settings"}  # 기록용·설정 탭은 비교하지 않음
+GUARD_SKIP = {"trash", "history", "settings", "lunch_places", "lunch_votes"}  # 기록용·설정 탭은 비교하지 않음
 NO_CHECK = {"updated_at", "updated_by", "created_at", "equip_ref", "order", "imported_at"}  # 저장할 때 저절로 바뀌는 칸
 _NUM = re.compile(r"-?(\d+\.?\d*|\.\d+)")
 
