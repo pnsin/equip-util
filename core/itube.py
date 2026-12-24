@@ -463,7 +463,12 @@ def prepare(records: list[dict], history: list[dict] | None = None, daily: pd.Da
             r["hours"] = int(round(to_num(r.get("hours"), 0) or 0))
     else:
         out = merge_periods(rows)
-    return [r for r in out if (to_num(r.get("hours"), 0) or 0) > 0]  # 주말에만 쓴 실적은 빠짐
+    out = [r for r in out if (to_num(r.get("hours"), 0) or 0) > 0]  # 주말에만 쓴 실적은 빠짐
+    # 2026-12-24: 장비별로 모아서 (장비 목록 순서 → 날짜). equip_order 가 없으면 날짜순 그대로
+    if any(r.get("equip_order") is not None for r in out):
+        out.sort(key=lambda r: (to_num(r.get("equip_order"), 1e9), to_str(r.get("equip_name")), r["start_date"],
+                                to_str(r.get("company"))))
+    return out
 
 
 def check_rows(rows: list[dict]) -> list[dict]:

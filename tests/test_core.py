@@ -854,3 +854,18 @@ def test_itube_default_ref_first_month_of_quarter():
     assert itube_default_ref(dt.date(2026, 10, 20)) == dt.date(2026, 9, 30)
     assert itube_default_ref(dt.date(2026, 12, 22)) is None
     assert itube_default_ref(dt.date(2026, 11, 2)) is None
+
+
+def test_itube_rows_grouped_by_device_order():
+    """2026-12-24: i-Tube 줄 = 장비 목록 순서 → 날짜 (날짜순이면 한 장비 줄이 흩어져 맞춰 보기 어려움)."""
+    import datetime as _dt
+    from core import itube as _it
+    base = dict(samples=1, disclose="N", include_holidays="N", fee=0, hours=4, industry="전기전자",
+                item="이차전지_에너지", sub_item="이차전지", equip_kind="주장비", etc="", usage_type="내부",
+                brn="1", dept="", detail="x", product="p", purpose_detail="", purpose="시험", company="A")
+    d1, d2 = _dt.date(2026, 11, 2), _dt.date(2026, 11, 10)
+    recs = [dict(base, id=1, equip_name="뒤 장비", equip_code="C2", equip_order=5, start_date=d1, end_date=d1),
+            dict(base, id=2, equip_name="앞 장비", equip_code="C1", equip_order=1, start_date=d2, end_date=d2),
+            dict(base, id=3, equip_name="앞 장비", equip_code="C1", equip_order=1, start_date=d1, end_date=d1)]
+    rows = _it.prepare(recs)
+    assert [(r["equip_code"], r["start_date"]) for r in rows] == [("C1", d1), ("C1", d2), ("C2", d1)]

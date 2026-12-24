@@ -76,6 +76,17 @@ def itube_selection(logs: pd.DataFrame, s: dt.date, e: dt.date, *, start_only: b
         u = int(u) if u is not None and pd.notna(u) else int(top_of.get(int(v), v))
         return caps.get(u, (None,))[0]
     sel["day_limit"] = sel["equip_id"].map(_limit)
+    # 2026-12-24 사용자: 날짜순이면 한 장비 줄이 흩어져 '장비 사용 등록'과 맞춰 보기 어려움 →
+    # 엑셀 줄 순서 = 장비 목록 순서(i-Tube 한 줄 단위) → 날짜 (itube.prepare)
+    pos = {int(i): k for k, i in enumerate(eq_all["id"])}
+
+    def _order(v):
+        if pd.isna(v):
+            return len(pos)
+        u = unit.get(int(v))
+        u = int(u) if u is not None and pd.notna(u) and int(u) else int(top_of.get(int(v), v))
+        return pos.get(u, len(pos))
+    sel["equip_order"] = sel["equip_id"].map(_order)
     sel = fill_dept_from_staff(sel, db.staff_depts())
     return fill_from_companies(sel, db.load_companies()), no_code
 
